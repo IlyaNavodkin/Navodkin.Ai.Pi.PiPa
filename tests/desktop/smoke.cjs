@@ -43,11 +43,7 @@ async function main() {
       env: { ...process.env, PIPA_PROFILE_DIR: profile },
       timeout: 20_000,
     });
-    const page = await app.firstWindow();
-    if (workspace) await app.evaluate(({ BrowserWindow, screen }) => {
-      const { width, height } = screen.getPrimaryDisplay().workAreaSize;
-      BrowserWindow.getAllWindows()[0].setSize(Math.min(width, 1520), Math.min(height, 960));
-    });
+    const page = await require('./workflow-window.cjs')(app);
     page.setDefaultTimeout(10_000);
     page.on('pageerror', error => rendererErrors.push(error.message));
     page.on('console', message => {
@@ -78,13 +74,13 @@ async function main() {
   try {
     await mkdir(project);
     const page = await launch();
-    if (workspace) await exerciseWorkspace(page, () => theme(page, 'Тёмная', 'dark'));
+    if (workspace) await exerciseWorkspace(page);
     // Keep the native chooser integration while supplying a deterministic test selection.
     await app.evaluate(({ dialog }, folder) => {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] });
     }, project);
     await page.getByRole('button', { name: 'Открыть папку' }).click();
-    await page.getByRole('button', { name: 'Новый чат' }).click();
+    await page.getByRole('button', { name: 'Новый чат', exact: true }).click();
     await page.getByRole('button', { name: 'Чат 1', exact: true }).waitFor();
     const light = await theme(page, 'Светлая', 'light');
     const dark = await theme(page, 'Тёмная', 'dark');

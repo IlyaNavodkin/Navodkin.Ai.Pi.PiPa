@@ -1,4 +1,4 @@
-/** R12.3, isolated Electron, real Pi SDK and local page/provider only. */
+/** Browser annotations, isolated Electron, real Pi SDK and local page/provider only. */
 const assert=require('node:assert/strict')
 const {createServer}=require('node:http')
 const {once}=require('node:events')
@@ -25,12 +25,14 @@ async function main(images){
   async function launch(){
     app=await _electron.launch({executablePath:require('electron'),cwd:repo,args:[repo],
       env:{...provider.environment,PIPA_PROFILE_DIR:join(base,'profile')}})
-    page=await app.firstWindow()
+    page=await require('./workflow-window.cjs')(app)
+    if(process.env.PIPA_ANNOTATION_COMPACT) {
+      await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(1370,890))
+    }
     page.setDefaultTimeout(12000)
     page.on('pageerror',e=>errors.push(e.message))
-    await app.evaluate(({BrowserWindow,dialog},folder)=>{
+    await app.evaluate(({dialog},folder)=>{
       dialog.showOpenDialog=async()=>({canceled:false,filePaths:[folder]})
-      BrowserWindow.getAllWindows()[0].setSize(1370,890)
     },project)
     await button(page,'Открыть папку').first().waitFor()
   }
@@ -69,13 +71,19 @@ async function main(images){
       await page.locator('.turn[data-status=failed]').getByText(/Запрос не отправлен/).waitFor()
       assert.equal(provider.count,0)
       assert.deepEqual(errors,[])
-      console.log('R12.3 text-only model rejected the crop before dispatch')
+      console.log('Browser annotations: text-only model rejected the crop before dispatch')
       return
     }
     await note.fill('Initial')
     async function add(top,comment){
       await button(picker,'Добавить выделение').click()
       await button(picker,'Область').click()
+      // Keep the entire drag in the visible area even after editing a note below the image.
+      await frame.evaluate((image,top)=>{
+        const pane=image.closest('.pp-picker-scroll')
+        const box=image.getBoundingClientRect()
+        pane.scrollTop+=box.top+box.height*(top+.06)-pane.getBoundingClientRect().top-pane.clientHeight/2
+      },top)
       const a=await frame.boundingBox()
       await page.mouse.move(a.x+a.width*.15,a.y+a.height*top);await page.mouse.down()
       await page.mouse.move(a.x+a.width*.8,a.y+a.height*(top+.12),{steps:6});await page.mouse.up()
@@ -195,7 +203,7 @@ async function main(images){
     queued.reply('Queued image received')
     await page.locator('.turn[data-status=succeeded]').getByText('Queued image received').waitFor()
     assert.deepEqual(errors,[])
-    console.log('R12.3 mixed marks, edits, selective PNG bytes, live and historical sources, restart and Ask queue OK')
+    console.log('Browser annotations: mixed marks, edits, selective PNG bytes, live and historical sources, restart and Ask queue OK')
   }catch(error){
     if(page&&!page.isClosed())await shot('failed').catch(()=>{})
     throw error

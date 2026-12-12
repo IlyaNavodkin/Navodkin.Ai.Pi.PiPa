@@ -194,7 +194,7 @@ async function main() {
   async function launch() {
     app = await electron.launch({ executablePath: require('electron'), args: [repo], cwd: repo,
       env: { ...fixture.environment, PIPA_PROFILE_DIR: profile }, timeout: 20_000 });
-    const page = await app.firstWindow();
+    const page = await require('./workflow-window.cjs')(app);
     page.setDefaultTimeout(13_000);
     return page;
   }
@@ -233,7 +233,10 @@ async function main() {
     server.dropNextReply();
     await exercise(page, { input: 'PIPA_MCP_DROP', callId: 'mcp_drop_call', alias, expected: unknownText });
     assert.equal(server.calls.length, 2);
-    const pending = await openRecovery(page, chat);
+    // The first user turn can replace the default title. Track the same chat across restart.
+    const currentChat = (await request(page, { type: 'snapshot' })).conversations.find(item => item.id === chat.id);
+    assert.ok(currentChat);
+    const pending = await openRecovery(page, currentChat);
     const pendingRow = invocationLog(profile).find(row => row.id === pending.item.invocationId);
     assert.ok(pendingRow);
     assert.equal(pendingRow.status, 'unknown');
@@ -243,18 +246,18 @@ async function main() {
     await closeApp(app);
     app = undefined;
     page = await launch();
-    const reopened = await openRecovery(page, chat);
+    const reopened = await openRecovery(page, currentChat);
     assert.deepEqual(reopened.item, pending.item);
     assert.equal(fixture.count, sentToModel);
     assert.equal(server.calls.length, 2);
     await reopened.card.getByRole('button', { name: 'Открыть чат', exact: true }).click();
-    await page.getByRole('heading', { name: chat.title, exact: true }).waitFor();
+    await page.getByRole('heading', { name: currentChat.title, exact: true }).waitFor();
 
     const listsAfterRestart = server.listCount;
     await exercise(page, { input: 'PIPA_MCP_RESTART_BLOCK', callId: 'mcp_new_id_before_review', alias, expected: rejectedText });
     assert.equal(server.listCount, listsAfterRestart);
     assert.equal(server.calls.length, 2);
-    const review = await openRecovery(page, chat);
+    const review = await openRecovery(page, currentChat);
     await review.card.getByRole('button', { name: 'Сверить вызов MCP', exact: true }).click();
     assert.equal(invocationLog(profile).find(row => row.id === pending.item.invocationId).reviewId, null);
     await review.card.getByRole('button', { name: 'Подтвердить сверку', exact: true }).click();
@@ -265,7 +268,7 @@ async function main() {
     assert.ok(reviewed.reviewId);
     assert.equal(server.calls.length, 2);
 
-    await selectChat(page, chat.title);
+    await selectChat(page, currentChat.title);
     await exercise(page, { input: 'PIPA_MCP_AFTER_REVIEW', callId: 'mcp_explicit_new_call', alias, expected: resultText });
     assert.equal(server.calls.length, 3);
     await navigation(page, 'Агенты').click();
@@ -277,7 +280,7 @@ async function main() {
     await permission.getByRole('button', { name: 'Отозвать разрешение', exact: true }).click();
     await permission.getByRole('button', { name: 'Подтвердить отзыв', exact: true }).click();
     await permission.getByText('Разрешение отозвано', { exact: true }).waitFor();
-    await selectChat(page, chat.title);
+    await selectChat(page, currentChat.title);
     await exercise(page, { input: 'PIPA_MCP_REVOKED', callId: 'mcp_revoked_live_call', alias, expected: rejectedText });
     assert.deepEqual(server.calls, Array.from({ length: 3 }, () => ({ name: readTool, arguments: args })));
     assert.deepEqual(invocationLog(profile).map(row => [row.callId, row.status]), [

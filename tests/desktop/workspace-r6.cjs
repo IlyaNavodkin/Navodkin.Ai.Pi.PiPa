@@ -34,9 +34,8 @@ async function size(app,width,height){
     fixture=await createPiFixture(base);
     app=await _electron.launch({executablePath:require('electron'),args:[repo],cwd:repo,
       env:{...fixture.environment,PIPA_PROFILE_DIR:join(base,'profile')},timeout:20000});
-    const page=await app.firstWindow();page.setDefaultTimeout(16000);
+    const page=await require('./workflow-window.cjs')(app);page.setDefaultTimeout(16000);
     const errors=[];page.on('pageerror',error=>errors.push(error.message));
-    await size(app,1260,820);
     await app.evaluate(({dialog,Menu},folder)=>{
       dialog.showOpenDialog=async()=>({canceled:false,filePaths:[folder]});
       globalThis.pipaR6Menu=[];
@@ -70,7 +69,7 @@ async function size(app,width,height){
     await page.keyboard.press('Escape');
 
     const input=page.getByRole('textbox',{name:'Сообщение для Pi',exact:true});
-    await input.fill('Synhtetic sentence for local spelling');
+    await input.fill('Synthetic sentence for local spelling');
     assert.equal(await input.getAttribute('spellcheck'),'true');
     await input.click({button:'right'});
     await page.waitForFunction(async()=>document.activeElement?.getAttribute('spellcheck')==='true');
@@ -84,10 +83,39 @@ async function size(app,width,height){
     assert.ok(captured?.includes('Вставить')||captured?.includes('Выделить всё'),'Actual main-process context menu absent');
     await input.fill('Fixture question');
     await page.getByRole('button',{name:'Отправить',exact:true}).click();
-    const call=await fixture.waitFor(1);call.reply('# Response heading\n\n- **Accepted**');
+    await app.evaluate(({BrowserWindow,dialog,shell})=>{
+      BrowserWindow.getAllWindows()[0].focus();
+      globalThis.linkActions=[];
+      dialog.showMessageBox=async(_parent,options)=>{
+        globalThis.linkActions.push(['prompt',options.detail,options.defaultId]);
+        return {response:0,checkboxChecked:false};
+      };
+      shell.openExternal=async url=>{globalThis.linkActions.push(['external',url]);};
+    });
+    const call=await fixture.waitFor(1);
+    call.reply('# Response heading\n\n- **Accepted**\n\n[Reference](https://example.invalid/guide)\n\n'+
+      Array.from({length:50},(_,i)=>'Paragraph '+i).join('\n\n'));
     await page.getByRole('heading',{name:'Response heading',exact:true}).waitFor();
     const feed=await page.locator('[data-seq]').evaluateAll(nodes=>nodes.map(node=>Number(node.dataset.seq)));
     assert.ok(feed.length>=2 && feed.every((seq,index)=>index===0||feed[index-1]<seq));
+
+    const history=page.getByRole('list',{name:'История чата',exact:true});
+    assert.equal(await history.locator('strong',{hasText:'Accepted'}).count(),1);
+    await history.getByRole('link',{name:'Reference',exact:true}).click();
+    assert.deepEqual(await app.evaluate(()=>globalThis.linkActions),[['prompt','https://example.invalid/guide',0]]);
+    await page.locator('.pipa-transcript-frame > .viewport').evaluate(element=>{element.scrollTop=0;});
+    const jump=page.getByRole('button',{name:/К последнему/});
+    await jump.click();
+    await jump.waitFor({state:'hidden'});
+    const restore=history.getByRole('button',{name:'В черновик',exact:true});
+    await restore.click();
+    assert.equal(await input.inputValue(),'Fixture question');
+    await input.fill('Other prepared text');
+    await restore.click();
+    await page.locator('.pipa-draft-confirm').getByRole('button',{name:'Отмена',exact:true}).click();
+    assert.equal(await input.inputValue(),'Other prepared text');
+    assert.equal(fixture.count,1,'Restoring a draft sends nothing.');
+    await input.fill('');
 
     const workflowId=randomUUID(),graph={name:'Synthetic review',nodes:[
       {id:'start',kind:'start',label:'Start',position:{x:0,y:0},detail:''},
@@ -133,6 +161,6 @@ async function size(app,width,height){
     await left(page).getByRole('tab',{name:'Воркфлоу',exact:true}).waitFor();
     await capture(page,'03-narrow-navigation.png');
     assert.deepEqual(errors,[]);
-    console.log('Electron R6: actual tabs, native edit menu, Markdown feed, per-project runs and both themes/drawer checked.');
+    console.log('Electron workspace: tabs, native edit menu, Markdown feed, per-project runs and both themes/drawer checked.');
   } finally {try{await app?.close();}finally{await fixture?.close();await rm(base,{recursive:true,force:true,maxRetries:3});}}
 })().catch(error=>{console.error(error);process.exitCode=1});

@@ -5,6 +5,7 @@ const root = resolve(__dirname, '..');
 const npm = process.env.npm_execpath;
 const core = ['--test', 'dist/tests/core/*.test.js', 'dist/tests/pi-adapter/*.test.js', 'dist/tests/renderer/*.test.js'];
 const desktop = [
+  ['tests/desktop/smoke.cjs', '--workspace'],
   ['tests/desktop/workspace-r6.cjs'],
   ['tests/desktop/composer-r7.cjs'],
   ['tests/desktop/chat-rewind.cjs'],

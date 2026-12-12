@@ -19,6 +19,7 @@
     "test": "tsc -p tsconfig.json && node --test dist/tests/core/*.test.js dist/tests/pi-adapter/*.test.js dist/tests/renderer/*.test.js",
     "verify": "node tests/verify.cjs",
     "test:desktop": "node tests/desktop/smoke.cjs",
+    "test:panels": "node tests/desktop/smoke.cjs --workspace",
     "test:projects": "node tests/desktop/projects.cjs",
     "test:chat-context": "node tests/desktop/chat-context.cjs",
     "test:chat-memory": "node tests/desktop/chat-memory.cjs",

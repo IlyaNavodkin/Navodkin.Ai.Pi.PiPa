@@ -20,7 +20,7 @@ async function snapshot(page,name){
   try{
     await mkdir(project);fixture=await createPiFixture(base,{compaction:{enabled:false}});
     app=await _electron.launch({executablePath:require('electron'),args:[repo],cwd:repo,env:{...fixture.environment,PIPA_PROFILE_DIR:join(base,'profile')}});
-    const page=await app.firstWindow();page.setDefaultTimeout(12_000);const crashes=[];
+    const page=await require('./workflow-window.cjs')(app);page.setDefaultTimeout(12_000);const crashes=[];
     page.on('pageerror',error=>crashes.push(error.message));
     await app.evaluate(({dialog},folder)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[folder]});},project);
     await page.getByRole('button',{name:'Открыть папку',exact:true}).click();
@@ -50,8 +50,16 @@ async function snapshot(page,name){
     await snapshot(page,'02-streaming.png');
     call.reply('Stable output\n\n```bash\nprintf test-fixture\n```');
     const copy=page.getByRole('button',{name:'Копировать',exact:true});
-    await copy.waitFor();await copy.click();
-    assert.equal((await app.evaluate(({clipboard})=>clipboard.readText())).trim(),'printf test-fixture');
+    await copy.waitFor();
+    // Exercise the real copy IPC without overwriting the user's system clipboard.
+    await app.evaluate(({BrowserWindow,clipboard})=>{
+      BrowserWindow.getAllWindows()[0].focus();
+      clipboard.writeText=value=>{globalThis.copiedSnippet=value};
+    });
+    await page.waitForFunction(()=>document.hasFocus());
+    await copy.click();
+    await page.getByText('Скопировано',{exact:true}).waitFor();
+    assert.equal((await app.evaluate(()=>globalThis.copiedSnippet)).trim(),'printf test-fixture');
     await page.locator('.pipa-usage-menu > summary').click();
     await page.getByText('Контекст модели',{exact:true}).waitFor();
     await snapshot(page,'03-context.png');

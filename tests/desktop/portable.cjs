@@ -23,9 +23,9 @@ async function createChat(page) {
   await page.getByRole('textbox', { name: 'Имя агента', exact: true }).fill(agentName);
   assert.ok(await page.getByRole('checkbox', { name: 'Просмотр общей вкладки', exact: true }).isChecked());
   await page.getByRole('button', { name: 'Сохранить черновик', exact: true }).click();
-  await page.getByText('Черновик сохранён.', { exact: true }).waitFor();
+  await page.getByText('Черновик сохранён.', { exact: true }).waitFor({timeout:30000});
   await page.getByRole('button', { name: 'Опубликовать ревизию', exact: true }).click();
-  await page.getByText('Ревизия v1 опубликована.', { exact: true }).waitFor();
+  await page.getByText('Ревизия v1 опубликована.', { exact: true }).waitFor({timeout:30000});
   await require('./shell-actions.cjs').startAgentChat(page);
   const picker = page.getByRole('dialog', { name: 'Новый чат с агентом', exact: true });
   await picker.getByLabel('Ревизия для чата').selectOption({ label: `${agentName} · v1` });
@@ -123,6 +123,8 @@ async function main() {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] });
     }, project);
     await page.getByRole('button', { name: 'Открыть папку' }).click();
+    // Wait until project.create has finished selecting the workspace before navigating to Agents.
+    await page.locator('.titlebar bdi.workbench-crumb').filter({hasText:basename(project)}).waitFor();
     await createChat(page);
     await openLocalPage(page, url);
     await send(page, initialPrompt);

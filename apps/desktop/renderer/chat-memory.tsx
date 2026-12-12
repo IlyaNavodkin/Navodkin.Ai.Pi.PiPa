@@ -1,3 +1,4 @@
+import {Disclosure,DisclosureChevron} from './ui/surfaces'
 import { Button, Checkbox, Modal, NativeSelect, TextInput } from '@mantine/core'
 import { useEffect, useRef, useState } from 'react'
 import type { ChatStorage, MemoryObject, MemoryPlan, MemoryResult, MemorySelection, StorageReport } from '../../../packages/contracts/chat-memory'
@@ -66,8 +67,7 @@ function Overview({ report, vacuum, showCaptures }: { report: StorageReport; vac
       'На диске профиля мало места. Освободите место перед сохранением новых данных.',
       'Profile disk space is low. Free up space before saving more data.')}</p>}
     {report.warnings.map((warning, index) => <p className="cm-warning" key={index}>{warning}</p>)}
-    <details className="cm-system">
-      <summary>{t('База данных, кэш и процессы', 'Database, cache and processes')}</summary>
+    <Disclosure className="cm-system" label={<>{t('База данных, кэш и процессы', 'Database, cache and processes')}</>}>
       <dl>{[
         [t('Объём диска', 'Disk capacity'), bytes(report.diskBytes)],
         ['SQLite', bytes(dbBytes)], ['WAL', bytes(report.walBytes)],
@@ -80,7 +80,7 @@ function Overview({ report, vacuum, showCaptures }: { report: StorageReport; vac
       <p>{t('SQLite использует свободные страницы повторно. Для возврата места диску можно уплотнить базу.',
         'SQLite reuses free pages. Compact the database to return space to disk.')}</p>
       <Button size="xs" variant="default" onClick={vacuum}>{t('Уплотнить базу', 'Compact database')}</Button>
-    </details>
+    </Disclosure>
     <section className="cm-limits">
       <div className="cm-line">
         <h2>{t('Снимки браузера', 'Browser screenshots')}</h2>
@@ -143,15 +143,14 @@ function ChatDetails({ chat, selected, matches, exclude, omitted, history, maxPe
         {available && <Checkbox size="xs" aria-label={labels[kind] + ' · ' + chat.title}
           checked={included > 0 && included === eligible.length} indeterminate={included > 0 && included < eligible.length}
           disabled={!eligible.length} onChange={event => exclude(eligible, event.currentTarget.checked)} />}
-        <details>
-          <summary>{labels[kind]} · {number(items.length)} <b>{bytes(size(items))}</b></summary>
+        <Disclosure label={<>{labels[kind]} · {number(items.length)} <b>{bytes(size(items))}</b></>}>
           {items.map(item => <div className="cm-item" key={item.id} data-memory-object={item.id}>
             {available && <Checkbox size="xs" aria-label={item.label} checked={selected && matches(item) && !omitted.has(item.id)}
               disabled={!matches(item)} onChange={event => exclude([item], event.currentTarget.checked)} />}
             <div><bdi>{item.label}</bdi><small>{date(item.date)}</small></div>
             <span>{bytes(item.bytes)}</span>
           </div>)}
-        </details>
+        </Disclosure>
       </div>
     })}
     {chat.bytes > chat.messageBytes + size(chat.objects) && <div className="cm-line">
@@ -245,8 +244,7 @@ function Inventory({ report, initialId, open, preview }: {
         <p>{t('Выберите чаты или раскройте чат и отметьте отдельные изображения. Текст и сессии Pi сохранятся.',
           'Select chats or expand a chat to choose individual images. Text and Pi sessions will remain.')}</p>}
       {chats.length === 0 && <p>{t('В этом списке пока нет чатов.', 'No chats in this view.')}</p>}
-      {Array.from(groups, ([id, rows]) => <details className="cm-project" key={id} open>
-        <summary><bdi>{rows[0].project}</bdi> · {rows.length}<b>{bytes(size(rows))}</b></summary>
+      {Array.from(groups, ([id, rows]) => <Disclosure className="cm-project" key={id} open label={<><bdi>{rows[0].project}</bdi> · {rows.length}<b>{bytes(size(rows))}</b></>}>
         {rows.map(chat => {
           const selectedChat = chosen.has(chat.id)
           const isOpen = expanded.has(chat.id)
@@ -255,7 +253,7 @@ function Inventory({ report, initialId, open, preview }: {
               <Checkbox size="xs" checked={selectedChat} aria-label={t('Выбрать чат ', 'Select chat ') + chat.title}
                 onChange={() => selectChat(chat)} />
               <button type="button" aria-expanded={isOpen} onClick={() => expand(toggle(expanded, chat.id))}>
-                <span aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
+                <DisclosureChevron/>
                 <span><bdi>{chat.title}</bdi><small>{date(chat.updated)}{chat.busy && t(' · Занят', ' · Busy')}</small></span>
                 <span>{bytes(chat.bytes)}<small>{total ? number(100 * chat.bytes / total, 1) : 0}% {t('от чатов', 'of chats')}</small></span>
               </button>
@@ -265,7 +263,7 @@ function Inventory({ report, initialId, open, preview }: {
               compact={() => open({ kind: 'compact', chat })} />}
           </section>
         })}
-      </details>)}
+      </Disclosure>)}
     </div>
     {!!selected.length && <footer className="cm-line">
       <div>
@@ -321,9 +319,9 @@ function Confirmation({ dialog, report, busy, onCancel, onConfirm }: {
             'Text and Pi sessions will remain. Removed images will show a placeholder. Copies in Pi sessions, previous requests, projects and backups will remain.')}</p>
         <p>{t('Освобождённое в SQLite место можно использовать для новых данных. Файл базы может сохранить свой размер.',
           'SQLite can reuse the released space. The database file may stay the same size.')}</p>
-        <details><summary>{t('Сохранить резервную копию', 'Save a backup')}</summary>
+        <Disclosure label={<>{t('Сохранить резервную копию', 'Save a backup')}</>}>
           <ProfileBackupActions connected={!busy} backupOnly />
-        </details>
+        </Disclosure>
         {history && <Checkbox size="sm" checked={accepted} disabled={busy} onChange={event => accept(event.currentTarget.checked)}
           label={t('Подтверждаю удаление истории', 'I confirm history deletion')} />}
       </>}

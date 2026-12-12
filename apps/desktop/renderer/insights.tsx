@@ -1,3 +1,4 @@
+import {Disclosure} from './ui/surfaces'
 import {captureEnglish} from "../../../packages/contracts/capture-status"
 import {useEffect,useMemo,useState,type CSSProperties} from 'react'
 import type {Project} from '../../../packages/contracts'
@@ -52,11 +53,11 @@ function Chart({report,interval}:{report:UsageReport;interval:UsageRequest['inte
       <div className="pp-chart-output"><strong>{interval==='week'?(ru?'Неделя с ':'Week of '):''}{point.date} · {fmt.format(tokenTotal(point))}</strong>
         {columns.map((k,i)=><span key={k}>{names[locale][i]}: {fmt.format(point[k])}</span>)}</div>
     </figure>:<p className="pp-empty">{ru?'За этот период нет показаний Pi SDK.':'No Pi SDK usage was recorded in this period.'}</p>}
-    <details><summary>{ru?'Значения по периодам':'Data by period'}</summary>
+    <Disclosure label={<>{ru?'Значения по периодам':'Data by period'}</>}>
       <div className="pp-table-scroll" tabIndex={0}><table className="pp-table">
         <thead><tr><th>UTC</th>{names[locale].map(n=><th key={n}>{n}</th>)}<th>{ru?'Всего':'Total'}</th></tr></thead>
         <tbody>{report.timeline.map(p=><tr key={p.date}><th scope="row">{p.date}</th><Counts value={p} locale={locale}/></tr>)}</tbody>
-      </table></div></details>
+      </table></div></Disclosure>
   </>
 }
 function Counts({value,locale}:{value:TokenCounts;locale:string}){
@@ -130,7 +131,7 @@ export function Insights({screen,projects,connected}:{screen:View;projects:reado
       </table></div>:!data.degraded&&<p className="pp-empty">{ru?'По этому фильтру записей нет.':'No records match this filter.'}</p>}
       {(pages.length>0||data.more)&&<div className="pp-toolbar"><button type="button" className="pp-button" disabled={!pages.length} onClick={()=>setPages(p=>p.slice(0,-1))}>{ru?'Новее':'Newer'}</button>
         <button type="button" className="pp-button" disabled={!data.more} onClick={()=>setPages(p=>[...p,data.entries.at(-1)!.seq])}>{ru?'Старше':'Older'}</button></div>}
-      <details><summary>{ru?'Справочник кодов':'Error catalog'}</summary>{codes.map(k=><p key={k}><code>{k}</code> · {ru?errors[k].join(' · '):faultEnglish[k]}</p>)}</details>
+      <Disclosure label={<>{ru?'Справочник кодов':'Error catalog'}</>}>{codes.map(k=><p key={k}><code>{k}</code> · {ru?errors[k].join(' · '):faultEnglish[k]}</p>)}</Disclosure>
     </Panel>}
   </Surface>
 }

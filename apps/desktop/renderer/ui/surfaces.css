@@ -42,3 +42,13 @@
 .pp-empty {padding:18px 0;color:var(--muted);margin:0}
 @container pp-page (max-width:620px){.pp-metrics {grid-template-columns:repeat(2,minmax(0,1fr))}.pp-panel {gap:12px}.pp-table :is(th,td){padding:8px}.pp-filter {flex-wrap:wrap}}
 @container pp-page (max-width:270px){.pp-metrics {grid-template-columns:minmax(0,1fr)}}
+.pp-disclosure {min-width:0;overflow-wrap:anywhere}
+details.pp-disclosure > summary {display:flex;align-items:center;gap:8px;list-style:none;padding:7px 8px;min-height:34px;border-radius:var(--pipa-radius-sm);color:var(--text);font-size:.87rem;font-weight:550;cursor:pointer}
+.pp-disclosure > summary::-webkit-details-marker {display:none}
+.pp-disclosure > summary:hover {background:var(--pipa-row-hover)}
+.pp-disclosure > summary:focus-visible {outline:2px solid var(--pipa-unread);outline-offset:1px}
+.pp-disclosure > summary > span:last-child {min-width:0;flex:1}
+.pp-disclosure-chevron {display:inline-flex;flex:none;color:var(--muted)}
+.pp-disclosure[open] > summary > .pp-disclosure-chevron,button[aria-expanded=true] > .pp-disclosure-chevron {transform:rotate(90deg)}
+.pp-disclosure[open] > summary {margin-bottom:6px}
+@media (prefers-reduced-motion:no-preference){.pp-disclosure-chevron {transition:transform .16s ease}}

@@ -79,16 +79,17 @@ export function WorkspaceLayout({ navigation, context, contextHost, contextOpenR
   const compact = width < COMPACT
   useEffect(()=>setExpanded(null),[compact,screenName])
   useEffect(() => {
-    if (contextOpenRequest === undefined || openedContextRequest.current === contextOpenRequest) return
+    if (settingsOpen || contextOpenRequest === undefined || openedContextRequest.current === contextOpenRequest) return
     openedContextRequest.current = contextOpenRequest
     setExpanded(null)
     if (compact) setDrawer('context')
     else setLayout(current => current.hidden.context ? { ...current, hidden: { ...current.hidden, context: false } } : current)
-  }, [compact, contextOpenRequest])
+  }, [compact, contextOpenRequest, settingsOpen])
   const rail = compact ? 40 : 56
   const hidden = editingAgent ? {...layout.hidden,context:!agentContext} : layout.hidden
   const available = compact?width-rail:width-STAGE_MIN
-  const shown = (dock: Dock) => expanded ? dock===expanded : compact ? drawer === dock : !hidden[dock]
+  const suppressed = (dock:Dock) => settingsOpen && dock==='context'
+  const shown = (dock: Dock) => !suppressed(dock) && (expanded ? dock===expanded : compact ? drawer === dock : !hidden[dock])
   // Use proportional defaults up to full HD until the user sizes either panel.
   // Profiles written before automatic sizing already have explicit widths.
   const defaults = {
@@ -96,11 +97,11 @@ export function WorkspaceLayout({ navigation, context, contextHost, contextOpenR
     context: Math.max(DEFAULT.widths.context, Math.min(525, Math.round(width * .274))),
   }
   const widths = layout.automatic ? defaults : layout.widths
-  const clampedNavigation = clamp(widths.navigation, hidden.context ? available - rail : available - MIN)
+  const clampedNavigation = clamp(widths.navigation, settingsOpen ? available : hidden.context ? available - rail : available - MIN)
   const clampedContext = clamp(widths.context, hidden.navigation ? available - rail : available - clampedNavigation)
   const dockWidth = (dock: Dock) => expanded===dock?width:compact?clamp(widths[dock],available):
     dock === 'navigation' ? clampedNavigation : clampedContext
-  const maxWidth = (dock: Dock) => compact ? available : available - (shown(opposite(dock)) ? dockWidth(opposite(dock)) : rail)
+  const maxWidth = (dock: Dock) => compact || settingsOpen ? available : available - (shown(opposite(dock)) ? dockWidth(opposite(dock)) : rail)
 
   function visit(action:()=>void) {
     setDrawer(null)
@@ -139,7 +140,7 @@ export function WorkspaceLayout({ navigation, context, contextHost, contextOpenR
     const maximizeLabel=expanded===dock?(locale==='ru'?'Вернуть размер панели':'Restore panel size'):
       (locale==='ru'?'Развернуть панель':'Maximize panel')
     return (
-      <div key={dock} className="dock-slot" data-side={side} data-panel={dock} data-open={open} hidden={!!expanded&&!open}
+      <div key={dock} className="dock-slot" data-side={side} data-panel={dock} data-open={open} hidden={suppressed(dock)||!!expanded&&!open}
         style={compact&&open?{width:dockWidth(dock)}:undefined}>
           <section className="dock" aria-label={labels.panel(dock)}>
             <header className="dock-head">
@@ -195,7 +196,7 @@ export function WorkspaceLayout({ navigation, context, contextHost, contextOpenR
     )
   }
 
-  const column = (dock:Dock) => expanded ? (expanded===dock?'100%':'0px') : (shown(dock)&&!compact?dockWidth(dock):rail)+'px'
+  const column = (dock:Dock) => suppressed(dock) ? '0px' : expanded ? (expanded===dock?'100%':'0px') : (shown(dock)&&!compact?dockWidth(dock):rail)+'px'
   const sizing = { '--dock-left': column(layout.left), '--dock-right': column(opposite(layout.left)) } as CSSProperties
 
   return (

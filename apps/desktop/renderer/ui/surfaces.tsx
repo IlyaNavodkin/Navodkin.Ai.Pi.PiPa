@@ -21,3 +21,14 @@ export function Refresh({label,onClick,busy}:{label:string;onClick:()=>void;busy
     <Icon name="refresh" size={15}/>{label}
   </button>
 }
+
+export function DisclosureChevron(){
+  return <span aria-hidden="true" className="pp-disclosure-chevron"><Icon name="chevron-right" size={15}/></span>
+}
+
+export function Disclosure({label,children,className='',open}:{label:ReactNode;children:ReactNode;className?:string;open?:boolean}){
+  return <details className={'pp-disclosure '+className} open={open}>
+    <summary><DisclosureChevron/><span>{label}</span></summary>
+    {children}
+  </details>
+}

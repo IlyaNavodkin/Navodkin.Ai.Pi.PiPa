@@ -51,11 +51,6 @@ async function seedAgent(page) {
   return published.revisions[0].id;
 }
 
-async function openPanel(page, name) {
-  const toggle = page.getByRole('group', { name: 'Side panels' }).getByRole('button', { name, exact: true });
-  if (await toggle.getAttribute('aria-pressed') !== 'true') await toggle.click();
-}
-
 async function scopeRuntime(app, project) {
   await app.evaluate(({ BrowserWindow, dialog, screen }, fixture) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [fixture.project] });
@@ -138,10 +133,14 @@ async function main() {
     await page.getByRole('navigation', { name: 'Разделы приложения' }).getByRole('button', { name: 'Настройки', exact: true }).click();
     await page.getByRole('group', { name: 'Язык интерфейса', exact: true }).getByRole('button', { name: 'English' }).click();
     await page.locator('html[lang=en]').waitFor();
-    await openPanel(page, 'Navigation');
+    const right = page.locator('.dock-slot[data-panel=context]');
+    await right.waitFor({state:'hidden'});
+    assert.equal(await page.locator('.workspace-grid').evaluate(el=>getComputedStyle(el).getPropertyValue('--dock-right')), '0px');
+
     await page.getByRole('button', { name: 'Back to workspace', exact: true }).click();
+    await right.waitFor({state:'visible'});
     await page.getByRole('button', { name: 'Open folder', exact: true }).click();
-    await openPanel(page, 'Context');
+
 
     const context = page.getByRole('group', { name: 'Context tools', exact: true });
     const files = page.getByRole('region', { name: 'Project files', exact: true });
@@ -165,11 +164,9 @@ async function main() {
     await mode.getByRole('button', { name: 'Staged', exact: true }).click();
     await diff.getByText('No staged changes.', { exact: true }).waitFor();
 
-    await page.getByRole('button', { name: 'Chat with an agent', exact: true }).click();
-    const picker = page.getByRole('dialog', { name: 'New chat with an agent' });
-    await picker.getByLabel('Revision for this chat').selectOption(revision);
-    await picker.getByRole('button', { name: 'Create chat', exact: true }).click();
-    await picker.waitFor({ state: 'hidden' });
+    await page.locator('.pp-agent-switch summary').click();
+    await page.locator(`[data-revision="${revision}"]`).click();
+    await page.locator('.pp-agent-switch:not([open])').waitFor();
     await context.getByRole('button', { name: 'Browser', exact: true }).click();
     const browser = page.getByRole('region', { name: 'Shared browser', exact: true });
     const address = browser.getByRole('textbox', { name: 'Browser address', exact: true });

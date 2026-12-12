@@ -54,6 +54,8 @@ async function main(){
     await require('./shell-actions.cjs').theme(page,'dark')
     await button(composer,'Модель и рассуждение').click()
     const search=textbox(page,'Поиск моделей')
+    // Opening the composer before the fixture catalogue arrives can remount its search field.
+    await page.locator('.pipa-model-catalog [data-model-id]').first().waitFor({timeout:45000})
     await search.fill('r04-fixture-reasoning')
     await page.locator('.pipa-model-catalog [data-model-id]').filter({hasText:'R04 reasoning test model'}).waitFor()
     await shot(page,'01-model')

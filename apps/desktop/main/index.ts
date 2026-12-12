@@ -1,3 +1,5 @@
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 import {endProfiles} from './browser-diagnostic-profile'
 import {inspectComponents} from './components'
 import {endHeaps} from './browser-diagnostic-heap'
@@ -66,6 +68,22 @@ function titleBarOverlay(dark:boolean) {
   return {height:47, color:dark?'#1a1b1e':'#ffffff', symbolColor:dark?'#f3f3f5':'#151619'}
 }
 
+async function userRegion(): Promise<string> {
+  const country = app.getLocaleCountryCode()
+  if (/^[A-Z]{2}$/i.test(country)) return country
+  // Windows can report the global locale en-001 even with a specific home region.
+  if (process.platform === 'win32' && process.env.SystemRoot) {
+    try {
+      const { stdout } = await promisify(execFile)(join(process.env.SystemRoot, 'System32', 'reg.exe'),
+        ['query', 'HKCU\\Control Panel\\International\\Geo', '/v', 'Name'],
+        { windowsHide: true, timeout: 800 })
+      const region = stdout.match(/\bREG_SZ\s+([A-Z]{2})\s*$/i)?.[1]
+      if (region) return region
+    } catch { /* Optional decoration. The OS may disallow registry queries. */ }
+  }
+  return app.getSystemLocale().match(/-([a-z]{2})$/i)?.[1] ?? ''
+}
+
 async function openWindow(): Promise<void> {
   Menu.setApplicationMenu(null)
   const window = new BrowserWindow({
@@ -83,7 +101,7 @@ async function openWindow(): Promise<void> {
     show: false,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
-      additionalArguments: ['--pipa-region=' + app.getLocaleCountryCode()],
+      additionalArguments: ['--pipa-region=' + await userRegion()],
       sandbox: true,
       contextIsolation: true,
       nodeIntegration: false,

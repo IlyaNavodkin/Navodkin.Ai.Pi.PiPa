@@ -71,6 +71,8 @@ async function closeApp(app) {
 }
 
 async function verifyBackup(app, page, parent, bytes) {
+  // Join the initial Pi catalogue request before taking the exclusive backup lock.
+  await request(page,{type:'pi.models.list'});
   await chooseFolder(app, parent);
   const nav = page.getByRole('navigation', { name: 'Разделы приложения' });
   await nav.getByRole('button', { name: 'Настройки', exact: true }).click();

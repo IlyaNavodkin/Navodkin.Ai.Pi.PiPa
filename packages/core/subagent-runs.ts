@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { TurnEvent } from '../contracts';
-import { isSubagentInvocation, MAX_ACTIVE_SUBAGENT_TURNS, MAX_SUBAGENT_TOOL_CALL_ID_LENGTH, SUBAGENT_CAPABILITY,
+import { isSubagentInvocation, MAX_SUBAGENT_TOOL_CALL_ID_LENGTH, SUBAGENT_CAPABILITY,
   type SubagentInvocation, type SubagentRun, type SubagentScope } from '../contracts/subagent';
 
 export const SUBAGENT_SCHEMA_VERSION = 23;
@@ -40,6 +40,29 @@ export function migrateSubagentRuns(db: DatabaseSync): void {
   `);
 }
 
+/** Upgrade the v23 table in the Store migration transaction, preserving links and order. */
+export function migrateParallelSubagents(db: DatabaseSync): void {
+  db.exec(`
+    CREATE TABLE parallel_runs (
+      id TEXT PRIMARY KEY NOT NULL,
+      project_id TEXT NOT NULL REFERENCES projects(id),
+      parent_conversation_id TEXT NOT NULL REFERENCES conversations(id),
+      parent_turn_id TEXT NOT NULL REFERENCES turns(id),
+      provider_tool_call_id TEXT NOT NULL CHECK (length(provider_tool_call_id) BETWEEN 1 AND ${MAX_SUBAGENT_TOOL_CALL_ID_LENGTH}),
+      task_hash TEXT NOT NULL CHECK (length(task_hash) = 64),
+      child_conversation_id TEXT NOT NULL UNIQUE REFERENCES conversations(id),
+      child_turn_id TEXT NOT NULL UNIQUE REFERENCES turns(id),
+      created_at TEXT NOT NULL,
+      UNIQUE(parent_turn_id, provider_tool_call_id),
+      CHECK (parent_conversation_id <> child_conversation_id AND parent_turn_id <> child_turn_id)
+    );
+    INSERT INTO parallel_runs SELECT * FROM subagent_runs ORDER BY rowid;
+    DROP TABLE subagent_runs;
+    ALTER TABLE parallel_runs RENAME TO subagent_runs;
+    CREATE INDEX subagent_parent_conversation ON subagent_runs(parent_conversation_id);
+  `);
+}
+
 function publicRun(row: RunRow): SubagentRun {
   const { toolCallId: _call, taskHash: _hash, ...run } = row;
   return run;
@@ -53,11 +76,11 @@ export class SubagentRuns {
     if (!isSubagentInvocation(request)) return { kind: 'rejected', reason: 'invalid' };
     const taskHash = createHash('sha256').update(JSON.stringify([request.task])).digest('hex');
     return this.transaction(() => {
-      const prior = this.parentRow(request);
+      const prior = this.parentRow(request, request.toolCallId);
       if (prior) return prior.toolCallId === request.toolCallId && prior.taskHash === taskHash
         ? { kind: 'replayed', run: publicRun(prior) } : { kind: 'rejected', reason: 'conflict' };
       if (!this.eligibleParent(request,allowGeneric)) return { kind: 'rejected', reason: 'inactive' };
-      if (this.capacityFull()) return { kind: 'rejected', reason: 'capacity' };
+      if (this.capacityFull(request)) return { kind: 'rejected', reason: 'capacity' };
 
       const { projectId, parentConversationId, parentTurnId, toolCallId, task } = request;
       const event = createChild({ projectId, parentConversationId, parentTurnId, toolCallId, task });
@@ -96,10 +119,11 @@ export class SubagentRuns {
     return rows.map(row => ({ ...row }));
   }
 
-  private parentRow({ projectId, parentConversationId, parentTurnId }: SubagentScope): RunRow | undefined {
+  private parentRow({ projectId, parentConversationId, parentTurnId }: SubagentScope, callId?: string): RunRow | undefined {
     return this.db.prepare(`SELECT ${runColumns} FROM ${ownRun}
-      WHERE r.project_id = ? AND r.parent_conversation_id = ? AND r.parent_turn_id = ?`)
-      .get(projectId, parentConversationId, parentTurnId) as RunRow | undefined;
+      WHERE r.project_id = ? AND r.parent_conversation_id = ? AND r.parent_turn_id = ?
+        AND (? IS NULL OR r.provider_tool_call_id = ?) ORDER BY r.rowid LIMIT 1`)
+      .get(projectId, parentConversationId, parentTurnId, callId ?? null, callId ?? null) as RunRow | undefined;
   }
 
   private eligibleParent({ projectId, parentConversationId, parentTurnId }: SubagentScope,allowGeneric:boolean): boolean {
@@ -113,13 +137,13 @@ export class SubagentRuns {
       .get(projectId,parentConversationId,parentTurnId,allowGeneric?1:0,SUBAGENT_CAPABILITY) !== undefined;
   }
 
-  private capacityFull(): boolean {
-    return this.db.prepare(`SELECT 1 FROM turns t JOIN subagent_runs r ON r.child_turn_id = t.id
-      WHERE t.status IN ('queued','running','cancelling')
-      UNION ALL
-      SELECT 1 FROM conversations c JOIN subagent_runs r ON r.child_conversation_id = c.id JOIN turns t ON t.id = r.child_turn_id
-      WHERE c.runtime_fence IS NOT NULL AND t.status NOT IN ('queued','running','cancelling') LIMIT 1 OFFSET ?`)
-      .get(MAX_ACTIVE_SUBAGENT_TURNS - 1) !== undefined;
+  private capacityFull({ parentConversationId, parentTurnId }: SubagentScope): boolean {
+    const limit = this.db.prepare(`SELECT json_extract(a.settings,'$.maxSubagents') AS maximum
+      FROM conversations c JOIN agent_revisions a ON a.id=c.agent_revision_id WHERE c.id=?`)
+      .get(parentConversationId)?.maximum;
+    if (limit == null) return false;
+    const count = this.db.prepare('SELECT count(*) AS total FROM subagent_runs WHERE parent_turn_id=?').get(parentTurnId);
+    return typeof limit !== 'number' || !Number.isSafeInteger(limit) || Number(count?.total) >= limit;
   }
 
   private requireQueuedChild({ projectId, parentConversationId, task }: SubagentInvocation, event: TurnEvent): void {

@@ -13,7 +13,7 @@ export default async function registerSubagent(pi: ExtensionAPI): Promise<void> 
     parameters: Type.Object({ task: Type.String({ minLength: 1, maxLength: MAX_SUBAGENT_TASK_LENGTH }) },
       { additionalProperties: false }),
     defaultActive: false,
-    executionMode: "sequential",
+    executionMode: "parallel",
     async execute(toolCallId, args, signal) {
       const outcome = await exchangeSubagentTool(connection, toolCallId, args, signal);
       if (outcome.kind === "returned") return {

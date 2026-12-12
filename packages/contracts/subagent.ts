@@ -3,7 +3,6 @@ import type { TurnStatus } from './index';
 export const SUBAGENT_CAPABILITY = 'subagent';
 export const MAX_SUBAGENT_TASK_LENGTH = 4096;
 export const MAX_SUBAGENT_TOOL_CALL_ID_LENGTH = 256;
-export const MAX_ACTIVE_SUBAGENT_TURNS = 2;
 
 export interface SubagentScope {
   projectId: string;

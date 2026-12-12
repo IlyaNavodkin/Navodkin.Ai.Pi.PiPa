@@ -8,6 +8,7 @@ export type McpInvocation = Omit<McpPipeRequest, 'token'>;
 
 export interface McpPipeScope {
   tools: readonly McpToolDefinition[];
+  delegation?: true;
   signal?: AbortSignal;
   invoke(request: McpInvocation, peer: AbortSignal): Promise<McpBrokerOutcome>;
 }
@@ -28,7 +29,8 @@ type Lease = {
   tools: ReadonlySet<string>;
   invoke: McpPipeScope['invoke'];
   peers: Set<() => void>;
-  invoking: boolean;
+  delegation: boolean;
+  invoking: number;
   release(): void;
   finish(): void;
 };
@@ -66,7 +68,9 @@ export function createMcpPipe(): McpPipe {
   const sockets = new Set<Socket>();
   const pending = new Set<Promise<void>>();
   const server = createServer({ allowHalfOpen: true }, accept);
-  server.maxConnections = MAX_SOCKETS;
+  // Limit unverified connections and ordinary MCP calls independently of authorised children.
+  let childSockets = 0;
+  let mcpInvocations = 0;
   server.on('error', () => { void close(); });
   let starting: Promise<void> | undefined;
   let closing: Promise<void> | undefined;
@@ -105,7 +109,8 @@ export function createMcpPipe(): McpPipe {
       tools: new Set(connection.tools.map(tool => tool.id)),
       invoke: scope.invoke,
       peers: new Set(),
-      invoking: false,
+      delegation: !!scope.delegation,
+      invoking: 0,
       finish() { if (!leases.has(token) && !lease.invoking) settled.resolve(); },
       release() {
         if (!leases.delete(token)) return;
@@ -120,7 +125,7 @@ export function createMcpPipe(): McpPipe {
   }
 
   function accept(socket: Socket): void {
-    if (closed || sockets.size >= MAX_SOCKETS) { socket.destroy(); return; }
+    if (closed || sockets.size - childSockets >= MAX_SOCKETS) { socket.destroy(); return; }
     sockets.add(socket);
     const fragments: Buffer[] = [];
     const peer = new AbortController();
@@ -143,11 +148,15 @@ export function createMcpPipe(): McpPipe {
 
     function invoke({ token, ...operation }: McpPipeRequest) {
       const lease = leases.get(token);
-      if (closed || !lease || !lease.tools.has(operation.toolId) || lease.invoking || pending.size >= MAX_INVOKES) {
+      if (closed || !lease || !lease.tools.has(operation.toolId) || (!lease.delegation && (lease.invoking || mcpInvocations >= MAX_INVOKES))) {
         return respond(refused);
       }
       state = 'invoking';
-      lease.invoking = true;
+      lease.invoking++;
+      if (lease.delegation) {
+        childSockets++;
+        socket.once('close', () => { childSockets--; });
+      } else mcpInvocations++;
       lease.peers.add(drop);
       socket.once('close', () => lease.peers.delete(drop));
       clearTimeout(timeout);
@@ -162,7 +171,8 @@ export function createMcpPipe(): McpPipe {
           else respond(frame);
         } catch { drop(); }
       }).finally(() => {
-        lease.invoking = false;
+        lease.invoking--;
+        if (!lease.delegation) mcpInvocations--;
         pending.delete(task);
         lease.finish();
       });

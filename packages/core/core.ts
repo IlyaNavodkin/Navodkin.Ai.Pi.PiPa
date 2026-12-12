@@ -731,10 +731,13 @@ export class Core {
     if (piTools.includes('powershell') && process.platform !== 'win32') {
       throw new RequestError('Инструмент PowerShell доступен только на Windows.');
     }
+    if (settings.maxSubagents !== undefined && (!Number.isSafeInteger(settings.maxSubagents) || settings.maxSubagents < 1))
+      throw new RequestError('Максимум субагентов должен быть положительным целым числом.');
     this.mcp.definitions(mcpTools, 'read-write');
     return {
       name: name.trim(), description: description.trim(), avatar, avatarTone, model, thinking, instructions,
       ...(settings.appearance ? { appearance: settings.appearance } : {}),
+      ...(settings.maxSubagents !== undefined ? { maxSubagents: settings.maxSubagents } : {}),
       piTools: supportedTools.filter(tool => piTools.includes(tool)), mcpTools: [...mcpTools],
       ...(skillCandidateIds?.length ? { skillCandidateIds: [...skillCandidateIds] } : {}),
     };
@@ -1189,7 +1192,9 @@ export class Core {
     const active = this.active.get(conversationId);
     if (active?.turn.id === turnId && !active.settled && turn.status === 'running') {
       active.abortRequested = true;
-      active.toolAbort.abort();
+      // In an isolated child this signal also owns the worker lifetime. Once open,
+      // let session.abort() acknowledge cancellation before finally retiring it.
+      if (!active.session || !this.store.subagents.isManagedChild(conversationId)) active.toolAbort.abort();
       this.questions.abortTurn(turnId);
       const event = this.store.state(active.turn.id, 'cancelling');
       this.publish(event);
@@ -1223,6 +1228,8 @@ export class Core {
   private async invokeSubagent(request: SubagentInvocation, parentSignal: AbortSignal): Promise<McpBrokerOutcome> {
     if (parentSignal.aborted) return { kind: 'rejected', reason: 'inactive' };
     const started=this.store.startSubagent(request,process.platform==='win32');
+    if (started.kind === 'rejected' && started.reason === 'capacity')
+      return { kind:'returned', isError:true, truncated:false, text:'Достигнут заданный агенту максимум субагентов за ответ. Подзадача не запущена.' };
     if (started.kind === 'rejected') return started;
     if (started.kind === 'replayed') return this.subagentResult(started.run);
     const { childConversationId: id, childTurnId: turnId } = started.run;
@@ -1717,7 +1724,7 @@ export class Core {
         } });
       }
       if (mode === 'work' && agent?.piTools.includes(SUBAGENT_CAPABILITY)) {
-        subagentLease = await this.toolPipe.authorize({ signal: options.signal,
+        subagentLease = await this.toolPipe.authorize({ delegation: true, signal: options.signal,
           tools: [{ id: SUBAGENT_TOOL_ID, description: SUBAGENT_TOOL_DESCRIPTION, inputSchema: { type: 'object' } }],
           invoke: async (request, peer) => {
             const run = activeTurn();

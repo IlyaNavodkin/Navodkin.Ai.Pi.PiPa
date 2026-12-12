@@ -75,6 +75,9 @@ async function createParent(page) {
   const delegation = page.getByRole('checkbox', { name: 'Делегировать субагенту', exact: true });
   assert.equal(await delegation.isChecked(), false);
   await delegation.check();
+  const limit=page.getByLabel('Максимум субагентов за ответ');
+  assert.equal(await limit.inputValue(),'');
+  await limit.fill('1');
   await page.getByRole('button', { name: 'Сохранить черновик', exact: true }).click();
   await page.getByText('Черновик сохранён.', { exact: true }).waitFor();
   await page.getByRole('button', { name: 'Опубликовать ревизию', exact: true }).click();
@@ -128,7 +131,7 @@ function findChild(state, parent, task) {
 }
 
 async function verifyChildView(page, child, task, status, reply) {
-  await openChat(page, child);
+  await page.locator('.pp-child-entry').filter({ hasText:child.id.slice(0,8) }).click();
   await page.getByText('Чат субагента', { exact: true }).waitFor();
   await page.getByText('Дочерний чат доступен для чтения.', { exact: true }).waitFor();
   assert.equal(await page.getByRole('textbox', { name: 'Сообщение для Pi', exact: true }).count(), 0);
@@ -247,10 +250,11 @@ async function main() {
     parentContinuation.toolCall('call_r12_excess', 'subagent', { task: duplicateTask });
     const afterExcess = await fixture.waitFor(5);
     assert.deepEqual(afterExcess.users, [parentPrompt]);
-    assert.match(nonSystem(afterExcess).at(-1).text, /Вызов субагента отклонён/);
+    assert.match(nonSystem(afterExcess).at(-1).text, /максимум субагентов за ответ/);
     afterExcess.reply(parentReply);
     await verifyTurn(page, parentPrompt, 'succeeded', parentReply);
     const first = await snapshot(page);
+    parent.title=first.conversations.find(c=>c.id===parent.id).title;
     const { child } = findChild(first, parent, childTask);
     assert.equal(first.conversations.length, 2, 'A second tool call in the same turn must not create another child.');
     await verifyChildView(page, child, childTask, 'succeeded', childReply);
@@ -290,7 +294,9 @@ async function main() {
     assert.ok(cancelledSession.text.includes(cancelTask) && !cancelledSession.text.includes(childTask));
 
     const reopened = await launch();
+    await openChat(reopened, parent);
     await verifyChildView(reopened, child, childTask, 'succeeded', childReply);
+    await openChat(reopened, parent);
     await verifyChildView(reopened, cancelledChild, cancelTask, 'cancelled', cancelPartial);
     await openChat(reopened, parent);
     await verifyTurn(reopened, parentPrompt, 'succeeded', parentReply);
@@ -301,7 +307,28 @@ async function main() {
     assert.equal(restored.conversations.length, 3);
     await delay(350);
     assert.equal(fixture.count, 7, 'Restart must not send another parent or child provider request.');
-    console.log('Electron verified published delegation, tool-free child history, parent limit and cancellation, and restart without replay.');
+    await reopened.getByRole('button',{name:'Новый чат',exact:true}).click();
+    await reopened.getByRole('heading',{name:/Чат \d+$/}).waitFor();
+    await submit(reopened,'Реши три уравнения параллельно');
+    const startThree=await fixture.waitFor(8);
+    const tasks=['4x + 9 = 2x - 5','7x - 3 = 5x + 11','6x + 2 = 3x + 20'];
+    startThree.toolCalls(tasks.map((task,i)=>({name:'subagent',id:'call_three_'+i,args:{task}})));
+    const three=await Promise.all([9,10,11].map(n=>fixture.waitFor(n)));
+    assert.deepEqual(three.map(c=>c.users[0]).sort(),[...tasks].sort());
+    three.forEach(c=>c.reply(['x=-7','x=7','x=6'][tasks.indexOf(c.users[0])]));
+    const all=await fixture.waitFor(12);
+    assert.deepEqual(nonSystem(all).filter(e=>e.role==='tool').map(e=>e.text).sort(),['x=-7','x=6','x=7']);
+    all.reply('Три задачи выполнены');
+    await reopened.getByText('Три задачи выполнены',{exact:true}).waitFor();
+    const result=await snapshot(reopened);
+    assert.equal(result.conversations.filter(c=>c.managedSubagentId).length,5);
+    assert.equal(await reopened.locator('.pp-child-entry').count(),3);
+    for(const task of tasks){
+      const turn=result.turns.find(t=>t.message===task);
+      assert.equal(turn.status,'succeeded');
+      assert.equal(await reopened.locator('.pp-child-entry').filter({hasText:turn.conversationId.slice(0,8)}).count(),1);
+    }
+    console.log('Electron verified three concurrent tasks and links, published delegation, tool-free child history, parent limit and cancellation, and restart without replay.');
   } finally {
     try { await closeApp(app); }
     finally {

@@ -88,6 +88,11 @@ async function createPiFixture(root, { compaction, images = false, collectImages
           ensureOpen();
           finish('content_filter');
         },
+        toolCalls(calls) {
+          ensureOpen();
+          part({ tool_calls: calls.map(({id,name,args},index)=>({index,id,type:'function',function:{name,arguments:JSON.stringify(args)}})) },null);
+          finish('tool_calls');
+        },
         toolCall(id, name, args, usage) {
           ensureOpen();
           part({ tool_calls: [{ index: 0, id, type: 'function', function: { name, arguments: JSON.stringify(args) } }] }, null);

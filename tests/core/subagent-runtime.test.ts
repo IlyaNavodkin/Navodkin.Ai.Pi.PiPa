@@ -170,7 +170,7 @@ test('Core grants delegation to a pinned agent and isolates the child on the rea
     assert.deepEqual(delivered, { kind: 'returned', isError: false, text: 'PRIVATE_CHILD_RESULT', truncated: false });
     assert.deepEqual(await exchangeSubagentTool(connection, 'subagent-call-one', { task }), delivered);
     assert.equal((await exchangeSubagentTool(connection, 'subagent-call-one', { task: 'Different task' })).kind, 'rejected');
-    assert.equal((await exchangeSubagentTool(connection, 'subagent-call-two', { task })).kind, 'rejected');
+
 
     parentPrompt.complete();
     await app.settled(parent.id, 'succeeded');
@@ -182,6 +182,26 @@ test('Core grants delegation to a pinned agent and isolates the child on the rea
       [['PRIVATE_PARENT_MESSAGE', 'PRIVATE_PARENT_RESULT']]);
     assert.deepEqual((await snapshot(childId)).turns.map(turn => [turn.message, turn.text]), [[task, 'PRIVATE_CHILD_RESULT']]);
   } finally { await core.close(); }
+});
+
+test('one parent can dispatch three simultaneous tasks through its private lease', windowsOnly, async t => {
+  const directory=profile(t);
+  const app=workspace(directory);
+  try {
+    const project=await app.core.handle({ type:'project.create', root:directory }) as Project;
+    const chat=await createChat(app.core,project);
+    const parent=await app.send(chat.id,'Delegate three equations');
+    const tasks=['equation A','equation B','equation C'];
+    const requests=tasks.map((task,i)=>exchangeSubagentTool(parent.options.subagent!, 'call-'+i,{task}));
+    const children=await Promise.all(tasks.map(task=>until(()=>app.prompts.get(task),task)));
+    assert.equal(new Set(children.map(c=>c.options.sessionDir)).size,3);
+    children.forEach((child,i)=>{child.delta('result-'+i);child.complete()});
+    const results=await Promise.all(requests);
+    assert.deepEqual(results.map(r=>r.kind==='returned'&&r.text),['result-0','result-1','result-2']);
+    parent.complete();
+    await app.settled(chat.id,'succeeded');
+    assert.equal((await app.snapshot(chat.id)).turns[0].feed?.filter(e=>e.kind==='child').length,3);
+  } finally {await app.core.close()}
 });
 
 test('Aborting the parent cancels its actual delegated child and retires the child session', windowsOnly, async t => {

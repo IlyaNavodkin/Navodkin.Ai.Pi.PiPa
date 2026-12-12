@@ -1,4 +1,4 @@
-import { Button, Checkbox, NativeSelect, Textarea, TextInput } from '@mantine/core'
+import { Button, Checkbox, NumberInput, NativeSelect, Textarea, TextInput } from '@mantine/core'
 import { useState } from 'react'
 import type { McpToolGrant } from '../../../../packages/contracts/mcp'
 import { McpRevisionTools, McpToolSelection, type useMcpCatalog } from './mcp-catalog-editor'
@@ -255,6 +255,18 @@ export function AgentToolsEditor({
             piTools: updateOption(settings.piTools, SUBAGENT_CAPABILITY, event.currentTarget.checked),
           })}
         />
+        {settings.piTools.includes(SUBAGENT_CAPABILITY) && <NumberInput
+          label={locale === 'ru' ? 'Максимум субагентов за ответ' : 'Maximum subagents per reply'}
+          placeholder={locale === 'ru' ? 'Без ограничений' : 'Unlimited'}
+          min={1} max={Number.MAX_SAFE_INTEGER} allowDecimal={false} allowNegative={false} clampBehavior="strict"
+          disabled={disabled} value={settings.maxSubagents ?? ''}
+          onChange={value => {
+            if (value === '') {
+              const { maxSubagents: _limit, ...rest } = settings
+              onChange(rest)
+            } else if (typeof value === 'number' && Number.isSafeInteger(value) && value > 0)
+              onChange({ ...settings, maxSubagents: value })
+          }} />}
       </fieldset>
       <McpToolSelection catalog={mcpCatalog} selected={settings.mcpTools} disabled={disabled}
         onChange={mcpTools => onChange({ ...settings, mcpTools })} />

@@ -36,7 +36,7 @@ import { migrateWorkflowControl, migrateWorkflowParallel, migrateWorkflowPredica
   requireWorkflowBrowserCapability, WORKFLOW_PARALLEL_SCHEMA_VERSION, WorkflowRuns, type WorkflowStepInput } from './workflow-runs';
 import { workflowResultInstructions } from './workflow-result';
 import { WORKFLOW_RESULT_RESOLUTION_SCHEMA_VERSION, migrateWorkflowResultResolutions } from './workflow-result-resolutions';
-import { SUBAGENT_SCHEMA_VERSION, SubagentRuns, migrateSubagentRuns } from './subagent-runs';
+import { SUBAGENT_SCHEMA_VERSION, SubagentRuns, migrateParallelSubagents, migrateSubagentRuns } from './subagent-runs';
 
 export { RequestError } from './request-error';
 import { migrateUsage,recordUsage,usageReport } from './usage';
@@ -45,7 +45,7 @@ import { validWorkspaceTitle } from '../contracts';
 import { isChatImage, MAX_CHAT_PNG_BYTES, type ChatImage } from '../contracts/chat-image';
 import { decodeCapturePng } from './browser-captures';
 import {ChatMemory} from './chat-memory';
-export const CORE_SCHEMA_VERSION = 47;
+export const CORE_SCHEMA_VERSION = 48;
 
 const QUEUE_ORDER = '(SELECT position FROM chat_queue WHERE turn_id=turns.id) ASC NULLS LAST, rowid';
 
@@ -142,6 +142,7 @@ function serializeSettings(settings: AgentSettings, sortTools = false): string {
     model: settings.model,
     thinking: settings.thinking,
     instructions: settings.instructions,
+    maxSubagents: settings.maxSubagents,
     piTools: sortTools ? [...settings.piTools].sort() : settings.piTools,
     mcpTools: sortTools ? [...settings.mcpTools].sort() : settings.mcpTools,
     ...(settings.skillCandidateIds?.length ? { skillCandidateIds: settings.skillCandidateIds } : {}),
@@ -474,6 +475,12 @@ export class Store {
         position INTEGER NOT NULL, paused INTEGER NOT NULL, priority INTEGER NOT NULL
       );
       PRAGMA user_version=47;`);
+    }
+    if (version < 48) {
+      migrateParallelSubagents(this.db);
+      if (!this.db.prepare('PRAGMA table_info(human_questions)').all().some(column => column.name === 'choices'))
+        this.db.exec('ALTER TABLE human_questions ADD COLUMN choices TEXT');
+      this.db.exec('PRAGMA user_version=48');
     }
   }
 

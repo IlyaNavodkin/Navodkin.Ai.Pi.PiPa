@@ -45,6 +45,7 @@ export function equalAgentFields(left: AgentSettings, right: AgentSettings): boo
     && left.appearance?.mouth === right.appearance?.mouth
     && left.model === right.model
     && left.thinking === right.thinking
+    && left.maxSubagents === right.maxSubagents
     && left.instructions === right.instructions
     && sameSet(left.piTools, right.piTools)
     && sameSet(left.mcpTools, right.mcpTools)

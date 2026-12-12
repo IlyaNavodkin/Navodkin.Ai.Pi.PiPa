@@ -117,6 +117,7 @@ export interface AgentSettings {
   readonly model: string;
   readonly thinking: string;
   readonly instructions: string;
+  readonly maxSubagents?: number;
   readonly piTools: readonly string[];
   readonly mcpTools: readonly string[];
   readonly skillCandidateIds?: readonly string[];
@@ -313,6 +314,7 @@ function isAgentSettings(value: unknown): value is AgentSettings {
     typeof fields.avatar === 'string' && ['initials', 'orbit', 'grid', 'beam'].includes(fields.avatar) &&
     (fields.appearance===undefined || isAppearance(fields.appearance)) &&
     typeof fields.avatarTone === 'string' && ['fern', 'dusk', 'clay', 'iris'].includes(fields.avatarTone) &&
+    (fields.maxSubagents === undefined || (typeof fields.maxSubagents === 'number' && Number.isSafeInteger(fields.maxSubagents) && fields.maxSubagents > 0)) &&
     nonempty(fields.model, 320) && nonempty(fields.thinking, 32) && toolList(fields.piTools) && toolList(fields.mcpTools) &&
     fields.skillSnapshotIds === undefined && (fields.skillCandidateIds === undefined || isSkillIdList(fields.skillCandidateIds));
 }

@@ -9,11 +9,11 @@ import { test, type TestContext } from 'node:test';
 import type { TurnEvent } from '../../packages/contracts';
 import { isSubagentInvocation, isSubagentScope, isSubagentTaskArgs, MAX_SUBAGENT_TASK_LENGTH, SUBAGENT_CAPABILITY,
   type SubagentInvocation, type SubagentScope } from '../../packages/contracts/subagent';
-import { migrateSubagentRuns, SubagentRuns } from '../../packages/core/subagent-runs';
+import { migrateParallelSubagents, migrateSubagentRuns, SubagentRuns } from '../../packages/core/subagent-runs';
 
 const task = '  Проверь вкладку по локальным файлам.\r\nСохрани точный текст.\n';
 
-function fixture(t: TestContext) {
+function fixture(t: TestContext, legacy = false) {
   const db = new DatabaseSync(':memory:');
   t.after(() => db.close());
   db.exec(`PRAGMA foreign_keys = ON;
@@ -25,6 +25,7 @@ function fixture(t: TestContext) {
     CREATE TABLE turns (id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL REFERENCES conversations(id), message TEXT NOT NULL,
       status TEXT NOT NULL, dispatched INTEGER NOT NULL, input_mode TEXT, operation TEXT);`);
   migrateSubagentRuns(db);
+  if (!legacy) migrateParallelSubagents(db);
 
   const projectId = randomUUID();
   const foreignProjectId = randomUUID();
@@ -101,7 +102,6 @@ test('atomic child creation records only scoped identity and exact same call rep
   db.prepare("UPDATE turns SET status = 'succeeded' WHERE id = ?").run(run.childTurnId);
   assert.deepEqual(runs.start(request, () => assert.fail('Duplicate child creation')), { kind: 'replayed', run: { ...run, status: 'succeeded' } });
   assert.deepEqual(runs.start({ ...request, task: task + ' ' }, () => assert.fail('Conflicting child creation')), { kind: 'rejected', reason: 'conflict' });
-  assert.deepEqual(runs.start({ ...request, toolCallId: 'different-call' }, () => assert.fail('Second child creation')), { kind: 'rejected', reason: 'conflict' });
   assert.equal(db.prepare('SELECT count(*) AS total FROM subagent_runs').get()?.total, 1);
 });
 
@@ -118,7 +118,25 @@ test('requires a dispatched ordinary parent with a pinned array capability and n
   }
 });
 
-test('counts actual live child statuses globally; a managed child cannot start a child of its own', t => {
+test('migrates a previous run and scopes the optional published maximum to each turn', t => {
+  const { db, runs, parent, createChild, capable } = fixture(t,true);
+  const request = invocation(parent());
+  const first = runs.start(request,createChild);
+  assert.equal(first.kind,'created');
+  migrateParallelSubagents(db);
+  assert.deepEqual(runs.forChild(request.projectId,first.run.childConversationId),first.run);
+  assert.equal(runs.start(request,createChild).kind,'replayed');
+  for(let i=2;i<=12;i++) assert.equal(runs.start({...request,toolCallId:'call-'+i},createChild).kind,'created');
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(),[]);
+  db.prepare("UPDATE agent_revisions SET settings=json_set(settings,'$.maxSubagents',1) WHERE id=?").run(capable);
+  const limited=invocation(parent());
+  assert.equal(runs.start(limited,createChild).kind,'created');
+  assert.equal(runs.start(limited,createChild).kind,'replayed');
+  assert.deepEqual(runs.start({...limited,toolCallId:'new'},createChild),{kind:'rejected',reason:'capacity'});
+  assert.equal(runs.start(invocation(parent()),createChild).kind,'created');
+});
+
+test('allows independent children without a profile limit and prevents recursive delegation', t => {
   const { db, runs, parent, createChild, capable } = fixture(t);
   const first = runs.start(invocation(parent()), createChild);
   const second = runs.start(invocation(parent()), createChild);
@@ -131,12 +149,12 @@ test('counts actual live child statuses globally; a managed child cannot start a
   db.prepare('UPDATE conversations SET agent_revision_id = ? WHERE id = ?').run(capable, first.run.childConversationId);
   const nested = { projectId: first.run.projectId, parentConversationId: first.run.childConversationId, parentTurnId: first.run.childTurnId };
   assert.deepEqual(runs.start(invocation(nested), () => assert.fail('Nested child created')), { kind: 'rejected', reason: 'inactive' });
-  assert.deepEqual(runs.start(third, () => assert.fail('Exceeded global capacity')), { kind: 'rejected', reason: 'capacity' });
+
   assert.deepEqual(runs.queuedForRecovery(), []);
   db.prepare("UPDATE turns SET status = 'interrupted' WHERE id = ?").run(second.run.childTurnId);
   db.prepare("UPDATE conversations SET runtime_fence = 'blocked' WHERE id IN (?, ?)")
     .run(first.run.childConversationId, second.run.childConversationId);
-  assert.deepEqual(runs.start(third, () => assert.fail('Ignored an uncertain child process')), { kind: 'rejected', reason: 'capacity' });
+
   db.prepare('UPDATE conversations SET runtime_fence = NULL WHERE id = ?').run(second.run.childConversationId);
   const thirdRun = runs.start(third, createChild);
   assert.equal(thirdRun.kind, 'created');
@@ -163,7 +181,7 @@ test('invalid child event or foreign child enqueue rolls back without consuming 
   assert.equal(runs.start(request, createChild).kind, 'created');
 });
 
-test('Store commits one live child link with its actual scoped row; Ask cannot bind and replays do not duplicate', t => {
+test('Store commits each child link with its actual scoped row; Ask cannot bind and replays do not duplicate', t => {
   const dir=mkdtempSync(join(tmpdir(),'pipa-child-feed-'));
   const db=join(dir,'state.sqlite');
   t.after(()=>rmSync(dir,{recursive:true,force:true,maxRetries:3}));
@@ -193,14 +211,17 @@ test('Store commits one live child link with its actual scoped row; Ask cannot b
     assert.deepEqual(created.parentEvent?.turn.feed?.filter(e=>e.kind==='child'),[expected]);
     assert.equal(store.turn(created.run.childTurnId).status,'queued');
     assert.equal(store.startSubagent(request).kind,'replayed');
-    assert.equal(store.startSubagent({...request,toolCallId:'another-call'}).kind,'rejected');
+    assert.equal(store.startSubagent({...request,toolCallId:'another-call'}).kind,'created');
     const ask=store.newConversation(project.id,revision.id);
     store.setConversationMode(ask.id,0,'ask');
     const restricted=scope(ask.id);
     assert.throws(()=>store.startSubagent(restricted),/Ask/);
     assert.equal(store.turn(restricted.parentTurnId).feed?.some(e=>e.kind==='child'),false);
-    assert.equal(store.snapshot().conversations.filter(c=>c.managedSubagentId).length,1);
+    assert.equal(store.snapshot().conversations.filter(c=>c.managedSubagentId).length,2);
+    const links=store.turn(request.parentTurnId).feed?.filter(e=>e.kind==='child');
+    assert.equal(links?.length,2);
+    assert.deepEqual(links?.[0],expected);
     store.close();store=new Store(db);
-    assert.deepEqual(store.snapshot(parent.id).turns[0].feed?.filter(e=>e.kind==='child'),[expected]);
+    assert.deepEqual(store.snapshot(parent.id).turns[0].feed?.filter(e=>e.kind==='child'),links);
   } finally {store.close();}
 });

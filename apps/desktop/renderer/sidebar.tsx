@@ -12,7 +12,7 @@ import {ProjectFold} from './ui/project-fold'
 import {PaneTabs} from './ui/pane-tabs'
 import {ProjectChatList,type ChatRowPresentation} from './project-chat-list'
 import {sessionCopy,SessionRow} from './ui/session-row'
-import {sessionOrder,shelfKey} from './ui/session-order'
+import {projectChatRows,sessionOrder,shelfKey} from './ui/session-order'
 import {runAttention,runExecution,type ReadMarks} from './ui/workbench-state'
 import './history-search.css'
 import {Icon} from './ui/lucide'
@@ -187,8 +187,7 @@ export function Sidebar(props:SidebarProps){
       }}>
         {props.projects.map(project=>{
           const selected=project.id===props.selectedProjectId,opened=expanded.has(project.id)
-          const chats=sessionOrder(activeChats,project.id,'chat',props.shelf,()=>undefined)
-            .filter(chat=>!chat.managedWorkflowRunId&&!chat.managedSubagentId||chat.id===props.selectedConversationId)
+          const chats=projectChatRows(activeChats,project.id,props.shelf,props.selectedConversationId)
           const runs=sessionOrder(props.runs,project.id,'run',props.shelf,run=>run.updatedAt)
             .filter(run=>!searching||run.workflowName.toLocaleLowerCase(locale).includes(query.trim().toLocaleLowerCase(locale)))
           const pinned=props.pinnedProjects.includes(project.id)

@@ -17,7 +17,7 @@ import { useInterfaceLocale } from './locale-provider'
 import { Sidebar, type WorkspaceScreen,type NavTab } from './sidebar'
 import {useWorkspaceSessions} from './workspace-session-source'
 import {SessionTitle} from './ui/session-title'
-import {shelfKey} from './ui/session-order'
+import {projectChatRows,shelfKey} from './ui/session-order'
 import type {WorkflowRunSummary} from '../../../packages/contracts/workflow-run'
 import { useWorkflowWorkspace } from './workflows/workflow-drafts'
 import type { ChatRowPresentation } from './project-chat-list'
@@ -148,7 +148,7 @@ export function App() {
   const [fileChanges, setFileChanges] = useState<Record<string, number>>({})
   const projectList = useProjectList(workspace.snapshot.projects)
   const [historyTarget, setHistoryTarget] = useState<{ turnId: string; key: number }>()
-  const [fileOpenRequest,setFileOpenRequest]=useState<{projectId:string;sequence:number}>()
+  const [fileOpenRequest,setFileOpenRequest]=useState<{projectId:string;sequence:number;segments?:string[]}>()
   const [browserRequest, setBrowserRequest] = useState<{ conversationId: string; sequence: number;source?:BrowserAnnotation }>()
   const [phase, setPhase] = useState<'loading' | 'ready' | 'unavailable'>('loading')
   const [reload, setReload] = useState(0)
@@ -228,6 +228,8 @@ export function App() {
   const conversation = projectChats.find((item) => item.id === projectList.conversationId) ??
     projectChats.find(item=>!item.managedWorkflowRunId&&!item.managedSubagentId)
   const conversationId = conversation?.id
+  const menuChats=useMemo(()=>project ? projectChatRows(conversations,project.id,shelf,conversationId) : [],
+    [conversations,project,shelf,conversationId])
   const liveTurns=useMemo(()=>turns.filter(turn=>turn.conversationId===conversationId),[turns,conversationId])
   const liveModes=useMemo(()=>modeChanges?.filter(change=>change.conversationId===conversationId)??[],[modeChanges,conversationId])
   const pages=useChatPages(connected&&!storage?conversationId:undefined,historyTarget?.turnId,liveTurns,liveModes)
@@ -287,6 +289,7 @@ export function App() {
     setWorktreeSource(undefined)
     setRunTarget(undefined)
     setBrowserRequest(undefined)
+    setFileOpenRequest(undefined)
     projectList.select(projectId, conversationId)
     setHistoryTarget(previous => turnId ? { turnId, key: (previous?.key ?? 0) + 1 } : undefined)
     setNavTab('chats')
@@ -554,6 +557,7 @@ export function App() {
   const fileRequest=screen==='chats'&&fileOpenRequest?.projectId===project?.id?fileOpenRequest?.sequence:undefined
   const lastChange = projectChats.reduce((latest, chat) => Math.max(latest, fileChanges[chat.id] ?? 0), 0)
   const context = <ContextPreview project={project} lastChange={lastChange} fileOpenRequest={fileRequest}
+        fileSegments={fileRequest ? fileOpenRequest?.segments : undefined}
         browserOpenRequest={browserOpenRequest}
         onAttachFile={canAttachFile ? attachFile : undefined} attachmentsFull={chatFiles.length >= MAX_ATTACHED_FILES} browser={
         screen === 'chats' && project ? {
@@ -577,7 +581,7 @@ export function App() {
     <WorkspaceLayout
       screenName={text.sidebar.screens[screen]}
       projectName={screen==='chats'?project?.title:undefined}
-      session={screen==='chats'&&conversation?<SessionTitle current={conversation} chats={projectChats}
+      session={screen==='chats'&&conversation?<SessionTitle current={conversation} chats={menuChats}
         states={chatBadges} onSelect={selectConversation} disabled={!connected||navigationBusy}/>:undefined}
       warning={screen !== 'settings' || storage ? components.notice : undefined}
       contextTitle={screen === 'agents' ? text.layout.agentPermissions : screen === 'workflows' ? text.layout.workflowInspector : text.layout.projectContext}
@@ -742,6 +746,9 @@ export function App() {
             update({type:'conversation',conversation:saved})
           }}
           onOpenProject={connected&&!navigationBusy?()=>void openProject():undefined}
+          onOpenAttachment={connected && project ? file=>{
+            if(file.projectId===project.id)setFileOpenRequest({projectId:project.id,sequence:++browserRequestSequence.current,segments:[...file.segments]})
+          }:undefined}
           onOpenFiles={canAttachFile&&project?()=>setFileOpenRequest({projectId:project.id,sequence:++browserRequestSequence.current}):undefined}
           settings={{
             models: catalog.models,

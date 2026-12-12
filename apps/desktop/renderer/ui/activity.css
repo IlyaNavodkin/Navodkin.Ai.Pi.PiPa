@@ -62,7 +62,6 @@
 .project-file-preview figcaption>.project-files-actions small {margin-right:auto}
 .project-file-preview {max-height:63%;border-radius:9px}
 .project-file-preview pre {font-family:var(--pipa-mono);padding:9px 12px}
-.pipa-session-sidebar .pipa-sidebar-foot {max-height:46%;overflow-y:auto;flex-shrink:0}
 .workflow-runs-screen {container:pp-runs / inline-size}
 .pp-run-facts {display:flex;align-items:center;gap:10px 18px;flex-wrap:wrap;padding:12px 14px;background:var(--surface);border:1px solid var(--border);border-radius:10px}
 .pp-run-facts span,.pp-run-age {display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:.79rem;font-variant-numeric:tabular-nums}

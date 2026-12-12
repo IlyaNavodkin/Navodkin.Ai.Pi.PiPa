@@ -16,8 +16,8 @@ type ContextTab = 'files' | 'artifacts' | 'browser' | 'diff' | 'terminal'
 const tabs: ContextTab[] = ['browser', 'files', 'artifacts', 'diff', 'terminal']
 const icons = {browser:'globe',files:'folder',artifacts:'file',diff:'branch',terminal:'command'} as const
 const ProjectTerminal = lazy(() => import('./project-terminal.js').then(module => ({ default: module.ProjectTerminal })))
-export function ContextPreview({ browser, browserOpenRequest,fileOpenRequest, project, lastChange, onAttachFile, attachmentsFull }: {
-  browser?: ProjectBrowserProps; browserOpenRequest?: number; fileOpenRequest?:number; project?: Pick<Project, 'id' | 'title'>;
+export function ContextPreview({ browser, browserOpenRequest,fileOpenRequest,fileSegments, project, lastChange, onAttachFile, attachmentsFull }: {
+  browser?: ProjectBrowserProps; browserOpenRequest?: number; fileOpenRequest?:number; fileSegments?:string[]; project?: Pick<Project, 'id' | 'title'>;
   lastChange?: number; onAttachFile?(file: ProjectFileAttachment): void; attachmentsFull?: boolean
 }) {
   const { locale } = useInterfaceLocale()
@@ -36,7 +36,7 @@ export function ContextPreview({ browser, browserOpenRequest,fileOpenRequest, pr
           <Icon name={icons[tab]} size={14}/><span className="pp-context-label">{labels[tab]}</span>
         </Button>)}
     </div>
-    <ProjectFilesPane key={project.id} project={project} lastChange={lastChange} hidden={active!=='files'} onAttach={onAttachFile} attachmentsFull={attachmentsFull}/>
+    <ProjectFilesPane key={project.id} project={project} openFile={fileSegments} lastChange={lastChange} hidden={active!=='files'} onAttach={onAttachFile} attachmentsFull={attachmentsFull}/>
     {active==='browser'&&browser?<ProjectBrowser key={browser.projectId+':'+browser.conversationId} {...browser}/>:
       active==='diff'?<ProjectDiffPane key={project.id} projectId={project.id}/>:
       active==='artifacts'?<ArtifactHistoryPane key={project.id} projectId={project.id} className="context-section"/>:

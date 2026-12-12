@@ -20,6 +20,7 @@
     "verify": "node tests/verify.cjs",
     "test:desktop": "node tests/desktop/smoke.cjs",
     "test:panels": "node tests/desktop/smoke.cjs --workspace",
+    "test:chat-workspace": "node tests/desktop/chat-workspace.cjs",
     "test:projects": "node tests/desktop/projects.cjs",
     "test:chat-context": "node tests/desktop/chat-context.cjs",
     "test:chat-memory": "node tests/desktop/chat-memory.cjs",

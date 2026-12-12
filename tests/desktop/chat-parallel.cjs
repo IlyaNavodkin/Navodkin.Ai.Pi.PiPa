@@ -59,7 +59,10 @@ function verifyTurn(state, chat, id, status) {
   assert.equal(turn.status, status);
   if (status === 'succeeded') {
     assert.equal(turn.text, chat.partial + chat.reply);
-    assert.deepEqual(turn.activity?.usage, { ...chat.usage, cacheRead: 0, cacheWrite: 0 });
+    assert.deepEqual(turn.activity?.usage, {
+      ...chat.usage, cacheRead: 0, cacheWrite: 0, reasoning: 0,
+      lastInput: { modelId: fixtureModels.provider + '/' + chat.model, tokens: chat===first ? 17 : 29 },
+    });
   }
   return turn.id;
 }
@@ -132,8 +135,12 @@ function toolContext(call, chat) {
 async function verifyCompleted(page, chat) {
   const completed = row(page, chat).and(page.locator('[data-status="succeeded"]'));
   await completed.waitFor();
-  assert.equal(await completed.locator('.message-agent .message-body').textContent(), chat.partial + chat.reply);
-  await completed.getByText(`Токены · ввод ${chat.usage.input} · вывод ${chat.usage.output}`, { exact: true }).waitFor();
+  // A tool separates two response segments in the chronological feed.
+  assert.deepEqual(await completed.locator('.message-agent .message-body').allTextContents(), [chat.partial, chat.reply]);
+  const progress = completed.locator('details.pp-progress');
+  await progress.locator('summary').click();
+  await progress.getByText('Токены за ход', {exact:true}).waitFor();
+  assert.deepEqual(await progress.locator('dd').allTextContents(), [String(chat.usage.input),String(chat.usage.output),'0','0']);
   const card=completed.locator('[data-feed=tool-result]').filter({has:page.locator('summary code',{hasText:'browser_snapshot'})});
   assert.equal(await card.locator('summary small').textContent(),chat.toolStatus);
   assert.equal(await history(page).locator('.turn').count(), 1);
@@ -202,7 +209,7 @@ async function main() {
       executablePath: require('electron'), args: [repo], cwd: repo,
       env: { ...fixture.environment, PIPA_PROFILE_DIR: profile }, timeout: 20_000,
     });
-    const page = await app.firstWindow();
+    const page = await require('./workflow-window.cjs')(app);
     page.setDefaultTimeout(12_000);
     return page;
   }

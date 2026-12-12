@@ -123,5 +123,24 @@
 .pipa-rewind-options small.error-text { color: var(--error); }
 .pipa-rewind-file bdi { color: var(--accent); font-family: "Cascadia Mono", Consolas, monospace; }
 .pipa-rewind-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .45rem; }
-.chat-turn-heading { flex-wrap: wrap; }
+.chat-turn-heading { flex-wrap: wrap; align-items:center; gap:6px; margin-block-end:5px; }
+.message .chat-turn-heading h2 {margin:0}
+.pp-mascot {display:inline-block;width:33px;flex:none;vertical-align:middle}
+.empty-state .pp-mascot {width:110px;margin-bottom:12px}
+.pp-reply-author {display:flex;align-items:center;gap:7px;font-size:13px;margin:3px 0 -7px}
+.pp-reply-author strong {overflow-wrap:anywhere}
+.pp-reply-author small {color:var(--muted);font-size:11px}
+.pp-reply-author + .message-agent {min-width:0}
+.message-user .pipa-text-button {font-size:11px}
+.chat-turn-mode {border:0;background:var(--pp-selected);border-radius:6px}
+.chat-heading-status .button,.chat-heading-status .chat-badge {border:0;border-radius:8px;background:var(--pp-fill);color:var(--text);padding:5px 9px}
+.chat-heading-status .button:hover {background:var(--pipa-row-active)}
+.chat-heading-status .status {display:inline-flex;align-items:center;gap:6px}
+.chat-heading-status .status::before {content:"";width:6px;height:6px;border-radius:50%;background:var(--muted)}
+.chat-heading-status .status-active::before {background:var(--pp-success)}
+@container pp-chat (max-width:530px) {
+  .message-user {max-width:100%;padding:10px}
+  .chat-heading h1 {font-size:17px}
+  .chat-heading > div:first-child {max-width:100%}
+}
 @media (max-width: 530px) { .pipa-rewind-actions .button-primary { flex: 1 1 10rem; } }

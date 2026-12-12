@@ -137,6 +137,7 @@
 .project-files-actions .button { padding-inline: .4rem; }
 .project-files-path bdi, .project-files-entry bdi, .project-files-entry-blocked bdi { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .project-files-directory { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.project-files-directory:has(+ .project-file-preview) { flex:0 1 auto; max-height:46%; }
 .project-files-entries { padding: .35rem 0 0; margin: 0; list-style: none; }
 .project-files-entry.button { width: 100%; justify-content: flex-start; padding-inline: .4rem; border-color: transparent; }
 .project-files-entry .mantine-Button-inner, .project-files-path .mantine-Button-inner { min-width: 0; }
@@ -206,6 +207,11 @@
 .pipa-composer-box .pp-annotations .pp-mark-card figcaption {min-width:0;flex:1}
 .pipa-composer-box .pp-annotations textarea {resize:vertical;min-height:2.5rem;line-height:1.35}
 .chat-annotation { display: grid; gap: .2rem; padding: .4rem .55rem; border: 1px solid var(--border); border-radius: .35rem; overflow-wrap: anywhere; }
+.chat-annotation.pp-chat-file {display:flex;align-items:center;gap:6px;flex-wrap:wrap;border-radius:10px}
+.pp-chat-file details {flex:1 1 80px;min-width:0}
+.pp-chat-file details[open] {flex-basis:100%}
+.pp-chat-file summary {cursor:pointer}
+.pp-chat-file .pipa-quiet-action {margin-left:auto}
 .chat-annotation p, .chat-annotation blockquote { margin: 0; }
 .chat-annotation blockquote, .chat-activity { color: var(--muted); font-size: .82rem; }
 .chat-activity { display: grid; gap: .35rem; margin-block-start: .55rem; }

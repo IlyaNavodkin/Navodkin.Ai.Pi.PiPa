@@ -187,7 +187,9 @@ export function WorkspaceLayout({ navigation, context, contextHost, contextOpenR
   return (
     <div className="workspace" data-left-dock={layout.left} data-compact={compact || undefined}
       data-resizing={resize ?? undefined} onKeyDown={event=>{
-        if(expanded&&!event.defaultPrevented&&event.key==='Escape'){event.preventDefault();setExpanded(null)}
+        if(event.defaultPrevented||event.key!=='Escape')return
+        if(expanded){event.preventDefault();setExpanded(null)}
+        else if(compact&&drawer){event.preventDefault();setDrawer(null)}
       }}>
       <header className="titlebar">
         <div className="workbench-brand">

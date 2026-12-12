@@ -1,14 +1,14 @@
-.pipa-composer-box{position:relative;max-width:58rem;margin-inline:auto;padding:.55rem .65rem .5rem;background:var(--surface);
-  border:1px solid var(--pipa-popover-border);border-radius:calc(var(--pipa-radius)*1.5);box-shadow:0 2px 16px rgb(0 0 0/.07)}
-.pipa-composer-box:focus-within{border-color:var(--focus-border)}
+.pipa-composer-box{position:relative;max-width:760px;margin-inline:auto;padding:8px 11px;background:var(--pp-composer);
+  border:1px solid var(--border);border-radius:20px;box-shadow:var(--pp-shadow)}
+.pipa-composer-box:focus-within{border-color:var(--pipa-popover-border);box-shadow:var(--pp-shadow),0 0 0 2px var(--pipa-row-hover)}
 .pipa-composer-box textarea{background:transparent!important;border:0!important;padding:.5rem .15rem;min-height:3.15rem;color:var(--text);
-  outline:0!important;box-shadow:none!important;font-size:.94rem;line-height:1.5}
+  outline:0!important;box-shadow:none!important;font-size:14px;line-height:1.5}
 .pipa-composer-activity{color:var(--muted);margin:.05rem .15rem;font-size:.78rem}
 .pipa-composer-actions{display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:3px;padding:0}
 .pipa-composer-spacer{flex:1;min-width:0}
 .pipa-toolbar-item{position:relative;min-width:0}
 .pipa-toolbar-item summary,.pipa-composer-actions .pipa-quiet-action{list-style:none;display:flex;align-items:center;gap:4px;
-  white-space:nowrap;max-width:100%;height:28px;border-radius:var(--pipa-radius-sm);color:var(--muted);font-size:.82rem;padding:3px 6px;cursor:pointer}
+  white-space:nowrap;max-width:100%;height:28px;border-radius:var(--pipa-radius-sm);color:var(--muted);font-size:12px;padding:3px 6px;cursor:pointer}
 .pipa-toolbar-item summary::-webkit-details-marker,.pipa-feed-detail summary::-webkit-details-marker{display:none}
 .pipa-toolbar-item summary:hover,.pipa-composer-actions .pipa-quiet-action:hover,.pipa-toolbar-item[open]>summary{color:var(--text);background:var(--pipa-row-hover)}
 .pipa-toolbar-item summary>span,.pipa-model-open>span:not(.pipa-model-dot){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

@@ -1,3 +1,5 @@
+import { WorkflowSteer } from './workflows/workflow-steer'
+import { Mascot, ReplyAuthor } from './ui/mascot'
 import {RemovedImage,MemoryWarning} from './memory-warning'
 import {mountExecutionOverview,turnEvidence} from './ui/execution-overview'
 import {captureText} from '../../../packages/contracts/capture-status'
@@ -10,7 +12,7 @@ import type {ChatImage} from '../../../packages/contracts/chat-image'
 import {MAX_ANNOTATION_NOTE} from '../../../packages/contracts/browser'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type RefObject } from 'react'
 import { Button, Checkbox, NativeSelect,Popover,Textarea } from '@mantine/core'
-import { configurationNeedsChoice, type AgentDefinition,type Conversation, type ConversationMode, type ConversationModeChange, type Project, type Turn } from '../../../packages/contracts'
+import { configurationNeedsChoice, type AgentDefinition,type AgentSettings,type Conversation, type ConversationMode, type ConversationModeChange, type Project, type Turn } from '../../../packages/contracts'
 import {AgentSwitcher} from './agent-switcher'
 import type { BrowserAnnotation } from '../../../packages/contracts/browser'
 import type { ProjectFileAttachment } from '../../../packages/contracts/files'
@@ -90,7 +92,9 @@ interface ChatProps {
   agentsError?:string
   onOpenAgents?():void
   onChangeAgent?(conversationId:string,version:number,revisionId:string|null):Promise<void>
+  onOpenProject?():void
   onOpenFiles?():void
+  onOpenAttachment?(file:ProjectFileAttachment):void
   onChangeMode?(conversationId: string, version: number, mode: ConversationMode): Promise<void>
   settings?: ChatSettingsSource
   onEditAnnotation?(index:number,note:string):void
@@ -147,6 +151,10 @@ export function Chat(props: ChatProps) {
   const compactRequest = useRef(false)
   const conversationId = props.conversation?.id
   const paste = useImagePaste(conversationId??props.project?.id,props.image,props.onImage)
+  const revisionSettings = useMemo(() => new Map(props.agents?.flatMap(agent =>
+    agent.revisions.map(revision => [revision.id, revision.settings] as const))), [props.agents])
+  const recipient = props.conversation?.agentRevisionId ? revisionSettings.get(props.conversation.agentRevisionId) : undefined
+  const latestReply = props.turns.findLast(turn=>!turn.inputMode&&!turn.operation)
   const history = useMemo(() => presentChatFeed(props.turns, props.modeChanges), [props.turns, props.modeChanges])
   const rowKeys=useMemo(()=>history.map(entry=>'change'in entry?'mode-'+entry.change.seq:entry.key),[history])
   const virtual=useVirtualFeed(conversationId,rowKeys,viewport,followLatest)
@@ -370,8 +378,11 @@ export function Chat(props: ChatProps) {
     <main className="main">
       <header className="chat-heading">
         <div>
-          <h1>{props.conversation?.title ?? props.project?.title ?? labels.title}</h1>
-          {props.project && <p className="project-path" title={props.project.root}>{props.project.root}</p>}
+          {props.project && <p className="project-path" title={props.project.root}>
+            <Icon name="folder" size={13}/><bdi>{props.project.title}</bdi>
+            <Icon name="chevron-right" size={12}/><span>{props.conversation?.managedWorkflowRunId?'Workflow':locale==='ru'?'Чаты':'Chats'}</span>
+          </p>}
+          <h1 title={props.conversation?.title}>{props.conversation?.title ?? props.project?.title ?? labels.title}</h1>
         </div>
         {props.conversation && <div className="chat-heading-status">
           {props.agentLabel && <span className="chat-badge" aria-label={labels.agentRevision}>{props.agentLabel}</span>}
@@ -402,7 +413,7 @@ export function Chat(props: ChatProps) {
         {changingMode&&<p className="chat-policy-caption" role="status">{labels.mode.saving}</p>}
         {conversationId&&props.connected&&props.onMemory&&<MemoryWarning key={conversationId} id={conversationId} open={props.onMemory}
           occupancy={occupancy} turn={currentTurn?.id} captures={currentTurn?.feed?.filter(item=>item.kind==='capture').length}/>}
-        {bindingProblem?.id===conversationId&&<p role="alert" className="app-error">{bindingProblem?.message}</p>}
+        {bindingProblem&&bindingProblem.id===conversationId&&<p role="alert" className="app-error">{bindingProblem.message}</p>}
         {modeError && modeError.id === conversationId && <p className="app-error" role="alert">{modeError.message}</p>}
         {rewindRecovery&&<p className="app-error" role="alert">{rewindRecovery.message}
           {rewindRecovery.path&&<> <bdi>{rewindRecovery.path}</bdi></>}</p>}
@@ -454,11 +465,14 @@ export function Chat(props: ChatProps) {
               <ChatTurn
                 key={entry.key}
                 virtualKey={entry.key}
+                activeAvatar={entry.turn===latestReply||entry.turn.status==='running'}
+                settings={entry.turn.agentRevision ? revisionSettings.get(entry.turn.agentRevision.id) : undefined}
                 turn={entry.turn} feed={entry.feed} showPrompt={entry.showPrompt} onOpenChild={props.onOpenChild}
                 unreadMarker={entry.showPrompt && unreadAnchor?.chatId === conversationId && unreadAnchor?.turnId === entry.turn.id ? unreadMarker : undefined}
                 searchTarget={entry.showPrompt && entry.turn.id === props.highlightTurnId ? searchTarget : undefined}
                 canDequeue={props.connected && !props.aborting}
                 onDequeue={subagentChat ? undefined : () => props.onAbort(entry.turn.id, true)}
+                onOpenAttachment={props.onOpenAttachment}
                 onOpenLink={props.onOpenLink}
                 onSource={props.onSource}
                 onRewind={props.onRewind && connectedEditable && conversationId ? turn=>{
@@ -471,7 +485,7 @@ export function Chat(props: ChatProps) {
           </ol>
         ) : (
           <div className="empty-state">
-            <span className="brand-mark" aria-hidden="true">π</span>
+            <Mascot active name={recipient?.name ?? props.agentLabel} avatar={recipient?.avatar} tone={recipient?.avatarTone}/>
             {(props.loading||props.historyLoading) ? <h2 role="status">{labels.workspaceLoading}</h2>
               : !props.connected ? <h2>{labels.workspaceUnavailable}</h2>
               : subagentChat ? <h2>{labels.emptySubagentChat}</h2>
@@ -480,6 +494,9 @@ export function Chat(props: ChatProps) {
             {props.connected && !props.loading && !subagentChat && (
               <p>{props.project ? labels.projectContext : labels.openProjectHint}</p>
             )}
+            {!props.project && props.onOpenProject && !props.loading && <Button className="button" variant="default" onClick={props.onOpenProject}>
+              {locale==='ru'?'Выбрать папку':'Choose folder'}
+            </Button>}
             {props.onReload && (
               <Button className="button" variant="default" onClick={props.onReload}>{labels.reconnect}</Button>
             )}
@@ -523,7 +540,7 @@ export function Chat(props: ChatProps) {
               <button type="button" className="pipa-text-button" onClick={() => restoreText(draftRestore.text,true)}>{words.confirm}</button>
               <button type="button" className="pipa-text-button" onClick={() => setDraftRestore(undefined)}>{words.cancel}</button>
             </div>}
-            <FileAttachments files={props.files} onRemove={props.onRemoveFile} />
+            <FileAttachments files={props.files} onOpen={props.onOpenAttachment} onRemove={props.onRemoveFile} />
             {paste.busy&&<p role="status">{locale==='ru'?'Подготовка изображения…':'Preparing image…'}</p>}
             {paste.error&&<p role="alert" className="error-text">{paste.error}</p>}
             {props.image&&<DraftImage image={props.image} remove={props.onImage?()=>props.onImage?.(undefined):undefined} textOnly={textOnly}/>}
@@ -665,8 +682,10 @@ export function Chat(props: ChatProps) {
   )
 }
 
-function ChatTurn({ turn,virtualKey, feed, showPrompt, unreadMarker, searchTarget, canDequeue, onDequeue, onRestoreText, onOpenLink, onSource, onRewind, onOpenChild }: {
+function ChatTurn({ turn,virtualKey, activeAvatar, settings, feed, showPrompt, unreadMarker, searchTarget, canDequeue, onDequeue, onRestoreText, onOpenLink, onSource, onRewind, onOpenChild, onOpenAttachment }: {
+  onOpenAttachment?(file:ProjectFileAttachment):void
   onSource?(source:BrowserAnnotation):void
+  activeAvatar:boolean; settings?:AgentSettings
   turn: Turn; virtualKey:string;feed?:FeedEntry[]; showPrompt:boolean; onOpenChild?(entry:Extract<FeedEntry,{kind:'child'}>):void; unreadMarker?: RefObject<HTMLDivElement | null>; searchTarget?: RefObject<HTMLLIElement | null>; canDequeue: boolean; onDequeue?(): void
   onRestoreText?(text: string): void; onOpenLink?(href: string): void; onRewind?(turn:Turn):void
 }) {
@@ -704,7 +723,7 @@ function ChatTurn({ turn,virtualKey, feed, showPrompt, unreadMarker, searchTarge
           {showPrompt&&<article className="message message-user">
             <div className="chat-turn-heading"><h2>{turn.inputMode ? labels.supplemental.title[turn.inputMode] : labels.user}</h2>{modeBadge}
               {turn.agentRevision!==undefined&&<span className="pp-turn-agent" aria-label={locale==='ru'?'Исполнитель хода':'Turn agent'}>
-                <Icon name={turn.agentRevision?'agent':'chat'} size={13}/>
+                <Icon name={turn.agentRevision?'agent':'chat'} size={12}/>
                 {turn.agentRevision?turn.agentRevision.name+' · v'+turn.agentRevision.number:'Pi'}
               </span>}
               {onRestoreText && !turn.inputMode && tone !== 'active' && turn.message.trim() &&
@@ -716,7 +735,7 @@ function ChatTurn({ turn,virtualKey, feed, showPrompt, unreadMarker, searchTarge
             </div>
             <MarkdownMessage text={turn.message} onOpenLink={onOpenLink} limitedLabel={words.limited} />
             <Annotations turn={turn} annotations={turn.annotations} onOpenLink={onOpenLink} onSource={onSource} />
-            <FileAttachments files={turn.fileAttachments} />
+            <FileAttachments files={turn.fileAttachments} onOpen={onOpenAttachment} />
             {turn.image&&<SavedImage turn={turn}/>}
             {turn.activity?.imageRemoved&&<RemovedImage/>}
             {turn.inputMode && (
@@ -732,10 +751,11 @@ function ChatTurn({ turn,virtualKey, feed, showPrompt, unreadMarker, searchTarge
               onClick={onDequeue}
             >{labels.composer.dequeue}</Button>}
           </article>}
+          {showPrompt&&!turn.inputMode&&turn.status!=='queued'&&<ReplyAuthor turn={turn} active={activeAvatar} settings={settings}/>}
           {feed!==undefined?<OrderedFeed turn={turn} events={feed} showLegacyPrefix={showPrompt&&!turn.feed?.some(entry=>entry.kind==='prompt')}
             onOpenChild={onOpenChild} onOpenLink={onOpenLink}/>:
             !turn.inputMode && <article className="message message-agent">
-            <div className="chat-turn-heading"><h2>Pi</h2><StatusBadge label={labels.status[turn.status]} tone={tone} /></div>
+            <div className="chat-turn-heading"><StatusBadge label={labels.status[turn.status]} tone={tone} /></div>
             {turn.text && <MarkdownMessage text={turn.text} onOpenLink={onOpenLink} limitedLabel={words.limited} />}
             {turn.error && <p className="message-details error-text" role="alert">{turn.error}</p>}
             <Activity turn={turn} />
@@ -776,16 +796,20 @@ function Annotations({ annotations, onRemove, onOpenLink,turn,onEdit,onSource,on
   </div>
 }
 
-function FileAttachments({ files, onRemove }: { files?: ProjectFileAttachment[]; onRemove?(index: number): void }) {
+function FileAttachments({ files, onRemove, onOpen }: { files?: ProjectFileAttachment[]; onOpen?(file:ProjectFileAttachment):void; onRemove?(index: number): void }) {
   const { locale } = useInterfaceLocale()
   const labels = chatMessages[locale].attachments
   if (!files?.length) return null
   return <div className="chat-annotations" aria-label={labels.filesRegion}>
     {files.map((file, index) => {
       const path = file.segments.join('/')
-      return <section className="chat-annotation" aria-label={labels.file} key={path}>
+      return <section className="chat-annotation pp-chat-file" aria-label={labels.file} key={path}>
         <details><summary><bdi>{path}</bdi></summary><pre className="chat-file-content">{file.text}</pre></details>
-        {onRemove && <Button variant="default" className="button button-small" type="button" onClick={() => onRemove(index)}>{labels.removeFile}</Button>}
+        {onOpen && <button className="pipa-text-button" type="button" onClick={()=>onOpen(file)}>
+          {locale==='ru'?'Открыть файл проекта':'Open project file'}
+        </button>}
+        {onRemove && <button className="pipa-quiet-action" type="button" onClick={() => onRemove(index)}
+          aria-label={labels.removeFile} title={labels.removeFile}><Icon name="close" size={15}/></button>}
       </section>
     })}
   </div>
@@ -955,4 +979,3 @@ function OrderedFeed({turn,events,showLegacyPrefix,onOpenChild,onOpenLink}:{
       {(entry.status==='failed'||entry.status==='interrupted')&&turn.error?' · '+turn.error:''}</p>:null
   })}</article>
 }
-import { WorkflowSteer } from './workflows/workflow-steer'

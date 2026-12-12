@@ -7,6 +7,7 @@ const core = ['--test', 'dist/tests/core/*.test.js', 'dist/tests/pi-adapter/*.te
 const desktop = [
   ['tests/desktop/smoke.cjs', '--workspace'],
   ['tests/desktop/workspace-r6.cjs'],
+  ['tests/desktop/chat-workspace.cjs'],
   ['tests/desktop/composer-r7.cjs'],
   ['tests/desktop/chat-rewind.cjs'],
   ['tests/desktop/locale.cjs'],

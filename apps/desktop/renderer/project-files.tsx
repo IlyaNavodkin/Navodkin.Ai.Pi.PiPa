@@ -40,8 +40,8 @@ function useProjectFileRequest(request: ProjectFilesRequest | null, refresh: num
   return state?.request === request && state.refresh === refresh ? state.result : undefined
 }
 
-export function ProjectFilesPane({ project, lastChange, hidden, onAttach, attachmentsFull }: {
-  project: Pick<Project, 'id' | 'title'>; lastChange?: number; hidden: boolean; onAttach?(file: ProjectFileAttachment): void; attachmentsFull?: boolean
+export function ProjectFilesPane({ project, openFile, lastChange, hidden, onAttach, attachmentsFull }: {
+  project: Pick<Project, 'id' | 'title'>; openFile?:string[]; lastChange?: number; hidden: boolean; onAttach?(file: ProjectFileAttachment): void; attachmentsFull?: boolean
 }) {
   const { locale } = useInterfaceLocale()
   const labels = projectMessages[locale].files
@@ -58,6 +58,13 @@ export function ProjectFilesPane({ project, lastChange, hidden, onAttach, attach
   const [segments, setSegments] = useState<string[]>([])
   const [selectedFile, setSelectedFile] = useState<string | null>(null)
   const [manualRefresh, setRefresh] = useState(0)
+  useLayoutEffect(() => {
+    if (!openFile?.length) return
+    setTree(false)
+    filter('')
+    setSegments(openFile.slice(0,-1))
+    setSelectedFile(openFile.at(-1) ?? null)
+  }, [openFile])
   const refresh = manualRefresh + (lastChange ?? 0)
   const activeCrumb = useRef<HTMLButtonElement>(null)
   const restoreFocus = useRef(false)

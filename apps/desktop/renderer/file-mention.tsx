@@ -65,7 +65,7 @@ export function useFileMention({input,projectId,scope,text,files,onChange,onAtta
     if(!projectId||!onAttach||reading)return
     const path=item.segments.join('/')
     if(item.directory){replace('@'+path+'/');return}
-    if(files?.some(file=>file.segments.join('/')===path)){replace('');return}
+    if(files?.some(file=>!file.local&&file.segments.join('/')===path)){replace('');return}
     if((files?.length??0)>=MAX_ATTACHED_FILES){setIssue(labels.attachmentsFull);return}
     const epoch=generation.current
     setReading(true);setIssue(undefined)

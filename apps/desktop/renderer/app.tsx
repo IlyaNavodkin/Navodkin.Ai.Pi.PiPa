@@ -439,7 +439,7 @@ export function App() {
     setAttachments(previous => {
       const current = previous[draftKey] ?? []
       const path = file.segments.join('/')
-      const index = current.findIndex(candidate => candidate.segments.join('/') === path)
+      const index = current.findIndex(candidate => candidate.local === file.local && candidate.segments.join('/') === path)
       if (index >= 0) return { ...previous, [draftKey]: current.map((candidate, at) => at === index ? file : candidate) }
       if (current.length >= MAX_ATTACHED_FILES) return previous
       return { ...previous, [draftKey]: [...current, file] }
@@ -792,7 +792,6 @@ export function App() {
           onOpenAttachment={connected && project ? file=>{
             if(file.projectId===project.id)setFileOpenRequest({projectId:project.id,sequence:++browserRequestSequence.current,segments:[...file.segments]})
           }:undefined}
-          onOpenFiles={canAttachFile&&project?()=>setFileOpenRequest({projectId:project.id,sequence:++browserRequestSequence.current}):undefined}
           settings={{
             models: catalog.models,
             loading: catalog.loadingModels,

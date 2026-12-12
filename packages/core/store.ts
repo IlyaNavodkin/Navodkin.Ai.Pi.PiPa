@@ -1054,7 +1054,7 @@ export class Store {
         ...(sendImage?{sendImage:true as const}:{}),
       }));
       const encoded = JSON.stringify(canonical);
-      const files = attachments.map(({ projectId, segments, text }) => ({ projectId, segments, text }));
+      const files = attachments.map(({ projectId, segments, text, local }) => ({ projectId, segments, text, ...(local ? { local } : {}) }));
       const png = image && isChatImage(image) && decodeCapturePng(image.base64,image.width,image.height);
       if (image && (!png || option)) throw new RequestError('Для изображения нужен отдельный запрос и корректный PNG.');
       const metadata = { message, annotations: canonical, ...(files.length ? { fileAttachments: files } : {}),

@@ -101,6 +101,25 @@ async function main() {
     await page.getByRole('heading', { name: firstChat.title, exact: true }).waitFor();
     await composer(page).getByRole('textbox', { name: 'Сообщение для Pi' }).fill(firstChat.prompt);
 
+    const paperclip = composer(page).getByRole('button', {name:'Приложить файл'});
+    async function chooseFile(input) {
+      const waiting = page.waitForEvent('filechooser');
+      await paperclip.click();
+      await (await waiting).setFiles(input);
+    }
+    await chooseFile(filename);
+    const local = attachment(composer(page));
+    await local.locator('summary').click();
+    assert.equal(await local.locator('pre').textContent(),original);
+    assert.equal(await local.getByRole('button',{name:'Открыть файл проекта'}).count(),0);
+    await chooseFile([]);
+    assert.equal(await local.count(),1);
+    await local.getByRole('button',{name:'Удалить файл из сообщения'}).click();
+    await chooseFile({name:'invalid.bin',mimeType:'application/octet-stream',buffer:Buffer.from([0,255])});
+    await composer(page).getByRole('alert').filter({hasText:'UTF-8'}).waitFor();
+    await chooseFile({name:'photo.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64')});
+    await composer(page).getByRole('img',{name:'Прикреплённое изображение'}).waitFor();
+    await composer(page).getByRole('button',{name:/Убрать изображение|Удалить изображение/}).click();
     const panel = page.getByRole('region', { name: 'Файлы проекта', exact: true });
     const entries = panel.getByRole('list', { name: 'Файлы и папки', exact: true });
     await entries.getByRole('button', { name: directory, exact: true }).click();
@@ -149,6 +168,17 @@ async function main() {
     plainCall.reply(secondChat.reply);
     await verifyTurn(page, secondChat, false);
 
+    await chooseFile({name:'local.txt',mimeType:'text/plain',buffer:Buffer.from(original)});
+    await attachment(composer(page)).waitFor();
+    await draft.fill('PIPA_LOCAL_SNAPSHOT');
+    await submit.click();
+    const localCall = await fixture.waitFor(3);
+    const payload = localCall.users.at(-1);
+    assert.ok(payload.includes(JSON.stringify({localFile:'local.txt',text:original})));
+    assert.ok(!payload.includes(root));
+    localCall.reply('LOCAL_OK');
+    await page.locator('.message-agent .message-body').getByText('LOCAL_OK',{exact:true}).waitFor();
+
     await closeApp(app);
     app = undefined;
     const reopened = await launch();
@@ -156,7 +186,8 @@ async function main() {
     await verifyTurn(reopened, firstChat, true);
     await openChat(reopened, {title:secondChat.prompt});
     await verifyTurn(reopened, secondChat, false);
-    assert.equal(fixture.count, 2, 'Restart should not send any model requests.');
+    await reopened.locator('.pp-chat-file summary').filter({hasText:'local.txt'}).waitFor();
+    assert.equal(fixture.count, 3, 'Restart should not send any model requests.');
     console.log('Electron verified isolated chat drafts and an immutable UTF-8 file snapshot in the Pi request and restarted history.');
   } finally {
     try { await closeApp(app); }

@@ -96,7 +96,6 @@ interface ChatProps {
   onOpenAgents?():void
   onChangeAgent?(conversationId:string,version:number,revisionId:string|null):Promise<void>
   onOpenProject?():void
-  onOpenFiles?():void
   onOpenAttachment?(file:ProjectFileAttachment):void
   onChangeMode?(conversationId: string, version: number, mode: ConversationMode): Promise<void>
   settings?: ChatSettingsSource
@@ -614,9 +613,12 @@ export function Chat(props: ChatProps) {
                   <p><strong>Work</strong> — {hints.work}</p>
                 </div>
               </details>
-              {props.onOpenFiles&&<button type="button" className="pipa-quiet-action" onClick={props.onOpenFiles}
-                aria-label={locale==='ru'?'Приложить файл':'Attach a file'} title={locale==='ru'?'Приложить файл':'Attach a file'}><Icon name="paperclip"/></button>}
-              {props.settings&&<Popover opened={settingsOpen} onChange={open=>{if(!open)setSettingsFor(undefined)}} position="top-start" withinPortal shadow="md">
+              {props.onAttachFile&&<>
+                <input type="file" key={conversationId??props.project?.id} hidden ref={drop.picker}
+                  onChange={event=>{const file=event.currentTarget.files?.[0];event.currentTarget.value='';void drop.pick(file)}}/>
+                <button type="button" className="pipa-quiet-action" disabled={drop.reading||paste.busy} onClick={()=>drop.picker.current?.click()}
+                aria-label={locale==='ru'?'Приложить файл':'Attach a file'} title={locale==='ru'?'Приложить файл':'Attach a file'}><Icon name="paperclip"/></button></>}
+              {props.settings&&<Popover width="min(336px, calc(100vw - 32px))" transitionProps={{duration:0}} opened={settingsOpen} onChange={open=>{if(!open)setSettingsFor(undefined)}} position="top-start" withinPortal shadow="md">
                 <Popover.Target><button type="button" className="pipa-quiet-action pipa-model-open" aria-label={labels.openModelSettings} title={modelStateLabel} data-ack={phase}
                   disabled={runtimeBlocked} onClick={e=>{
                     for(const popup of e.currentTarget.form?.querySelectorAll('details.pipa-toolbar-item[open]')??[])popup.removeAttribute('open')
@@ -824,9 +826,9 @@ function FileAttachments({ files, onRemove, onOpen }: { files?: ProjectFileAttac
   return <div className="chat-annotations" aria-label={labels.filesRegion}>
     {files.map((file, index) => {
       const path = file.segments.join('/')
-      return <section className="chat-annotation pp-chat-file" aria-label={labels.file} key={path}>
-        <details><summary><bdi>{path}</bdi></summary><pre className="chat-file-content">{file.text}</pre></details>
-        {onOpen && <button className="pipa-text-button" type="button" onClick={()=>onOpen(file)}>
+      return <section className="chat-annotation pp-chat-file" aria-label={labels.file} key={(file.local?'local:':'')+path}>
+        <details><summary><bdi>{path}</bdi>{file.local&&(locale==='ru'?' · с устройства':' · local file')}</summary><pre className="chat-file-content">{file.text}</pre></details>
+        {!file.local && onOpen && <button className="pipa-text-button" type="button" onClick={()=>onOpen(file)}>
           {locale==='ru'?'Открыть файл проекта':'Open project file'}
         </button>}
         {onRemove && <button className="pipa-quiet-action" type="button" onClick={() => onRemove(index)}

@@ -40,7 +40,7 @@ export function projectMediaType(name:string) {
 export type ProjectMediaResult = {kind:'media'} & ({status:'ok'; mime:string; base64:string} | FailedAccess)
 export type ProjectFilesResult = ProjectDirectoryResult | ProjectFileResult | ProjectMediaResult;
 
-export interface ProjectFileAttachment { projectId: string; segments: string[]; text: string }
+export interface ProjectFileAttachment { local?: true; projectId: string; segments: string[]; text: string }
 
 export type FileSuggestions = {
   kind: 'file_suggestions'
@@ -71,8 +71,8 @@ export function isProjectFilesRequest(value: unknown): value is ProjectFilesRequ
 
 export function isProjectFileAttachment(value: unknown): value is ProjectFileAttachment {
   if (!value || typeof value !== 'object') return false;
-  const { projectId, segments, text } = value as Record<string, unknown>;
+  const { projectId, segments, text, local } = value as Record<string, unknown>;
   return typeof projectId === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(projectId) &&
-    isProjectPathShape(segments) && segments.length > 0 && segments.every(isProjectFileSegment) &&
+    isProjectPathShape(segments) && segments.length > 0 && (local === undefined || local === true && segments.length === 1) && segments.every(isProjectFileSegment) &&
     typeof text === 'string' && text.length <= MAX_ATTACHED_FILE_CHARACTERS && !text.includes('\0');
 }

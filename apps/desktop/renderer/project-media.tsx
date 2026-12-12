@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type DragEvent } from 'react'
-import { isProjectPathShape, MAX_ATTACHED_FILE_CHARACTERS, MAX_ATTACHED_FILES, projectMediaType,
+import { isProjectFileSegment, isProjectPathShape, MAX_ATTACHED_FILE_CHARACTERS, MAX_ATTACHED_FILES, projectMediaType,
   type ProjectFileAttachment, type ProjectMediaResult } from '../../../packages/contracts/files'
 import { useInterfaceLocale } from './locale-provider'
 import { projectMessages } from './project-messages'
@@ -58,6 +58,30 @@ export function useProjectDrop(options:Options) {
     setIssue('');setReading(false);setOver(false)
     return ()=>{generation.current++}
   },[options.projectId,options.conversationId])
+  const picker=useRef<HTMLInputElement>(null)
+  async function pick(file?:File) {
+    const {projectId,onAttachFile,addImage}=options
+    if(!file||!projectId||!onAttachFile||reading)return
+    setIssue('')
+    if(file.type.startsWith('image/')&&addImage){addImage([file]);return}
+    const epoch=generation.current
+    setReading(true)
+    try {
+      if(!isProjectFileSegment(file.name)||file.size>MAX_ATTACHED_FILE_CHARACTERS*4)throw Error()
+      const text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer())
+      if(epoch!==generation.current||!latest.current.onAttachFile)return
+      if(text.length>MAX_ATTACHED_FILE_CHARACTERS||text.includes('\0'))throw Error()
+      const files=latest.current.files??[]
+      if(files.length>=MAX_ATTACHED_FILES&&!files.some(item=>item.local&&item.segments[0]===file.name)){
+        setIssue(labels.attachmentsFull);return
+      }
+      latest.current.onAttachFile({projectId,local:true,segments:[file.name],text})
+    }catch{
+      if(epoch===generation.current)setIssue(locale==='ru'
+        ?'Выберите текстовый файл UTF-8 до 12 000 символов или изображение PNG, JPEG, WebP.'
+        :'Choose a UTF-8 text file up to 12,000 characters or a PNG, JPEG or WebP image.')
+    }finally{if(epoch===generation.current)setReading(false)}
+  }
   async function onDrop(event:DragEvent) {
     if(!event.dataTransfer.types.includes(dragType))return
     event.preventDefault()
@@ -90,12 +114,12 @@ export function useProjectDrop(options:Options) {
       }
       if(result.text.length>MAX_ATTACHED_FILE_CHARACTERS)return insertPath()
       const files=latest.current.files??[]
-      if(files.length>=MAX_ATTACHED_FILES&&!files.some(item=>item.segments.join('/')===path)){setIssue(labels.attachmentsFull);return}
+      if(files.length>=MAX_ATTACHED_FILES&&!files.some(item=>!item.local&&item.segments.join('/')===path)){setIssue(labels.attachmentsFull);return}
       latest.current.onAttachFile({projectId,segments,text:result.text})
     }catch{if(generation.current===epoch)setIssue(labels.issues.unreadable)}
     finally{if(generation.current===epoch)setReading(false)}
   }
-  return {reading,issue,handlers:{'data-file-over':over||undefined,onDrop,
+  return {reading,issue,picker,pick,handlers:{'data-file-over':over||undefined,onDrop,
     onDragOver(event:DragEvent){
       if(!event.dataTransfer.types.includes(dragType))return
       event.preventDefault()

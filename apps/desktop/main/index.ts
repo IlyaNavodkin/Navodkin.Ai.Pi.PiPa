@@ -21,11 +21,9 @@ import { isDesktopRequest } from '../../../packages/contracts'
 import { messageWebLink } from '../../../packages/contracts/message-links'
 import { isArtifactExportRequest } from '../../../packages/contracts/artifacts'
 import { isBrowserAnnotationRequest, isBrowserCommand, isBrowserInputScope } from '../../../packages/contracts/browser'
-import { isTerminalCommand } from '../../../packages/contracts/terminal'
 import { CoreClient } from './core-client'
 import { BrowserRuntime } from './browser-runtime'
 import { BrowserOwnerBoot } from './browser-owner-boot'
-import { TerminalRuntime } from './terminal-runtime'
 import { exportWorkflowRun, isWorkflowRunExportRequest } from './workflow-run-export'
 import { exportDefinition, isDefinitionExportRequest } from './definition-export'
 import { exportArtifact } from './artifact-export'
@@ -48,7 +46,6 @@ const rendererFile = join(__dirname, '../renderer/index.html')
 const rendererUrl = pathToFileURL(rendererFile).href
 let mainWindow: BrowserWindow | null = null
 let core: CoreClient | null = null
-let terminal: TerminalRuntime | null = null
 let closing = false
 
 function assertMainFrame(event: IpcMainInvokeEvent): BrowserWindow {
@@ -114,11 +111,8 @@ async function openWindow(): Promise<void> {
   });
   const projectRoot = async (projectId:string) => {
     if (!core || closing) throw new Error('Core unavailable')
-    return (await core.request({ type: 'terminal.resolveProject', projectId })).root
+    return (await core.request({ type: 'project.resolveRoot', projectId })).root
   }
-  terminal = new TerminalRuntime(projectRoot, event => {
-    if (!window.isDestroyed()) window.webContents.send('pipa:terminal-event', event)
-  })
   const desktop=new BrowserDesktop(window,projectRoot)
   const browser = new BrowserRuntime(window, state => {
     if (!window.isDestroyed()) window.webContents.send('pipa:browser-state', state)
@@ -138,7 +132,7 @@ async function openWindow(): Promise<void> {
   window.webContents.on('did-navigate', (_event, url) => { browserShellReady = url === rendererUrl })
   window.webContents.on('render-process-gone', ()=>{clearBrowserShell();core?.reportFault('APP-002')})
   window.on('close', clearBrowserShell)
-  window.on('closed', () => { browser.close(); mainWindow = null; void terminal?.close() })
+  window.on('closed', () => { browser.close(); mainWindow = null })
   window.once('ready-to-show', () => window.show())
 
   core = new CoreClient(
@@ -222,13 +216,6 @@ async function openWindow(): Promise<void> {
       if(!facts.isDirectory()||facts.isSymbolicLink()||canonical!==reply.directory)return false
       return await shell.openPath(canonical)===''
     }catch{return false}
-  })
-
-  ipcMain.handle('pipa:terminal', (event, command: unknown) => {
-    assertMainFrame(event)
-    if (!isTerminalCommand(command)) throw new Error('Некорректная команда терминала.')
-    if (!terminal || closing) return { kind: 'rejected', reason: 'unavailable' }
-    return terminal.handle(command)
   })
 
   ipcMain.handle('pipa:browser-capture',async(event,scope:unknown)=>{
@@ -405,20 +392,19 @@ if (app.requestSingleInstanceLock()) {
     mainWindow?.focus()
   })
   app.on('before-quit', (event) => {
-    if (core === null && terminal === null) return
+    if (core === null) return
     event.preventDefault()
     if (closing) return
     closing = true
-    void Promise.allSettled([core?.close(), terminal?.close()]).then(() => {
+    void Promise.allSettled([core?.close()]).then(() => {
       core = null
-      terminal = null
       app.quit()
     })
   })
   app.on('window-all-closed', () => app.quit())
   void app.whenReady().then(openWindow).catch(async () => {
     dialog.showErrorBox('Pi Pa', 'Не удалось открыть приложение.')
-    await Promise.allSettled([core?.close(), terminal?.close()])
+    await Promise.allSettled([core?.close()])
     app.exit(1)
   })
 } else {

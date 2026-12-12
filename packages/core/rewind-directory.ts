@@ -6,7 +6,7 @@ import { join, relative } from 'node:path';
 export interface DirectoryGuard { address: string; valid():Promise<boolean>; close():Promise<void> }
 
 async function windowsGuardRunner(){
-  for(const path of [join(__dirname,'native','terminal-runner.exe'),join(__dirname,'../../dist/packages/core/native/terminal-runner.exe')]){
+  for(const path of [join(__dirname,'native','rewind-runner.exe'),join(__dirname,'../../dist/packages/core/native/rewind-runner.exe')]){
     const verified=await lstat(path).catch(()=>undefined);
     if(verified?.isFile()&&!verified.isSymbolicLink()&&relative(path,await realpath(path))==='')return path;
   }

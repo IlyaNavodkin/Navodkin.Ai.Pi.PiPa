@@ -30,7 +30,6 @@ const bridge: DesktopWindowBridge = {
     return ()=>{ipcRenderer.removeListener('pipa:browser-reveal',handle)}
   },
   browser: (command) => ipcRenderer.invoke('pipa:browser', command),
-  terminal: (command) => ipcRenderer.invoke('pipa:terminal', command),
   readBrowserCapture:scope=>ipcRenderer.invoke('pipa:browser-capture',scope),
   pickBrowser:command=>ipcRenderer.invoke('pipa:browser-pick',command),
   annotateBrowser: (request) => ipcRenderer.invoke('pipa:browser-annotation', request),
@@ -43,11 +42,6 @@ const bridge: DesktopWindowBridge = {
     const handler = (_event: IpcRendererEvent, state: Parameters<typeof listener>[0]) => listener(state)
     ipcRenderer.on('pipa:browser-state', handler)
     return () => { ipcRenderer.removeListener('pipa:browser-state', handler) }
-  },
-  onTerminalEvent: (listener) => {
-    const handler = (_event: IpcRendererEvent, payload: Parameters<typeof listener>[0]) => listener(payload)
-    ipcRenderer.on('pipa:terminal-event', handler)
-    return () => { ipcRenderer.removeListener('pipa:terminal-event', handler) }
   },
   onEvent: (listener) => {
     const handler = (_event: IpcRendererEvent, payload: Parameters<typeof listener>[0]) => listener(payload)

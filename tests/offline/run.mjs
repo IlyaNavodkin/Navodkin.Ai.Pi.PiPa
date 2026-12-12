@@ -9,7 +9,7 @@ const suites={
   core:['activity-store','agent-store','agents','chat-forks','chat-groups','chat-mode','chat-mode-history','chat-sessions','chat-settings','core','diagnostics',
     'human-questions','profile-backup','profile-skill-backup','profile-snapshot','recovery-inbox','sdk-runtime','skill-runtime','subagent-runs','workflow-comments','workflow-parallel-graph','workflow-predicates','workflow-result','workflow-result-resolutions','workflow-store','workflow-runs','workflow-retry','workflow-rework',
     'workflow-browser-contract','workflow-executable-contract','workflow-parallel-runs'],
-  renderer:['agent-browser-default','agent-skills','chat-mode-history','locale','r7-virtual-and-browser','terminal-stream','workflow-locale','workbench-r4','workspace-r6','workspace-state'],
+  renderer:['agent-browser-default','agent-skills','chat-mode-history','locale','r7-virtual-and-browser','workflow-locale','workbench-r4','workspace-r6','workspace-state'],
   'pi-adapter':['ask-project-inspection','chat-activity','runtime-offline','worker-configuration','worker-transport-offline','workspace-context'],
 };
 const files=Object.entries(suites).flatMap(([group,names])=>names.map(name=>`tests/${group}/${name}.test.ts`));

@@ -49,8 +49,8 @@ export function useComponentCheck(connected: boolean, catalog: Catalog, open: ()
     if (!report.mcp) issues.push([ru ? 'Pi MCP не найден' : 'Pi MCP missing', restore])
     if (!report.git) issues.push([ru ? 'Git не найден' : 'Git missing',
       ru ? 'Для Diff и рабочих копий установите Git, добавьте его в PATH и перезапустите Pi Pa.' : 'For diffs and worktrees, install Git, add it to PATH and restart Pi Pa.'])
-    if (report.shell === false) issues.push(['Windows PowerShell', ru ? 'Восстановите Windows PowerShell для терминала и команд агента.' : 'Restore Windows PowerShell for terminal and agent commands.'])
-    if (report.terminal === false) issues.push([ru ? 'Нет помощника терминала' : 'Terminal helper missing', report.packaged ? restore : 'npm run build:terminal'])
+    if (report.shell === false) issues.push(['Windows PowerShell', ru ? 'Восстановите Windows PowerShell для команд агента.' : 'Restore Windows PowerShell for agent commands.'])
+    if (report.rewind === false) issues.push([ru ? 'Нет помощника отката файлов' : 'File rewind helper missing', report.packaged ? restore : 'npm run build:rewind'])
     if (report.checks === false) issues.push([ru ? 'Нет исполнителя проверок workflow' : 'Workflow runner missing', report.packaged ? restore : 'npm run build:workflow-check'])
   }
   const title = ru ? 'Компоненты приложения' : 'Application components'
@@ -77,8 +77,8 @@ export function useComponentCheck(connected: boolean, catalog: Catalog, open: ()
       {report?.pi && !pending && connected && !modelsError && <p>{ru ? 'Доступно моделей Pi' : 'Available Pi models'} · {models.length}</p>}
     </div>
     {report && <small>{ru ? 'Pi SDK входит в приложение. Отдельная установка Pi CLI не требуется.' : 'Pi SDK is bundled. Pi CLI is optional.'}
-      {!report.windows && (ru ? ' Терминал PowerShell и исполняемые проверки workflow доступны на Windows.' : 'PowerShell and executable workflow checks require Windows.')}
-      {report.windows && !report.packaged && (!report.checks || !report.terminal) && (ru ? ' Для сборки помощников нужны MSVC и Windows SDK.' : 'Building helpers requires MSVC and the Windows SDK.')}</small>}
+      {!report.windows && (ru ? ' Исполняемые проверки workflow доступны на Windows.' : 'Executable workflow checks require Windows.')}
+      {report.windows && !report.packaged && (!report.checks || !report.rewind) && (ru ? ' Для сборки помощников нужны MSVC и Windows SDK.' : 'Building helpers requires MSVC and the Windows SDK.')}</small>}
   </article>
   return { notice, panel }
 }

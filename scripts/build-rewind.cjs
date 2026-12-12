@@ -28,22 +28,22 @@ async function main() {
   assert.ok(target, 'Use Windows x64 or arm64.');
   const vcvars = await findVcvars(target.component);
   const dist = join(repo, 'dist');
-  const destination = join(dist, 'packages', 'core', 'native', 'terminal-runner.exe');
+  const destination = join(dist, 'packages', 'core', 'native', 'rewind-runner.exe');
   await mkdir(dirname(destination), { recursive: true });
   const root = await realpath(dist);
-  const stage = await mkdtemp(join(root, 'terminal-build-'));
+  const stage = await mkdtemp(join(root, 'rewind-build-'));
   try {
-    const output = join(stage, 'terminal-runner.exe');
+    const output = join(stage, 'rewind-runner.exe');
     const env = {
       ...Object.fromEntries(Object.entries(process.env).filter(([key]) =>
         !['CL', '_CL_', 'LINK', '_LINK_'].includes(key.toUpperCase()))),
-      PIPA_TERMINAL_VCVARS: vcvars,
-      PIPA_TERMINAL_SOURCE: join(repo, 'packages', 'core', 'native', 'terminal-runner.cpp'),
-      PIPA_TERMINAL_OUTPUT: output,
+      PIPA_REWIND_VCVARS: vcvars,
+      PIPA_REWIND_SOURCE: join(repo, 'packages', 'core', 'native', 'rewind-runner.cpp'),
+      PIPA_REWIND_OUTPUT: output,
     };
     const flags = '/nologo /std:c++20 /W4 /WX /O2 /MT /EHsc /utf-8 /D_WIN32_WINNT=0x0A00';
-    const command = '""%PIPA_TERMINAL_VCVARS%" ' + target.vcvars +
-      ' >nul && cl.exe ' + flags + ' "%PIPA_TERMINAL_SOURCE%" /Fe:"%PIPA_TERMINAL_OUTPUT%" Advapi32.lib"';
+    const command = '""%PIPA_REWIND_VCVARS%" ' + target.vcvars +
+      ' >nul && cl.exe ' + flags + ' "%PIPA_REWIND_SOURCE%" /Fe:"%PIPA_REWIND_OUTPUT%" Advapi32.lib"';
     const shell = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'cmd.exe');
     try {
       await exec(shell, ['/d', '/s', '/c', command], {
@@ -53,10 +53,10 @@ async function main() {
       throw new Error([error.message, error.stdout, error.stderr].filter(Boolean).join('\n'));
     }
     await rename(output, destination);
-    console.log(`Built Windows ${process.arch} terminal runner at ${destination}.`);
+    console.log(`Built Windows ${process.arch} rewind runner at ${destination}.`);
   } finally {
     const owned = await realpath(stage);
-    if (dirname(owned) === root && basename(owned).startsWith('terminal-build-')) {
+    if (dirname(owned) === root && basename(owned).startsWith('rewind-build-')) {
       await rm(owned, { recursive: true, force: true, maxRetries: 3 });
     }
   }

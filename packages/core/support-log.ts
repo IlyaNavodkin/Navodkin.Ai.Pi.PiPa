@@ -13,7 +13,7 @@ export function requestCode(type:string):ErrorCode{
   if(type.includes('rewind'))return 'RV-601';
   if(type.startsWith('browser.'))return 'BRW-301';
   if(type.startsWith('workflow.')||type.startsWith('recovery.'))return 'WF-401';
-  if(/^(project|artifact|terminal)\./.test(type))return 'FS-501';
+  if(/^(project|artifact)\./.test(type))return 'FS-501';
   if(/^(agent|skill)\./.test(type))return 'AG-701';
   if(type.startsWith('mcp.'))return 'TOOL-201';
   if(type==='conversation.config'||type==='conversation.mode')return 'PI-103';

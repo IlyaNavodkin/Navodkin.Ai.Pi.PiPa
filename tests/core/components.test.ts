@@ -19,9 +19,9 @@ test('component check distinguishes optional tools, missing worker and unsupport
   await put('dist/packages/pi-worker/src/main.js')
   await put('git.exe')
   const windows = await inspectComponents(root, true, env, 'win32')
-  assert.deepEqual(windows, {packaged:true, windows:true, pi:true, mcp:false, git:true, terminal:false, checks:false, shell:false})
+  assert.deepEqual(windows, {packaged:true, windows:true, pi:true, mcp:false, git:true, rewind:false, checks:false, shell:false})
   for (const platform of ['darwin', 'linux'] as const) {
     const report = await inspectComponents(root, false, env, platform)
-    assert.deepEqual(report, {packaged:false, windows:false, pi:true, mcp:false, git:false, terminal:null, checks:null, shell:null})
+    assert.deepEqual(report, {packaged:false, windows:false, pi:true, mcp:false, git:false, rewind:null, checks:null, shell:null})
   }
 })

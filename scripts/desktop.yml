@@ -51,7 +51,7 @@ jobs:
         run: node node_modules/electron/install.js
       - run: npm run typecheck
       - if: runner.os == 'Windows'
-        run: npm run build:terminal
+        run: npm run build:rewind
       - if: runner.os == 'Windows'
         run: npm run build:workflow-check
       - name: IPC, SQLite, SDK-worker contract, workflow, rewind and packaging tests

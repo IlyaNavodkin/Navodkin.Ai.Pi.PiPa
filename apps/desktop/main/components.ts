@@ -21,14 +21,14 @@ export async function inspectComponents(root: string, packaged: boolean, env = p
     }
     return false
   }
-  const [pi, worker, mcp, git, terminal, checks, shell] = await Promise.all([
+  const [pi, worker, mcp, git, rewind, checks, shell] = await Promise.all([
     sdk('pi-coding-agent'), present(join(root, 'dist', 'packages', 'pi-worker', 'src', 'main.js')),
     sdk('pi-mcp'), gitAvailable(),
-    windows ? present(join(native, 'terminal-runner.exe'), true) : null,
+    windows ? present(join(native, 'rewind-runner.exe'), true) : null,
     windows ? present(join(native, 'workflow-check-runner.exe'), true) : null,
     windows ? !!env.SystemRoot && present(join(env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), true) : null,
   ])
-  return { packaged, windows, pi: pi && worker, mcp, git, terminal, checks, shell }
+  return { packaged, windows, pi: pi && worker, mcp, git, rewind, checks, shell }
 }
 
 export type ComponentReport = Awaited<ReturnType<typeof inspectComponents>>

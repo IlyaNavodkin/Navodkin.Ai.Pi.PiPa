@@ -122,7 +122,7 @@ async function packageNative(){
     }
     const info={name:pkg.name,version:pkg.version,platform:process.platform,arch:process.arch,electron:version,executable:launcherPath,
       lockEntries,lockSHA256:await digest(join(repo,'package-lock.json')),signing:mac?'ad-hoc, not notarized':'no Pi Pa distribution signature',
-      helpers:{terminal:win,executableChecks:win,fileRewind:win||process.platform==='linux'}}
+      helpers:{executableChecks:win,fileRewind:win||process.platform==='linux'}}
     await writeFile(join(bundle,'build-info.json'),JSON.stringify(info,null,2)+'\n',{flag:'wx'})
     const staged=join(work,basename(target))
     await archiveStage(bundle,staged)
@@ -141,7 +141,7 @@ async function packageNative(){
       test('profile-backup','--distribution',extracted)
       if(win){
         test('portable',extracted)
-        for(const name of ['project-terminal','workflow-executable-check','workflow-studio'])
+        for(const name of ['workflow-executable-check','workflow-studio'])
           test(name,'--distribution',extracted)
       }
       info.smoke='passed'

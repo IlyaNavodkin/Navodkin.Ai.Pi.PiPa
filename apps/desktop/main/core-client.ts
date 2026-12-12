@@ -2,7 +2,7 @@ import { fork, type ChildProcess } from 'node:child_process'
 import type { CoreRequest, CoreResponse, CoreValue, DesktopEvent, DesktopRequest, DesktopValue, ProfileBackupRequest, ProfileSnapshot, Project } from '../../../packages/contracts'
 import type { BrowserInputRequest, BrowserInputResult, BrowserInputScope, BrowserObservation, BrowserObserveRequest } from '../../../packages/contracts/browser'
 import type { ArtifactExportBytesRequest, ArtifactExportContent } from '../../../packages/contracts/artifacts'
-import type { TerminalProjectRequest } from '../../../packages/contracts/terminal'
+import type { ProjectRootRequest } from '../../../packages/contracts/project-root'
 
 interface PendingRequest {
   resolve: (value: CoreValue) => void
@@ -140,7 +140,7 @@ export class CoreClient {
   request(request: ArtifactExportBytesRequest): Promise<ArtifactExportContent>
   request(request:import('../../../packages/contracts/skill-reveal').SkillRevealRequest):Promise<import('../../../packages/contracts/skill-reveal').SkillRevealPath>;
   request(request:import('../../../packages/contracts/browser-capture').BrowserCaptureRead):Promise<import('../../../packages/contracts/browser-capture').BrowserCaptureContent>;
-  request(request: TerminalProjectRequest): Promise<Project>
+  request(request: ProjectRootRequest): Promise<Project>
   request(request: CoreRequest): Promise<CoreValue> {
     if (this.#failure !== undefined) return Promise.reject(this.#failure)
     if (!this.#child.connected || this.#closing) return Promise.reject(new Error('Ядро pi-pa недоступно.'))

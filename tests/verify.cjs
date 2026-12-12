@@ -49,7 +49,6 @@ const desktop = [
   ['tests/desktop/project-diff.cjs'],
   ['tests/desktop/project-revert.cjs'],
   ['tests/desktop/project-worktree.cjs'],
-  ['tests/desktop/project-terminal.cjs'],
   ['tests/desktop/file-attachment.cjs'],
   ['tests/desktop/artifacts.cjs'],
   ['tests/desktop/workflows.cjs'],
@@ -83,7 +82,7 @@ async function main() {
   if (!npm) throw new Error('Запустите проверку через npm run verify.');
   if (!await run([npm, 'run', 'build:typescript'])) return false;
   if (process.platform === 'win32' && !await run([npm, 'run', 'build:workflow-check'])) return false;
-  if (process.platform === 'win32' && !await run([npm, 'run', 'build:terminal'])) return false;
+  if (process.platform === 'win32' && !await run([npm, 'run', 'build:rewind'])) return false;
   const failures = [];
   if (!await run(core)) failures.push(core.join(' '));
   if (!await run([npm, 'run', 'build:renderer'])) return false;

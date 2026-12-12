@@ -113,7 +113,7 @@ async function main() {
   const binary = join(runtime, 'electron.exe');
   const arch = await architecture(binary, 'Installed Electron');
   for (const [filename, build] of [
-    ['workflow-check-runner.exe', 'build:workflow-check'], ['terminal-runner.exe', 'build:terminal'],
+    ['workflow-check-runner.exe', 'build:workflow-check'], ['rewind-runner.exe', 'build:rewind'],
   ]) {
     const native = join(repo, 'dist', 'packages', 'core', 'native', filename);
     const entry = await lstat(native).catch(error => {

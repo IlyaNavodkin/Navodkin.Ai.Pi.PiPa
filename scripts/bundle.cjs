@@ -23,7 +23,7 @@ function bundle() {
   assert.ok(process.env.npm_execpath, 'Use npm run bundle')
   run(process.env.npm_execpath, 'run', 'build')
   if (process.platform === 'win32') {
-    run('scripts/build-terminal.cjs')
+    run('scripts/build-rewind.cjs')
     run('scripts/build-workflow-check.cjs')
   }
   run('scripts/package-native.cjs', ...process.argv.slice(2), '--smoke')

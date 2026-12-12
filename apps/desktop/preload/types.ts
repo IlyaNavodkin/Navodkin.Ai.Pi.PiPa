@@ -7,7 +7,6 @@ import type { WorkflowRunExportRequest, WorkflowRunExportResult } from './workfl
 import type { DefinitionExportRequest, JsonExportResult } from './json-export'
 import type { ProfileBackupActionResult } from './profile-backup'
 import type { ArtifactExportRequest, ArtifactExportResult } from '../../../packages/contracts/artifacts'
-import type { TerminalCommand, TerminalEvent, TerminalResult } from '../../../packages/contracts/terminal'
 
 export interface DesktopWindowBridge extends DesktopBridge {
   components():Promise<import('../main/components').ComponentReport>
@@ -28,8 +27,6 @@ export interface DesktopWindowBridge extends DesktopBridge {
   annotateBrowser(request: BrowserAnnotationRequest): Promise<BrowserAnnotation>
   onBrowserShortcut(listener:(event: {projectId:string;conversationId:string|null;action:import('../../../packages/contracts/browser-workspace').BrowserShortcut})=>void):()=>void
   onBrowserState(listener: (state: BrowserState) => void): () => void
-  terminal(command: TerminalCommand): Promise<TerminalResult>
-  onTerminalEvent(listener: (event: TerminalEvent) => void): () => void
   exportWorkflowRun(request: WorkflowRunExportRequest): Promise<WorkflowRunExportResult>
   exportDefinition(request: DefinitionExportRequest): Promise<JsonExportResult>
   exportArtifact(request: ArtifactExportRequest): Promise<ArtifactExportResult>

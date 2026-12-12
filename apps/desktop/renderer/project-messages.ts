@@ -7,7 +7,7 @@ type RevertOutcome = Exclude<ProjectRevertPreview['status'], 'ready'> | ProjectR
 
 const ru = {
   context: {
-    tools: 'Инструменты контекста', files: 'Файлы', browser: 'Браузер', diff: 'Diff', terminal: 'Терминал',
+    tools: 'Инструменты контекста', files: 'Файлы', browser: 'Браузер', diff: 'Diff',
   },
   files: {
     region: 'Файлы проекта', path: 'Путь к папке', parent: 'К родительской папке', refresh: 'Обновить файлы',
@@ -66,7 +66,7 @@ const ru = {
 
 const en: typeof ru = {
   context: {
-    tools: 'Context tools', files: 'Files', browser: 'Browser', diff: 'Diff', terminal: 'Terminal',
+    tools: 'Context tools', files: 'Files', browser: 'Browser', diff: 'Diff',
   },
   files: {
     region: 'Project files', path: 'Folder path', parent: 'Go to parent folder', refresh: 'Refresh files',

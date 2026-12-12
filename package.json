@@ -8,6 +8,7 @@
     "node": ">=22.19.0"
   },
   "scripts": {
+    "dev:ui": "vite --config vite.ui.mts",
     "build": "npm run build:typescript && npm run build:renderer",
     "build:typescript": "tsc -p tsconfig.json",
     "build:renderer": "vite build --config vite.config.mts",

@@ -70,7 +70,7 @@ export type WorkerEvent =
   | { type: "text"; delta: string }
   | { type: "input_state"; ready: boolean }
   | { type: "input_outcome"; id: string; outcome: "delivered" | "not_delivered" | "unknown" }
-  | { type: "human_tool"; phase: "start" | "end"; callId: string; question?: string; outcome?: string; isError?: boolean }
+  | { type: "human_tool"; phase: "start" | "end"; callId: string; question?: string; choices?: string[]; outcome?: string; isError?: boolean }
   | { type: "ui_request"; requestId: string; method: string; payload: Record<string, unknown>; expectsResponse: boolean }
   | { type: "ui_closed"; requestId: string; status: WorkerUiStatus }
   | { type: "activity"; activity: PiActivity }

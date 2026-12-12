@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
 import {randomUUID as uuid} from 'node:crypto'
-import {FakeWindow,shell,Notification} from './fixtures/r9-native-double.mjs'
+import {FakeWindow,Notification} from './fixtures/r9-native-double.mjs'
 import {defaultNotices} from '../../packages/contracts/notices.ts'
 const hook=registerHooks({resolve(id,context,next){
   return id==='electron'?{url:new URL('./fixtures/r9-native-double.mjs',import.meta.url).href,shortCircuit:true}:next(id,context)
@@ -59,8 +59,10 @@ test('R9 main with Electron double: native click restores the target, burst soun
   assert.ok(win.focused&&win.shown&&!win.minimized)
   assert.equal(win.actions.at(-1).action,'open');assert.deepEqual(win.actions.at(-1).notice,item)
   Notification.supported=false;queue.receive({...item,eventId:uuid(),kind:'completed'})
-  assert.equal(shell.beeps,1);assert.equal(win.actions.at(-1).action,'failed');assert.deepEqual(failures,[item.projectId])
+  assert.deepEqual(win.actions.filter(e=>e.action==='sound').map(e=>e.notice.kind),['questions','completed'])
+  assert.equal(win.actions.at(-1).action,'failed');assert.deepEqual(failures,[item.projectId])
   queue.configure({...defaultNotices,system:false,sound:false})
   queue.receive({...item,eventId:uuid()});assert.equal(win.actions.at(-1).action,'show')
+  assert.equal(win.actions.filter(e=>e.action==='sound').length,2)
   assert.equal(failures.length,1);win.emit('closed')
 })

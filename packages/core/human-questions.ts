@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { TurnEvent, TurnStatus } from '../contracts';
 import {
-  ASK_HUMAN_CAPABILITY, isHumanQuestionText, isHumanQuestionsRequest, MAX_HUMAN_QUESTION_WAIT_MS, MAX_HUMAN_TOOL_CALL_ID_LENGTH,
+  ASK_HUMAN_CAPABILITY, isHumanChoices, isHumanQuestionText, isHumanQuestionsRequest, MAX_HUMAN_QUESTION_WAIT_MS, MAX_HUMAN_TOOL_CALL_ID_LENGTH,
   type HumanQuestion, type HumanQuestionDecision, type HumanQuestionsRequest, type HumanQuestionsResult,
 } from '../contracts/human-questions';
 import type { PiHumanQuestion } from '../pi-adapter/src';
@@ -17,6 +17,7 @@ type Outcome = 'answered' | 'dismissed' | 'expired' | 'cancelled' | 'unknown';
 type QuestionRow = Omit<HumanQuestion, 'decision' | 'createdAt' | 'expiresAt' | 'canContinue' | 'continuation'> & {
   createdAt: number;
   expiresAt: number;
+  choicesJson: string | null;
   decisionKind: HumanQuestionDecision['kind'] | null;
   answer: string | null;
   decisionRequestId: string | null;
@@ -27,7 +28,7 @@ type QuestionRow = Omit<HumanQuestion, 'decision' | 'createdAt' | 'expiresAt' | 
 };
 const MAX_LISTED_QUESTIONS = 100;
 const DELIVERY_EVIDENCE_TIMEOUT_MS = 10_000;
-const COLUMNS = `id, project_id AS projectId, conversation_id AS conversationId, turn_id AS turnId, question, version, status,
+const COLUMNS = `id, project_id AS projectId, conversation_id AS conversationId, turn_id AS turnId, question, choices AS choicesJson, version, status,
   created_at AS createdAt, expires_at AS expiresAt, decision_kind AS decisionKind, answer,
   decision_request_id AS decisionRequestId, decision_version AS decisionVersion,
   (SELECT status FROM turns WHERE id = human_questions.turn_id AND conversation_id = human_questions.conversation_id) AS turnStatus,
@@ -83,35 +84,37 @@ export function migrateHumanQuestions(db: DatabaseSync): void {
 }
 
 function project(row: QuestionRow): HumanQuestion {
-  const { decisionKind, answer, decisionRequestId: _requestId, decisionVersion: _version, createdAt, expiresAt,
+  const { choicesJson, decisionKind, answer, decisionRequestId: _requestId, decisionVersion: _version, createdAt, expiresAt,
     turnStatus, continuedConversationId, continuedTurnId, ...fields } = row;
   const decision = decisionKind === 'answer' && answer !== null ? { kind: 'answer' as const, text: answer }
     : decisionKind === 'cancel' ? { kind: 'cancel' as const } : undefined;
   const continuation = continuedConversationId && continuedTurnId ? { conversationId: continuedConversationId, turnId: continuedTurnId } : undefined;
   const canContinue = !continuation && turnStatus === 'interrupted' && decisionKind !== 'cancel' &&
     (row.status === 'expired' || row.status === 'unknown');
-  return { ...fields, createdAt: new Date(createdAt).toISOString(), expiresAt: new Date(expiresAt).toISOString(),
+  const choices: unknown = choicesJson && JSON.parse(choicesJson);
+  return { ...fields, ...(isHumanChoices(choices) ? { choices } : {}), createdAt: new Date(createdAt).toISOString(), expiresAt: new Date(expiresAt).toISOString(),
     ...(decision ? { decision } : {}), ...(continuation ? { continuation } : {}), ...(canContinue ? { canContinue: true as const } : {}) };
 }
 
 export class HumanQuestions {
   constructor(private readonly db: DatabaseSync, private readonly transaction: <T>(operation: () => T) => T) {}
 
-  register(scope: { projectId: string; conversationId: string; turnId: string }, toolCallId: string, text: string, timeoutMs: number):
+  register(scope: { projectId: string; conversationId: string; turnId: string }, toolCallId: string, text: string, timeoutMs: number, choices?: string[]):
     HumanQuestion | undefined {
-    if (!isHumanQuestionText(text) || typeof toolCallId !== 'string' || !toolCallId || toolCallId.length > MAX_HUMAN_TOOL_CALL_ID_LENGTH ||
+    if ((choices !== undefined && !isHumanChoices(choices)) || !isHumanQuestionText(text) || typeof toolCallId !== 'string' || !toolCallId || toolCallId.length > MAX_HUMAN_TOOL_CALL_ID_LENGTH ||
         toolCallId.includes('\0') || !Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > MAX_HUMAN_QUESTION_WAIT_MS) return;
     const now = Date.now();
     const id = randomUUID();
     const written = this.db.prepare(`INSERT INTO human_questions (id, project_id, conversation_id, turn_id, tool_call_id, question, status,
-      created_at, expires_at)
-      SELECT ?, c.project_id, c.id, t.id, ?, ?, 'pending', ?, ?
-      FROM turns t JOIN conversations c ON c.id = t.conversation_id JOIN agent_revisions agent ON agent.id = c.agent_revision_id
+      created_at, expires_at, choices)
+      SELECT ?, c.project_id, c.id, t.id, ?, ?, 'pending', ?, ?, ?
+      FROM turns t JOIN conversations c ON c.id = t.conversation_id LEFT JOIN agent_revisions agent ON agent.id = c.agent_revision_id
       WHERE t.id = ? AND c.id = ? AND c.project_id = ? AND c.managed_workflow_run_id IS NULL AND c.runtime_fence IS NULL
         AND t.status = 'running' AND t.dispatched = 1 AND t.operation IS NULL AND t.input_mode IS NULL
-        AND EXISTS (SELECT 1 FROM json_each(agent.settings, '$.piTools') tool WHERE tool.value = ?)
-      ON CONFLICT DO NOTHING`).run(id, toolCallId, text, now, now + timeoutMs, scope.turnId, scope.conversationId, scope.projectId,
-        ASK_HUMAN_CAPABILITY);
+        AND NOT EXISTS (SELECT 1 FROM subagent_runs WHERE child_conversation_id = c.id)
+        AND ((? AND c.agent_revision_id IS NULL) OR EXISTS (SELECT 1 FROM json_each(agent.settings, '$.piTools') tool WHERE tool.value = ?))
+      ON CONFLICT DO NOTHING`).run(id, toolCallId, text, now, now + timeoutMs, choices ? JSON.stringify(choices) : null, scope.turnId, scope.conversationId, scope.projectId,
+        process.platform === 'win32' ? 1 : 0, ASK_HUMAN_CAPABILITY);
     if (written.changes === 1) return this.get(id);
   }
 
@@ -234,7 +237,7 @@ export class ActiveHumanQuestions {
 
   offer(scope: { projectId: string; conversationId: string; turnId: string }, pending: PiHumanQuestion, canDeliver: () => boolean): string|undefined {
     if (!canDeliver() || this.questions.has(scope.turnId)) return;
-    const record = this.journal.register(scope, pending.toolCallId, pending.question, pending.timeoutMs);
+    const record = this.journal.register(scope, pending.toolCallId, pending.question, pending.timeoutMs, pending.choices);
     if (!record) return;
     const gate: LiveQuestion = {
       id: record.id, turnId: record.turnId, pending, canDeliver, dispatched: false,

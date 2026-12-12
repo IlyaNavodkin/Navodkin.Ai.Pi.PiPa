@@ -2,7 +2,7 @@ import { isRewindFileEvidence } from '../../contracts/chat-rewind.js';
 import type { ChatImage } from "../../contracts/chat-image.js";
 import { promptFailureMessage } from './prompt-failure.js';
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { isHumanQuestionDecision, isHumanQuestionText, MAX_HUMAN_QUESTION_WAIT_MS,
+import { isHumanChoices, isHumanQuestionDecision, isHumanQuestionText, MAX_HUMAN_QUESTION_WAIT_MS,
   MAX_HUMAN_TOOL_CALL_ID_LENGTH } from "../../contracts/human-questions.js";
 import type { PiActivity } from "../../contracts/index.js";
 import type { PiHumanQuestion, PiHumanQuestionDecision, PiHumanQuestionOutcome } from "./human-questions.js";
@@ -20,7 +20,7 @@ const UI_GRACE = 5_000;
 
 type Pending = { deferred: ReturnType<typeof Promise.withResolvers<WorkerResponse>>; timeout: ReturnType<typeof setTimeout> };
 type PendingInput = { id: string; done: ReturnType<typeof Promise.withResolvers<PiInFlightResult>> };
-type Human = {callId:string;question:string;dialog?:{
+type Human = {callId:string;question:string;choices?:string[];dialog?:{
   id:string;until:number;timer:ReturnType<typeof setTimeout>;decision?:PiHumanQuestionDecision["kind"];
   done:ReturnType<typeof Promise.withResolvers<PiHumanQuestionOutcome>>;
 }};
@@ -132,7 +132,7 @@ export class PiWorkerSession implements PiSession {
     if(event.phase==="start"){
       if(!isHumanQuestionText(event.question)||active.aborting)return;
       if(active.human&&active.human.callId!==event.callId)throw Error();
-      active.human??={callId:event.callId,question:event.question};return;
+      active.human??={callId:event.callId,question:event.question,...(isHumanChoices(event.choices)?{choices:event.choices}:{})};return;
     }
     if(event.phase!=="end"||active.human?.callId!==event.callId)return;
     const decision=active.human.dialog?.decision,outcome=event.outcome;
@@ -148,7 +148,7 @@ export class PiWorkerSession implements PiSession {
     const dialog={id:event.requestId,until:Date.now()+MAX_HUMAN_QUESTION_WAIT_MS,done,
       timer:setTimeout(()=>this.fail("worker human question did not settle"),MAX_HUMAN_QUESTION_WAIT_MS+UI_GRACE)};
     tool.dialog=dialog;
-    this.onHumanQuestion?.({toolCallId:tool.callId,question:tool.question,timeoutMs:MAX_HUMAN_QUESTION_WAIT_MS,
+    this.onHumanQuestion?.({toolCallId:tool.callId,question:tool.question,...(tool.choices?{choices:tool.choices}:{}),timeoutMs:MAX_HUMAN_QUESTION_WAIT_MS,
       respond:decision=>this.replyHuman(active,tool,decision),completion:done.promise});
   }
   private replyHuman(active:ActiveTurn,tool:Human,decision:PiHumanQuestionDecision):boolean {

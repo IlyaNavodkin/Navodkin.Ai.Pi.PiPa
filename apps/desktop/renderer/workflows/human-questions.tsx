@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react'
-import { Button, Modal, Textarea } from '@mantine/core'
+import { Button, Modal, Radio, Textarea } from '@mantine/core'
 import type { Project } from '../../../../packages/contracts'
 import { MAX_HUMAN_ANSWER_LENGTH, isHumanQuestionDecision, type HumanQuestion, type HumanQuestionDecision,
   type HumanQuestionsRequest } from '../../../../packages/contracts/human-questions'
@@ -109,6 +109,9 @@ function HumanQuestionCard({ question, project, onOpenChat, onChanged }: {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
   const pending = useRef(false)
+  const [selected, select] = useState('')
+  const custom = !question.choices || selected === 'custom'
+  const answer = custom ? body : selected ? question.choices?.[Number(selected)] ?? '' : ''
   const outgoing = useRef<{ decision: HumanQuestionDecision; expectedVersion: number; requestId: string } | undefined>(undefined)
   async function decide(decision: HumanQuestionDecision) {
     if (pending.current || question.status !== 'pending') return
@@ -136,7 +139,7 @@ function HumanQuestionCard({ question, project, onOpenChat, onChanged }: {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (body.trim()) void decide({ kind: 'answer', text: body })
+    if (answer.trim()) void decide({ kind: 'answer', text: answer })
   }
 
   return <article className="workflow-approval-card human-question-card" aria-label={labels.question}>
@@ -148,11 +151,16 @@ function HumanQuestionCard({ question, project, onOpenChat, onChanged }: {
     </time></p>}
     {question.decision?.kind === 'answer' && <p className="human-question-answer">{question.decision.text}</p>}
     {question.status === 'pending' && <form className="workflow-run-form" onSubmit={submit}>
-      <Textarea spellCheck={true} label={labels.answer} value={body} rows={3} maxLength={MAX_HUMAN_ANSWER_LENGTH} disabled={busy}
-        onChange={event => setBody(event.currentTarget.value)} />
+      {question.choices && <Radio.Group label={labels.answer} value={selected} onChange={select}>
+        {question.choices.map((choice,index)=><Radio key={index} mt="xs" value={String(index)} disabled={busy}
+          label={<bdi style={{overflowWrap:'anywhere'}}>{choice}</bdi>}/>)}
+        <Radio mt="xs" value="custom" disabled={busy} label={locale==='ru'?'Свой ответ':'Custom answer'}/>
+      </Radio.Group>}
+      {custom && <Textarea spellCheck={true} autoFocus={!!question.choices} label={labels.answer} value={body} rows={3} maxLength={MAX_HUMAN_ANSWER_LENGTH} disabled={busy}
+        onChange={event => setBody(event.currentTarget.value)} />}
       <div className="agent-chat-actions">
         <Button className="button" variant="default" type="button" disabled={busy} onClick={() => { void decide({ kind: 'cancel' }) }}>{labels.dismiss}</Button>
-        <Button className="button button-primary" type="submit" disabled={busy || !body.trim()}>{labels.send}</Button>
+        <Button className="button button-primary" type="submit" disabled={busy || !answer.trim()}>{labels.send}</Button>
       </div>
     </form>}
     {error && question.status === 'pending' && <p role="alert" className="error-text">{error}</p>}

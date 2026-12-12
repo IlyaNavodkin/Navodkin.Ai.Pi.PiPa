@@ -146,11 +146,12 @@ async function main() {
   const root = await mkdtemp(join(base, 'pi-pa-desktop-human-questions-'));
   const profile = join(root, 'profile');
   const project = join(root, 'project');
+  const exe=process.argv.includes('--app')?resolve(process.argv[process.argv.indexOf('--app')+1]):undefined;
   let fixture;
   let app;
   async function launch() {
     app = await electron.launch({
-      executablePath: require('electron'), args: [repo], cwd: repo,
+      executablePath: exe??require('electron'), args: exe?[]:[repo], cwd: exe?dirname(exe):repo,
       env: { ...fixture.environment, PIPA_PROFILE_DIR: profile }, timeout: 20_000,
     });
     const page = await app.firstWindow();
@@ -162,6 +163,14 @@ async function main() {
     fixture = await createPiFixture(root);
     await mkdir(project);
     const page = await launch();
+    await page.evaluate(()=>{
+      window.testCues=[];
+      const start=OscillatorNode.prototype.start;
+      OscillatorNode.prototype.start=function(at){
+        window.testCues.push([this.frequency.value,this.context.state]);
+        return start.call(this,at);
+      };
+    });
     await app.evaluate(({ dialog }, folder) => {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] });
     }, project);
@@ -190,7 +199,8 @@ async function main() {
     const streaming = row(page, otherPrompt).and(page.locator('[data-status=running]'));
     await streaming.getByText(otherPartial.trim(), { exact: true }).waitFor();
 
-    source.toolCall('call_human_first', 'ask_human', { question: firstQuestion });
+    const choices=['Оставить как есть','Изменить сейчас','Отложить'];
+    source.toolCall('call_human_first', 'ask_human', { question: firstQuestion, choices });
     await page.locator('.pp-question').filter({ hasText: firstQuestion }).waitFor();
   const inbox = await openInbox(page);
     const first = questionCard(page, inbox, firstQuestion);
@@ -208,6 +218,12 @@ async function main() {
     await verifyStream(streaming, ongoingText);
     await openInbox(page);
     await first.getByText('Ждёт ответа', { exact: true }).waitFor();
+    assert.deepEqual(pending.choices,choices);
+    await page.waitForFunction(()=>window.testCues.length>=6);
+    assert.deepEqual(await page.evaluate(()=>window.testCues.slice(0,6).map(([hz,state])=>[Math.round(hz),state])),
+      [587,1175,740,1480,880,1760].map(hz=>[hz,'running']));
+    assert.equal(await first.getByRole('radio').count(),4);
+    await first.getByRole('radio',{name:'Свой ответ'}).check();
     await first.getByRole('textbox', { name: 'Ответ Pi', exact: true }).fill(answer);
     await first.getByRole('button', { name: 'Отправить ответ', exact: true }).click();
     const answered = await fixture.waitFor(3);
@@ -218,6 +234,7 @@ async function main() {
     answered.reply(originReply);
     await first.getByText('Ответ получен Pi', { exact: true }).waitFor();
     await first.getByText(answer, { exact: true }).waitFor();
+    await page.waitForFunction(()=>window.testCues.some(([hz,state])=>hz===784&&state==='running'));
     await first.getByRole('button', { name: 'Открыть исходный чат', exact: true }).click();
     await page.getByRole('heading', { name: origin, exact: true }).waitFor();
     const originalTurn = await verifyCompleted(page, initialPrompt, originReply);
@@ -263,6 +280,7 @@ async function main() {
     assert.equal(saved.length, 2);
     const resolved = saved.find(record => record.id === pending.id);
     const dismissed = saved.find(record => record.id === pendingCancel.id);
+    assert.deepEqual(resolved.choices,choices);
     assert.equal(resolved.status, 'answered');
     assert.ok(resolved.version > pending.version);
     assert.deepEqual(resolved.decision, { kind: 'answer', text: answer });
@@ -333,7 +351,19 @@ async function main() {
     assert.equal(recorded.continuation.conversationId, continuedChat.id);
     assert.equal(recorded.status, 'expired');
     assert.equal(fixture.count, 8);
-    console.log('Electron verified scoped Pi questions, exact answer, dismissal, concurrent chats, durable audit and explicit restart continuation.');
+    await openChat(continued, parallel);
+    await submit(continued,'Варианты в обычном чате');
+    const plainQuestion='Как продолжить?';
+    (await fixture.waitFor(9)).toolCall('call_human_plain','ask_human',{question:plainQuestion,choices});
+    const card=questionCard(continued,await openInbox(continued),plainQuestion);
+    await card.getByRole('radio',{name:choices[1]}).check();
+    assert.equal(fixture.count,9);
+    await card.getByRole('button',{name:'Отправить ответ'}).click();
+    const responseChoice=await fixture.waitFor(10);
+    assert.deepEqual(JSON.parse(context(responseChoice).at(-1).text),{outcome:'answered',answer:choices[1]});
+    responseChoice.reply('Готово');
+    await card.getByText('Ответ получен Pi',{exact:true}).waitFor();
+    console.log('Electron verified question and completion melodies, three choices and custom text, scoped Pi questions, exact answer, dismissal, concurrent chats, durable audit and explicit restart continuation.');
   } finally {
     try { await closeApp(app); }
     finally {

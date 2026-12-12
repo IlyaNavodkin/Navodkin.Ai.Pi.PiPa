@@ -4,6 +4,7 @@ export type PiHumanQuestionOutcome = "answered" | "dismissed" | "expired" | "can
 export interface PiHumanQuestion {
   toolCallId: string;
   question: string;
+  choices?: string[];
   timeoutMs: number;
   respond(decision: PiHumanQuestionDecision): boolean;
   completion: Promise<PiHumanQuestionOutcome>;

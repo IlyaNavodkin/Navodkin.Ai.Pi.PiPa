@@ -13,6 +13,7 @@ export interface HumanQuestion {
   conversationId: string;
   turnId: string;
   question: string;
+  choices?: string[];
   version: number;
   status: HumanQuestionStatus;
   createdAt: string;
@@ -40,6 +41,11 @@ function isText(value: unknown, limit: number): value is string {
 }
 
 export function isHumanQuestionText(value: unknown): value is string { return isText(value, MAX_HUMAN_QUESTION_LENGTH); }
+
+export function isHumanChoices(value: unknown): value is string[] {
+  return Array.isArray(value) && value.length === 3 && value.every(item => isText(item, 160)) &&
+    new Set(value.map(item => item.trim().toLowerCase())).size === 3;
+}
 
 export function isHumanQuestionDecision(value: unknown): value is HumanQuestionDecision {
   if (!value || typeof value !== 'object' || Array.isArray(value) || !('kind' in value)) return false;

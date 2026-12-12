@@ -6,7 +6,7 @@ export function validNoticePrefs(v:unknown):v is NoticePrefs{
     Object.keys(defaultNotices).every(k=>Object.hasOwn(v,k)&&typeof (v as Record<string,unknown>)[k]==='boolean')
 }
 export type WorkspaceNotice={eventId:string;projectId:string;targetId:string;scope:'chat'|'run';kind:'questions'|'completed'|'issues'}
-export type NoticePresentation={notice:WorkspaceNotice;action:'show'|'open'|'failed'}
+export type NoticePresentation={notice:WorkspaceNotice;action:'sound'|'show'|'open'|'failed'}
 export function noticeLabel({scope,kind}:WorkspaceNotice,locale:'ru'|'en'){
   const chat=scope==='chat',ru=locale==='ru'
   if(kind==='questions')return ru?(chat?'Агент ждёт ответа':'Нужно согласовать шаг'):(chat?'Agent needs an answer':'Step needs approval')

@@ -1,3 +1,4 @@
+import {playNotice} from './notice-sounds'
 import {useEffect,useRef,useState} from 'react'
 import {defaultNotices,noticeLabel,validNoticePrefs,type NoticePrefs,type WorkspaceNotice} from '../../../packages/contracts/notices'
 import {useInterfaceLocale} from './locale-provider'
@@ -29,6 +30,13 @@ export function NoticeSettings(){
       <legend>{i?(ru?'Каналы':'Channels'):(ru?'События':'Events')}</legend>
       {items.map(k=><label key={k}><input type="checkbox" checked={prefs[k]} onChange={()=>save(k)}/>{labels[k][ru?0:1]}</label>)}
     </fieldset>)}</div>
+    <footer className="pp-cue-samples">
+      <span>{ru?'Прослушать':'Preview sounds'}</span>
+      {(['completed','questions'] as const).map(kind=><button type="button" className="button button-small"
+        key={kind} onClick={()=>void playNotice(kind).catch(()=>error(true))}>
+        <Icon name="play" size={14}/>{kind==='completed'?(ru?'Ответ готов':'Reply ready'):(ru?'Вопрос':'Question')}
+      </button>)}
+    </footer>
     {failed&&<p role="alert">{ru?'Не удалось сохранить настройки. Проверьте их после перезапуска.':'Settings could not be saved. Check after restart.'}</p>}
   </article>
 }
@@ -42,6 +50,7 @@ export function NoticeCenter({open}:{open:(notice:WorkspaceNotice)=>void}){
     const bridge=window.piPa
     if(!bridge?.onNotice)return
     const off=bridge.onNotice(({notice,action})=>{
+      if(action==='sound'){void playNotice(notice.kind).catch(()=>error(true));return}
       if(action==='open'){remove(notice.eventId);route.current(notice);return}
       set(list=>[{notice,failed:action==='failed'},...list.filter(x=>x.notice.eventId!==notice.eventId)].slice(0,4))
     })

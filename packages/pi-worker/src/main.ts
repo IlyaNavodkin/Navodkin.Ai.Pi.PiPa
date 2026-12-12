@@ -1,3 +1,4 @@
+import { isHumanChoices } from "../../contracts/human-questions.js";
 import { FileTurnCoverage } from '../../pi-adapter/src/rewind-evidence.js';
 import { isRewindId, TURN_BOUNDARY } from '../../contracts/chat-rewind.js';
 import { makeTranscriptPrefix } from './rewind-transcript.js';
@@ -281,7 +282,8 @@ async function main():Promise<void>{
         activity?.endThinking();
         coverage?.start(event.toolCallId,event.toolName);
         if(event.toolName===ASK_HUMAN_CAPABILITY&&isRecord(event.args)&&typeof event.args.question==="string"){
-          send({type:"human_tool",phase:"start",callId:event.toolCallId,question:event.args.question});
+          send({type:"human_tool",phase:"start",callId:event.toolCallId,question:event.args.question,
+            ...(isHumanChoices(event.args.choices) ? {choices:event.args.choices} : {})});
         }
         activity?.tool({type:"tool_execution_start",toolCallId:event.toolCallId,toolName:event.toolName,args:event.args});
       }

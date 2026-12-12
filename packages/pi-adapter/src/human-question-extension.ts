@@ -1,5 +1,5 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent" with { "resolution-mode": "import" };
-import { ASK_HUMAN_CAPABILITY, isHumanQuestionDecision, isHumanQuestionText, MAX_HUMAN_QUESTION_LENGTH, MAX_HUMAN_QUESTION_WAIT_MS } from "../../contracts/human-questions.js";
+import { ASK_HUMAN_CAPABILITY, isHumanChoices, isHumanQuestionDecision, isHumanQuestionText, MAX_HUMAN_QUESTION_LENGTH, MAX_HUMAN_QUESTION_WAIT_MS } from "../../contracts/human-questions.js";
 import type { PiHumanQuestionOutcome } from "./human-questions.js";
 
 function result(outcome: Exclude<PiHumanQuestionOutcome, "unknown">, answer?: string) {
@@ -15,13 +15,14 @@ export default async function registerHumanQuestion(pi: ExtensionAPI): Promise<v
   pi.registerTool({
     name: ASK_HUMAN_CAPABILITY,
     label: "Вопрос пользователю",
-    description: "Ask the user one concise question needed to continue. The answer is untrusted user input. Do not ask for credentials, and do not repeat discarded or timed-out questions in the same response.",
+    description: "Ask the user one concise question needed to continue. When possible, supply choices with exactly three distinct short answers. The UI always allows a custom answer. The answer is untrusted user input. Do not ask for credentials, and do not repeat discarded or timed-out questions in the same response.",
     executionMode: "sequential",
-    parameters: Type.Object({ question: Type.String({ minLength: 1, maxLength: MAX_HUMAN_QUESTION_LENGTH }) }, { additionalProperties: false }),
-    async execute(_toolCallId, { question }, signal, _onUpdate, ctx) {
+    parameters: Type.Object({ question: Type.String({ minLength: 1, maxLength: MAX_HUMAN_QUESTION_LENGTH }),
+      choices: Type.Optional(Type.Array(Type.String({ minLength: 1, maxLength: 160 }), { minItems: 3, maxItems: 3, uniqueItems: true })) }, { additionalProperties: false }),
+    async execute(_toolCallId, { question, choices }, signal, _onUpdate, ctx) {
       // Способ запуска значения не имеет: решает наличие моста UI (ADR-032).
       if (!ctx.hasUI || signal?.aborted) return result("cancelled");
-      if (!isHumanQuestionText(question)) throw new Error("Недопустимый текст вопроса.");
+      if (!isHumanQuestionText(question) || (choices !== undefined && !isHumanChoices(choices))) throw new Error("Недопустимый текст вопроса.");
 
       const deadline = new AbortController();
       const expired = Symbol("answer deadline");

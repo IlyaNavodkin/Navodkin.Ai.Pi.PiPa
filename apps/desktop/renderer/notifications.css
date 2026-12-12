@@ -11,3 +11,5 @@
 .pp-notices small {display:block;color:var(--muted);font-size:.76rem;margin-top:3px}
 .pp-notices [data-tone=questions] button:first-child svg {color:var(--pipa-waiting)}
 .pp-notices [data-tone=issues] button:first-child svg {color:var(--error)}
+.pp-cue-samples{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.83rem;color:var(--muted)}
+.pp-cue-samples button{display:inline-flex;align-items:center;gap:6px}

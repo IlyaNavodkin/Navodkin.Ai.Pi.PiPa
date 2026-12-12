@@ -155,7 +155,15 @@ export type TurnInputMode = 'steer' | 'follow_up';
 
 type TurnInput = { inputMode: TurnInputMode; targetTurnId: string } | { inputMode?: undefined; targetTurnId?: undefined };
 
+export type QueueAction =
+  | {action:'pause'|'resume'}
+  | {action:'clear'; ids:string[]}
+  | {action:'edit'; turnId:string; message:string}
+  | {action:'move'; turnId:string; targetId:string}
+  | {action:'send'; turnId:string};
+
 export interface Turn {
+  queue?: {position:number; paused:boolean; next:boolean};
   id: string;
   conversationId: string;
   /** Assignment at enqueue time. null means plain Pi, absent means unknown in older history. */
@@ -246,6 +254,7 @@ export type DesktopRequest =
   | { type: 'chat.image.read'; conversationId: string; turnId: string }
   | { type: 'workflow.step.steer'; runId: string; conversationId: string; requestId: string; targetTurnId: string; message: string }
   | ({ type: 'turn.send'; conversationId: string; requestId: string; message: string; annotations?: BrowserAnnotation[]; fileAttachments?: ProjectFileAttachment[]; image?: ChatImage } & TurnInput)
+  | ({type:'chat.queue'; conversationId:string} & QueueAction)
   | { type: 'turn.abort'; conversationId: string; turnId: string; onlyQueued?: true }
   | WorkflowRunRequest | WorkflowCommentRequest | RecoveryInboxRequest;
 
@@ -409,6 +418,14 @@ export function isDesktopRequest(value: unknown): value is DesktopRequest {
             (!('inputMode'in value&&value.inputMode)||!value.annotations.some(a=>a.sendImage)))) &&
         (!('fileAttachments' in value) || value.fileAttachments === undefined || Array.isArray(value.fileAttachments) &&
           value.fileAttachments.length <= MAX_ATTACHED_FILES && Array.from(value.fileAttachments).every(isProjectFileAttachment));
+    case 'chat.queue':
+      if (!('conversationId' in value && nonempty(value.conversationId,128) && 'action' in value)) return false;
+      if (value.action==='pause' || value.action==='resume') return true;
+      if (value.action==='clear') return 'ids' in value && Array.isArray(value.ids) && value.ids.length>0 &&
+        value.ids.every(id=>nonempty(id,128));
+      if (!('turnId' in value && nonempty(value.turnId,128))) return false;
+      return value.action==='send' || (value.action==='edit' && 'message' in value && nonempty(value.message,32_768)) ||
+        (value.action==='move' && 'targetId' in value && nonempty(value.targetId,128));
     case 'turn.abort':
       return 'conversationId' in value && nonempty(value.conversationId, 128) && 'turnId' in value && nonempty(value.turnId, 128) &&
         (!('onlyQueued' in value) || value.onlyQueued === undefined || value.onlyQueued === true);

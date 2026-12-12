@@ -45,11 +45,14 @@ import { validWorkspaceTitle } from '../contracts';
 import { isChatImage, MAX_CHAT_PNG_BYTES, type ChatImage } from '../contracts/chat-image';
 import { decodeCapturePng } from './browser-captures';
 import {ChatMemory} from './chat-memory';
-export const CORE_SCHEMA_VERSION = 46;
+export const CORE_SCHEMA_VERSION = 47;
+
+const QUEUE_ORDER = '(SELECT position FROM chat_queue WHERE turn_id=turns.id) ASC NULLS LAST, rowid';
 
 const TURN_COLUMNS = `id, conversation_id AS conversationId, message, text, status, error, annotations, activity,
   input_mode AS inputMode, target_turn_id AS targetTurnId, operation, file_attachments AS fileAttachments, agent_revision AS revisionJson,
   (SELECT json_object('width',width,'height',height) FROM chat_images WHERE turn_id=turns.id) AS imageMeta,
+  (SELECT json_object('position',position,'paused',paused,'next',priority) FROM chat_queue WHERE turn_id=turns.id) AS queueJson,
   mode, history_seq AS historySeq, EXISTS (SELECT 1 FROM chat_turn_boundaries WHERE turn_id = turns.id) AS rewindable,
   (SELECT json_group_array(json_object('seq',seq,'data',json(data))) FROM
     (SELECT seq,data FROM chat_feed WHERE turn_id=turns.id ORDER BY seq)) AS feed`;
@@ -71,6 +74,7 @@ const CONVERSATION_COLUMNS = `id, project_id AS projectId, title, title_version 
 type TurnRow = Omit<Turn, 'annotations' | 'activity' | 'inputMode' | 'targetTurnId' | 'operation' | 'fileAttachments' | 'mode' | 'historySeq' | 'rewindable' | 'feed'> & {
   annotations: string; activity: string; inputMode: TurnInputMode | null; targetTurnId: string | null; operation: 'compact' | null;
   fileAttachments: string; mode: ConversationMode | null; historySeq: number | null; rewindable: number; feed: string;
+  queueJson: string | null;
   imageMeta: string | null;
   revisionJson: string | null;
 };
@@ -100,7 +104,8 @@ function deserializeConversation({titleVersion, agentBindingVersion, config, app
 }
 
 function deserializeTurn(row: TurnRow): Turn {
-  const { annotations, activity, inputMode, targetTurnId, operation, fileAttachments, imageMeta, revisionJson, mode, historySeq, rewindable, feed, ...turn } = row;
+  const { queueJson, annotations, activity, inputMode, targetTurnId, operation, fileAttachments, imageMeta, revisionJson, mode, historySeq, rewindable, feed, ...turn } = row;
+  const queue = queueJson ? JSON.parse(queueJson) as {position:number;paused:number;next:number} : undefined;
   const parsedAnnotations = JSON.parse(annotations) as BrowserAnnotation[];
   const parsedActivity = JSON.parse(activity) as Turn['activity'] | null;
   const safeActivity=parsedActivity?(({thinking,...remaining})=>({...remaining,
@@ -108,7 +113,8 @@ function deserializeTurn(row: TurnRow): Turn {
   const feedEntries=(JSON.parse(feed??'[]') as {seq:number;data:FeedData}[]).map(({seq,data})=>({seq,...data} as FeedEntry));
   const parsedFiles = JSON.parse(fileAttachments) as ProjectFileAttachment[];
   return {
-    ...turn, ...(parsedAnnotations.length ? { annotations: parsedAnnotations } : {}), ...(safeActivity ? { activity: safeActivity } : {}), ...(feedEntries.length?{feed:feedEntries}:{}),
+    ...turn, ...(queue ? {queue:{position:queue.position,paused:!!queue.paused,next:!!queue.next}} : {}),
+    ...(parsedAnnotations.length ? { annotations: parsedAnnotations } : {}), ...(safeActivity ? { activity: safeActivity } : {}), ...(feedEntries.length?{feed:feedEntries}:{}),
     ...(inputMode && targetTurnId ? { inputMode, targetTurnId } : {}),
     ...(operation ? { operation } : {}),
     ...(parsedFiles.length ? { fileAttachments: parsedFiles } : {}),
@@ -461,6 +467,13 @@ export class Store {
           ALTER TABLE workspace_shelf RENAME COLUMN archived TO deleted;`);
       }
       this.db.exec('PRAGMA user_version=46');
+    }
+    if (version < 47) {
+      this.db.exec(`CREATE TABLE IF NOT EXISTS chat_queue (
+        turn_id TEXT PRIMARY KEY REFERENCES turns(id) ON DELETE CASCADE,
+        position INTEGER NOT NULL, paused INTEGER NOT NULL, priority INTEGER NOT NULL
+      );
+      PRAGMA user_version=47;`);
     }
   }
 
@@ -1113,12 +1126,46 @@ export class Store {
         .run(id,image.width,image.height,png);
       this.db.prepare('INSERT INTO commands (conversation_id, request_id, payload_hash, turn_id) VALUES (?, ?, ?, ?)')
         .run(conversationId, requestId, hash, id);
+      if (!input && !operation) this.db.prepare(`INSERT INTO chat_queue
+        SELECT ?, MAX(q.position)+1, 1, 0 FROM chat_queue q JOIN turns t ON t.id=q.turn_id
+        WHERE t.conversation_id=? AND q.paused=1 AND t.status='queued' HAVING COUNT(*)>0`).run(id,conversationId);
       const event = this.event(id, 'turn.queued', { conversationId, message,...(png?{imageCreatedAt:new Date().toISOString()}:{}) }, true,{kind:'prompt'});
       return { event, turn: event.turn };
   }
 
+  controlQueue(conversationId:string, action:import('../contracts').QueueAction): TurnEvent[] {
+    return this.transaction(() => {
+      const ids = this.db.prepare(`SELECT id FROM turns WHERE conversation_id=? AND status='queued'
+        AND dispatched=0 AND input_mode IS NULL AND operation IS NULL ORDER BY ${QUEUE_ORDER}`)
+        .all(conversationId).map(row=>String(row.id));
+      const stale = new RequestError('Очередь уже изменилась. Проверьте список сообщений.');
+      if (!ids.length || ('turnId' in action && !ids.includes(action.turnId))) throw stale;
+      if (action.action==='clear') {
+        if (ids.length!==action.ids.length || ids.some((id,i)=>id!==action.ids[i])) throw stale;
+        return ids.map(id=>this.setState(id,'cancelled',null));
+      }
+      if (action.action==='edit') {
+        // Keep the command hash and all attachments tied to the original request.
+        this.db.prepare('UPDATE turns SET message=? WHERE id=?').run(action.message,action.turnId);
+        return [this.event(action.turnId,'queue.edited',{})];
+      }
+      const paused = action.action==='pause' || (action.action!=='resume' && !!this.turn(ids[0]).queue?.paused);
+      if (action.action==='move' || action.action==='send') {
+        const to = action.action==='send' ? 0 : ids.indexOf(action.targetId);
+        if (to<0) throw stale;
+        ids.splice(ids.indexOf(action.turnId),1);
+        ids.splice(to,0,action.turnId);
+      }
+      const save = this.db.prepare('INSERT OR REPLACE INTO chat_queue VALUES (?,?,?,?)');
+      return ids.map((id,i)=>{
+        save.run(id,i,Number(paused),Number(action.action==='send' && i===0));
+        return this.event(id,'queue.updated',{action:action.action});
+      });
+    });
+  }
+
   queued(conversationId: string): Turn | undefined {
-    const row = this.db.prepare(`SELECT ${TURN_COLUMNS} FROM turns WHERE conversation_id = ? AND status = 'queued' AND input_mode IS NULL ORDER BY rowid LIMIT 1`)
+    const row = this.db.prepare(`SELECT ${TURN_COLUMNS} FROM turns WHERE conversation_id = ? AND status = 'queued' AND input_mode IS NULL ORDER BY ${QUEUE_ORDER} LIMIT 1`)
       .get(conversationId) as unknown as TurnRow | undefined;
     return row && deserializeTurn(row);
   }
@@ -1361,6 +1408,7 @@ export class Store {
   }
 
   private setState(id: string, status: TurnStatus, error: string | null): TurnEvent {
+    if(status!=='queued') this.db.prepare('DELETE FROM chat_queue WHERE turn_id=?').run(id);
     const activation = status === 'running' && this.db.prepare(`SELECT 1 FROM turns
       WHERE id = ? AND status = 'queued' AND input_mode IS NULL`).get(id) !== undefined;
     if (activation) {

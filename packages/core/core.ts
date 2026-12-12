@@ -565,6 +565,20 @@ export class Core {
         }
         return this.store.turn(turn.id);
       }
+      case 'chat.queue': {
+        const id = request.conversationId;
+        this.requireInteractiveChat(id);
+        if (request.action==='edit' && request.message.startsWith('/skill:')) {
+          const command=skillInvocation(request.message)!;
+          this.requireSelectedSkill(command.name,await this.resolveChatSkills(id));
+          this.requireInteractiveChat(id);
+        }
+        if (this.stopping || this.backup || this.fileRewindBusy) throw new RequestError('Очередь временно недоступна.');
+        const updates=this.store.controlQueue(id,request);
+        for (const update of updates) this.publish(update);
+        this.pump(id);
+        return this.store.turn(updates[0].turn.id);
+      }
       case 'turn.abort':
         this.requireInteractiveChat(request.conversationId);
         return this.abort(request.conversationId, request.turnId, request.onlyQueued);
@@ -1360,7 +1374,7 @@ export class Core {
     if (this.stopping || this.backup || this.fileRewindBusy || this.store.shelf.deleted(conversationId) || this.store.chatRewinds.needsRecovery(conversationId) ||
         this.active.has(conversationId) || this.configuring.has(conversationId) || this.retiring.has(conversationId) || this.forks.has(conversationId) || this.rewinds.has(conversationId) || this.store.blocked(conversationId) || this.store.configDispatchDeferred(conversationId)) return;
     const queued = this.store.queued(conversationId);
-    if (!queued) return;
+    if (!queued || (queued.queue?.paused && !queued.queue.next)) return;
     this.clearIdle(conversationId);
     const managedRun = this.store.workflowRuns.forTurn(queued.id);
     const workflowBrowserScope = managedRun?.browserScope;

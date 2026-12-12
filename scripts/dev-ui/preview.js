@@ -42,13 +42,52 @@ const files = new Map([
 const zero = {input:0, output:0, cacheRead:0, cacheWrite:0}
 const unavailable = async () => { throw new Error('В деморежиме действие недоступно. Откройте Pi Pa Desktop.') }
 const subscribe = () => () => {}
+const listeners = new Set()
+let seq=turns.length
+const publish=turn=>{
+  const event={type:'turn',seq:++seq,turn:{...turn}}
+  for(const listener of listeners)listener(event)
+}
+if(state==='queue'){
+  for(const message of ['Проверь поиск по задачам','Добавь тесты на пробелы','Обнови документацию']){
+    turns.push({id:'demo-q'+seq,conversationId:chats[0].id,historySeq:++seq,message,text:'',status:'queued',
+      error:null,queue:{paused:true,position:seq,next:false}})
+  }
+}
+// Isolated preview state. No provider, background execution or persistent profile.
+function previewQueue({conversationId,action,turnId,targetId,message,type}){
+  if(state!=='queue')return unavailable()
+  const rows=turns.filter(t=>t.conversationId===conversationId&&t.status==='queued').sort((a,b)=>a.queue.position-b.queue.position)
+  const row=rows.find(t=>t.id===turnId)
+  if(type==='turn.send'){
+    const turn={id:'demo-q'+seq,conversationId,historySeq:seq+1,message,text:'',status:'queued',error:null,
+      queue:{position:seq+1,paused:!!rows[0]?.queue.paused,next:false}}
+    turns.push(turn);publish(turn);return turn
+  }
+  if(action==='edit')row.message=message
+  if(type==='turn.abort')row.status='cancelled'
+  if(action==='move'){
+    const to=rows.findIndex(t=>t.id===targetId)
+    rows.splice(rows.indexOf(row),1);rows.splice(to,0,row)
+  }
+  rows.forEach((item,position)=>{
+    if(action==='clear')item.status='cancelled'
+    if(action==='resume'||(action==='send'&&item===row)){
+      item.status='succeeded';item.text='Демо · Pi не подключён';item.historySeq=seq+1
+    }
+    item.queue=item.status==='queued'?{position,paused:action==='pause'||item.queue.paused,next:false}:undefined
+    publish(item)
+  })
+  return row??rows[0]
+}
 const noop = async () => {}
 
 async function request({type, selection, token, conversationId, segments, mode, id, settings, model, thinking, expectedVersion, agentRevisionId}) {
   switch (type) {
-    case 'snapshot': return {projects:[project], conversations:chats.slice(), turns, watermark:turns.length}
+    case 'turn.abort': case 'chat.queue': case 'turn.send':return previewQueue(arguments[0])
+    case 'snapshot': return {projects:[project], conversations:chats.slice(), turns:structuredClone(turns), watermark:seq}
     case 'chat.history.page': return {kind:'chat_history_page', conversationId,
-      turns:turns.filter(t => t.conversationId === conversationId), modeChanges:[]}
+      turns:structuredClone(turns.filter(t => t.conversationId === conversationId)), modeChanges:[]}
     case 'conversation.config': {
       const chat=chats.find(c=>c.id===conversationId)
       if(!chat||(chat.config?.version??0)!==expectedVersion)return unavailable()
@@ -153,7 +192,7 @@ async function request({type, selection, token, conversationId, segments, mode, 
 if (!window.piPa) {
   window.piPa = {
     platform:'web', region:__PIPA_PREVIEW_REGION__, request, components:async () => ({pi:true, mcp:true, git:true, packaged:false}),
-    onEvent:subscribe, onFailure:subscribe, onNotice:subscribe, onBrowserState:subscribe,
+    onEvent:callback=>{listeners.add(callback);return ()=>listeners.delete(callback)}, onFailure:subscribe, onNotice:subscribe, onBrowserState:subscribe,
     onBrowserShortcut:subscribe, onRevealBrowser:subscribe,
     setTitlebarTheme:noop, setInterfaceLocale:noop, setNoticePrefs:noop, setBrowserOwner:noop,
     browser:async () => null, selectProject:unavailable,

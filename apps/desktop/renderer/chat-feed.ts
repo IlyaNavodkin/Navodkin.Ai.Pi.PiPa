@@ -12,7 +12,11 @@ export function presentChatFeed(turns:readonly Turn[],changes:readonly Conversat
     if(turn.feed?.length){
       // A migrated turn can have later events without a recorded prompt.
       if(!turn.feed.some(event=>event.kind==='prompt'))sortable.push({seq:turn.historySeq??0,turn})
-      for(const entry of visibleEvents(turn))sortable.push({seq:entry.seq,turn,entry})
+      for(const entry of visibleEvents(turn)){
+        // An ordinary queued prompt enters history when it starts, in dispatch order.
+        const seq=entry.kind==='prompt'&&!turn.inputMode&&turn.mode?turn.historySeq??entry.seq:entry.seq
+        sortable.push({seq,turn,entry})
+      }
     }else sortable.push({seq:turn.historySeq??0,turn})
   }
   for(const change of changes)sortable.push({seq:change.seq,change})

@@ -401,10 +401,10 @@ async function verifyQueueRemoval(page, active) {
   assert.equal(await active.getAttribute('data-status', { timeout }), 'running');
   await page.getByRole('textbox', { name: 'Сообщение для Pi' }).fill(queuedMarker, { timeout });
   await page.getByRole('button', { name: 'В очередь', exact: true }).click({ timeout });
-  const queued = historyTurn(page, queuedMarker);
-  await queued.and(page.locator('[data-status="queued"]')).waitFor({ timeout });
+  const queued = page.locator('.pp-queue li').filter({hasText:queuedMarker});
+  await queued.waitFor({ timeout });
   await queued.getByRole('button', { name: 'Убрать из очереди', exact: true }).click({ timeout });
-  await queued.and(page.locator('[data-status="cancelled"]')).waitFor({ timeout });
+  await historyTurn(page, queuedMarker).and(page.locator('[data-status="cancelled"]')).waitFor({ timeout });
   assert.equal(await active.getAttribute('data-status', { timeout }), 'running');
 }
 

@@ -12,13 +12,14 @@ import {DraftImage,SavedImage,useImagePaste} from './chat-image'
 import type {ChatImage} from '../../../packages/contracts/chat-image'
 import {MAX_ANNOTATION_NOTE} from '../../../packages/contracts/browser'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type RefObject } from 'react'
-import { Button, Checkbox, NativeSelect,Popover,Textarea } from '@mantine/core'
+import { Button, Checkbox, Menu,Popover,Textarea } from '@mantine/core'
 import { configurationNeedsChoice, type AgentDefinition,type AgentSettings,type Conversation, type ConversationMode, type ConversationModeChange, type Project, type Turn } from '../../../packages/contracts'
 import {AgentSwitcher} from './agent-switcher'
 import type { BrowserAnnotation } from '../../../packages/contracts/browser'
 import type { ProjectFileAttachment } from '../../../packages/contracts/files'
 import { chatMessages } from './chat-messages'
 import {useVirtualFeed} from './ui/use-virtual-feed'
+import {MessageQueue,isWaiting} from './ui/message-queue'
 import { presentChatFeed } from './chat-feed'
 import type {FeedEntry,ThinkingDisplay} from '../../../packages/contracts/chat-feed'
 import { ChatSettings, type ChatSettingsSource } from './chat-settings'
@@ -160,11 +161,14 @@ export function Chat(props: ChatProps) {
     agent.revisions.map(revision => [revision.id, revision.settings] as const))), [props.agents])
   const recipient = props.conversation?.agentRevisionId ? revisionSettings.get(props.conversation.agentRevisionId) : undefined
   const latestReply = props.turns.findLast(turn=>!turn.inputMode&&!turn.operation)
-  const history = useMemo(() => presentChatFeed(props.turns, props.modeChanges), [props.turns, props.modeChanges])
-  const rowKeys=useMemo(()=>history.map(entry=>'change'in entry?'mode-'+entry.change.seq:entry.key),[history])
-  const virtual=useVirtualFeed(conversationId,rowKeys,viewport,followLatest)
   const subagentChat = Boolean(props.conversation?.managedSubagentId)
   const managed = subagentChat || Boolean(props.conversation?.managedWorkflowRunId)
+  const waiting=useMemo(()=>managed?[]:props.turns.filter(isWaiting).sort((a,b)=>
+    (a.queue?.position??Infinity)-(b.queue?.position??Infinity)),[managed,props.turns])
+  const history=useMemo(()=>presentChatFeed(managed?props.turns:props.turns.filter(turn=>!isWaiting(turn)),props.modeChanges),
+    [managed,props.turns,props.modeChanges])
+  const rowKeys=useMemo(()=>history.map(entry=>'change'in entry?'mode-'+entry.change.seq:entry.key),[history])
+  const virtual=useVirtualFeed(conversationId,rowKeys,viewport,followLatest)
   const highlighted = props.highlightTurnId !== undefined && props.turns.some(turn => turn.id === props.highlightTurnId)
   const currentTurn = props.turns.find((turn) => !turn.inputMode && (turn.status === 'running' || turn.status === 'cancelling'))
     ?? props.turns.find((turn) => !turn.inputMode && turn.status === 'queued')
@@ -195,7 +199,6 @@ export function Chat(props: ChatProps) {
     phase==='pending'?labels.settings.pending:phase==='blocked'?labels.settings.queuePaused:
     latestUsage?.lastInput?(locale==='ru'?'Последний ответ, не подтверждение настроек':'Last reply, not a model acknowledgement'):
     (locale==='ru'?'Настройки по умолчанию':'Default settings')
-  const queuedCount=props.turns.filter(turn=>turn.status==='queued'&&!turn.inputMode).length
   const runningTools=currentTurn?.activity?.tools.filter(tool=>tool.status==='running')??[]
   const act=runningTools.at(-1)
   const runningCaption=act?.name==='browser_headless'?(locale==='ru'?'Pi проверяет страницу в фоне…':'Pi is inspecting a background page…'):
@@ -488,8 +491,6 @@ export function Chat(props: ChatProps) {
                 turn={entry.turn} feed={entry.feed} showPrompt={entry.showPrompt} onOpenChild={props.onOpenChild}
                 unreadMarker={entry.showPrompt && unreadAnchor?.chatId === conversationId && unreadAnchor?.turnId === entry.turn.id ? unreadMarker : undefined}
                 searchTarget={entry.showPrompt && entry.turn.id === props.highlightTurnId ? searchTarget : undefined}
-                canDequeue={props.connected && !props.aborting}
-                onDequeue={subagentChat ? undefined : () => props.onAbort(entry.turn.id, true)}
                 onOpenAttachment={props.onOpenAttachment}
                 onOpenLink={props.onOpenLink}
                 onSource={props.onSource}
@@ -537,11 +538,13 @@ export function Chat(props: ChatProps) {
       </div>}
       {(props.conversation || (props.project && props.onStartChat)) && !managed && (
         <form className="composer" aria-label={composer.region} onSubmit={submit}>
+          {!!waiting.length&&<MessageQueue key={conversationId} items={waiting} ru={locale==='ru'}
+            disabled={!props.connected||props.aborting||props.submitting||rewindBusy}
+            remove={id=>props.onAbort(id,true)} removeLabel={composer.dequeue}/>}
           <div className="composer-box pipa-composer-box">
-            {(running||props.submitting||queuedCount>0)&&<div className="pp-activity-strip" role="status">
+            {(running||props.submitting)&&<div className="pp-activity-strip" role="status">
               <span className="pipa-composer-activity">{props.submitting?(locale==='ru'?'Отправка…':'Sending…'):waitingForAnswer?
                 (locale==='ru'?'Агент ждёт вашего ответа':'Agent is waiting for you'):running?runningCaption:labels.status.queued}</span>
-              {queuedCount>0&&<span>{locale==='ru'?'Очередь':'Queued'} · {queuedCount}</span>}
             </div>}
             {(phase==='blocked'||phase==='pending')&&<p className="pp-ack" data-ack={phase} role={phase==='blocked'?'alert':'status'}>
               <Icon name={phase==='blocked'?'controls':'clock'} size={13}/>
@@ -662,30 +665,25 @@ export function Chat(props: ChatProps) {
                   </div>}
                 </div>
               </details>
-              {running && (
-                <NativeSelect
-                  className="composer-send-mode"
-                  classNames={{ input: 'composer-mode-input' }}
-                  size="xs"
-                  aria-label={composer.sendMode}
-                  value={selectedMode ?? 'queue'}
-                  disabled={props.submitting||hasImages}
-                  data={[
-                    { value: 'queue', label: composer.modes.queue },
-                    { value: 'steer', label: composer.modes.steer, disabled: targetTurnId === undefined },
-                    { value: 'follow_up', label: composer.modes.follow_up, disabled: targetTurnId === undefined },
-                  ]}
-                  onChange={event => {
-                    const inputMode = event.currentTarget.value
-                    setSendSelection(conversationId && targetTurnId && (inputMode === 'steer' || inputMode === 'follow_up')
-                      ? { conversationId, targetTurnId, inputMode }
-                      : undefined)
-                  }}
-                />
-              )}
+              {running&&<Menu position="top-end" withinPortal>
+                <Menu.Target>
+                  <button type="button" className="pipa-quiet-action" disabled={props.submitting||hasImages}
+                    aria-label={composer.sendMode} title={composer.sendMode+' · '+composer.modes[selectedMode??'queue']}>
+                    <Icon name={selectedMode?'send':'queue'} size={15}/>{selectedMode&&composer.modes[selectedMode]}<Icon name="chevron-down" size={12}/>
+                  </button>
+                </Menu.Target>
+                <Menu.Dropdown>{(['queue','steer','follow_up'] as const).map(mode=>
+                  <Menu.Item key={mode} disabled={mode!=='queue'&&!targetTurnId}
+                    rightSection={(selectedMode??'queue')===mode?<Icon name="check" size={14}/>:undefined}
+                    onClick={()=>setSendSelection(mode!=='queue'&&conversationId&&targetTurnId?{conversationId,targetTurnId,inputMode:mode}:undefined)}>
+                    {composer.modes[mode]}
+                  </Menu.Item>)}</Menu.Dropdown>
+              </Menu>}
 
               {currentTurn&&!currentTurn.operation&&currentTurn.status!=='queued'?<>
-                {props.draft.trim()&&<button type="submit" className="pipa-quiet-action" disabled={!canSend}>{composer.modes[selectedMode??'queue']}</button>}
+                {props.draft.trim()&&<button type="submit" className="pipa-compose-send" disabled={!canSend}
+                  aria-label={composer.modes[selectedMode??'queue']} title={composer.modes[selectedMode??'queue']}>
+                  <Icon name={selectedMode?'send':'queue'} size={17}/></button>}
                 <button type="button" className="pipa-compose-stop" aria-label={composer.stop} title={composer.stop}
                   disabled={!props.connected||props.aborting||currentTurn.status==='cancelling'} onClick={()=>props.onAbort(currentTurn.id)}>
                   <Icon name="square" size={15}/>
@@ -705,11 +703,11 @@ export function Chat(props: ChatProps) {
   )
 }
 
-function ChatTurn({ turn,virtualKey, activeAvatar, settings, feed, showPrompt, unreadMarker, searchTarget, canDequeue, onDequeue, onRestoreText, onOpenLink, onSource, onRewind, onOpenChild, onOpenAttachment }: {
+function ChatTurn({ turn,virtualKey, activeAvatar, settings, feed, showPrompt, unreadMarker, searchTarget, onRestoreText, onOpenLink, onSource, onRewind, onOpenChild, onOpenAttachment }: {
   onOpenAttachment?(file:ProjectFileAttachment):void
   onSource?(source:BrowserAnnotation):void
   activeAvatar:boolean; settings?:AgentSettings
-  turn: Turn; virtualKey:string;feed?:FeedEntry[]; showPrompt:boolean; onOpenChild?(entry:Extract<FeedEntry,{kind:'child'}>):void; unreadMarker?: RefObject<HTMLDivElement | null>; searchTarget?: RefObject<HTMLLIElement | null>; canDequeue: boolean; onDequeue?(): void
+  turn: Turn; virtualKey:string;feed?:FeedEntry[]; showPrompt:boolean; onOpenChild?(entry:Extract<FeedEntry,{kind:'child'}>):void; unreadMarker?: RefObject<HTMLDivElement | null>; searchTarget?: RefObject<HTMLLIElement | null>
   onRestoreText?(text: string): void; onOpenLink?(href: string): void; onRewind?(turn:Turn):void
 }) {
   const { locale } = useInterfaceLocale()
@@ -766,13 +764,6 @@ function ChatTurn({ turn,virtualKey, activeAvatar, settings, feed, showPrompt, u
                 {labels.supplemental.status[turn.status]}{turn.error ? ` · ${turn.error}` : ''}
               </p>
             )}
-            {onDequeue && !turn.inputMode && turn.status === 'queued' && <Button
-              className="button button-small"
-              type="button"
-              variant="default"
-              disabled={!canDequeue}
-              onClick={onDequeue}
-            >{labels.composer.dequeue}</Button>}
           </article>}
           {showPrompt&&!turn.inputMode&&turn.status!=='queued'&&<ReplyAuthor turn={turn} active={activeAvatar} settings={settings}/>}
           {feed!==undefined?<OrderedFeed turn={turn} events={feed} showLegacyPrefix={showPrompt&&!turn.feed?.some(entry=>entry.kind==='prompt')}

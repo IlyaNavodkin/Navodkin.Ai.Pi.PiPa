@@ -18,7 +18,10 @@ function phase(page, row, state) {
 }
 
 async function submit(page, text, label, mode) {
-  if (mode) await page.getByRole('combobox', { name: 'Режим отправки' }).selectOption(mode);
+  if (mode) {
+    await page.getByRole('button', { name: 'Режим отправки' }).click();
+    await page.getByRole('menuitem', {name:label,exact:true}).click();
+  }
   await page.getByRole('textbox', { name: 'Сообщение для Pi' }).fill(text);
   await page.getByRole('button', { name: label, exact: true }).click();
 }
@@ -72,8 +75,8 @@ async function exercise(page, fixture) {
   await phase(page, followUp, 'queued').waitFor();
   assert.equal(await followUp.getAttribute('data-target-turn-id'), targetId);
   await submit(page, messages.queued, 'В очередь', 'queue');
-  const next = chatRow(page, messages.queued);
-  await phase(page, next, 'queued').waitFor();
+  const next = page.locator('.pp-queue li').filter({hasText:messages.queued});
+  await next.waitFor();
   assert.equal(fixture.count, 2);
   second.reply(messages.steerReply);
 
@@ -84,6 +87,22 @@ async function exercise(page, fixture) {
   third.reply(messages.followUpReply);
   const fourth = await fixture.waitFor(4);
   assert.deepEqual(fourth.users, [messages.initial, messages.steer, messages.followUp, messages.queued]);
+  const queue=page.locator('.pp-queue');
+  await submit(page,'Первый','В очередь');
+  await queue.getByText('Пауза').click();
+  await submit(page,'Второй','В очередь');
+  await submit(page,'Третий','В очередь');
+  const secondRow=queue.locator('li').filter({hasText:'Второй'});
+  await secondRow.hover();
+  await secondRow.getByRole('button',{name:'Изменить'}).click();
+  const editor=queue.getByRole('textbox');
+  await editor.fill('Исправлено');
+  await editor.press('Enter');
+  const fixed=queue.locator('li').filter({hasText:'Исправлено'});
+  await fixed.locator('.pp-queue-grip').press('Alt+ArrowUp');
+  await queue.locator('li').first().getByText('Исправлено').waitFor();
+  await queue.locator('li').last().getByRole('button',{name:'Убрать из очереди'}).click();
+  await queue.getByText('Третий').waitFor({state:'hidden'});
   fourth.reply(messages.queueReply);
 
   await verifyCompleted(page, targetId);
@@ -137,6 +156,24 @@ async function main() {
     await reopened.getByRole('button', { name: messages.initial, exact: true }).click();
     await verifyCompleted(reopened, targetId);
     assert.equal(fixture.count, 4, 'Restart must not submit another model request.');
+    const queue=reopened.locator('.pp-queue');
+    await queue.getByText('Продолжить').waitFor();
+    assert.deepEqual(await queue.locator('.pp-queue-text').allTextContents(),['Исправлено','Первый']);
+    await queue.locator('li').last().getByRole('button',{name:'Отправить'}).click();
+    const fifth=await fixture.waitFor(5);
+    assert.equal(fifth.users.at(-1),'Первый');
+    fifth.reply('Ответ 5');
+    await phase(reopened,chatRow(reopened,'Первый'),'succeeded').waitFor();
+    assert.equal(fixture.count,5);
+    await queue.getByText('Продолжить').click();
+    const sixth=await fixture.waitFor(6);
+    assert.equal(sixth.users.at(-1),'Исправлено');
+    await submit(reopened,'Очистить меня','В очередь');
+    await queue.getByText('Очистить всё').click();
+    await queue.waitFor({state:'hidden'});
+    sixth.reply('Ответ 6');
+    await phase(reopened,chatRow(reopened,'Исправлено'),'succeeded').waitFor();
+    assert.equal(fixture.count,6);
     console.log('Electron and real Pi delivered steer and follow-up to the active turn, ran the ordinary queue next, and restored history.');
   } finally {
     try { await closeApp(app); }

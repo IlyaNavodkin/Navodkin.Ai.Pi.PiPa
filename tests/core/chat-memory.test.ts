@@ -159,3 +159,31 @@ test('startup reconciles interrupted file staging using the SQLite commit marker
     assert.equal(reopened.memory.unresolved(b.id),false)
   }finally{reopened.close()}
 })
+
+test('legacy hidden chats return pinned, deletion clears their history and survives restart',async t=>{
+  const {store,db,project,seed,file,session}=fixture(t)
+  const {id,turn}=seed()
+  store.state(turn,'succeeded')
+  const transcript=session(id)
+  db.exec('ALTER TABLE workspace_shelf RENAME COLUMN deleted TO archived; PRAGMA user_version=45;')
+  db.prepare("INSERT OR REPLACE INTO workspace_shelf(kind,id,project_id,pinned,archived) VALUES('chat',?,?,1,1)").run(id,project.id)
+  const migrated=new Store(file)
+  try {
+    assert.ok(migrated.shelf.list().entries.some(e=>e.id===id&&e.pinned))
+    assert.ok(migrated.snapshot().turns.some(t=>t.id===turn))
+    const selection={mode:'delete-chat' as const,chatIds:[id],objectIds:[]}
+    assert.ok(isDesktopRequest({type:'memory.preview',selection}))
+    assert.equal(isDesktopRequest({type:'memory.preview',selection:{...selection,chatIds:[id,randomUUID()]}}),false)
+    const token=migrated.memory.preview(selection,()=>false).token
+    const result=await migrated.memory.clear(selection,token,()=>false,async()=>true)
+    assert.equal(result.outcome,'applied')
+    assert.equal(existsSync(transcript),false)
+    assert.equal(db.prepare('SELECT id FROM turns WHERE id=?').get(turn),undefined)
+    assert.equal((await migrated.memory.clear(selection,token,()=>false,async()=>true)).outcome,'stale')
+  }finally{migrated.close()}
+  const reopened=new Store(file)
+  try{
+    assert.ok(!reopened.snapshot().conversations.some(c=>c.id===id))
+    assert.ok(reopened.shelf.deleted(id))
+  }finally{reopened.close()}
+})

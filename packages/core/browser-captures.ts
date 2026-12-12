@@ -83,7 +83,7 @@ const visible=`JOIN turns t ON t.id=s.turn_id AND t.conversation_id=s.conversati
   JOIN conversations c ON c.id=s.conversation_id AND c.project_id=s.project_id
   WHERE s.id=? AND s.project_id=? AND s.conversation_id=? AND s.turn_id=?
   AND NOT EXISTS(SELECT 1 FROM chat_archived_turns a WHERE a.turn_id=s.turn_id)
-  AND NOT EXISTS(SELECT 1 FROM workspace_shelf w WHERE w.kind='chat' AND w.id=s.conversation_id AND w.archived=1)`
+  AND NOT EXISTS(SELECT 1 FROM workspace_shelf w WHERE w.kind='chat' AND w.id=s.conversation_id AND w.deleted=1)`
 const inaccessible=()=>new RequestError('Снимок недоступен в этом чате.')
 
 export class BrowserCaptures{
@@ -106,7 +106,7 @@ export class BrowserCaptures{
       WHERE t.id=? AND t.conversation_id=? AND c.project_id=? AND t.mode='work' AND c.mode='work'
       AND t.status='running' AND t.dispatched=1 AND c.runtime_fence IS NULL AND t.input_mode IS NULL AND t.operation IS NULL
       AND NOT EXISTS(SELECT 1 FROM chat_archived_turns a WHERE a.turn_id=t.id)
-      AND NOT EXISTS(SELECT 1 FROM workspace_shelf w WHERE w.kind='chat' AND w.id=c.id AND w.archived=1)`)
+      AND NOT EXISTS(SELECT 1 FROM workspace_shelf w WHERE w.kind='chat' AND w.id=c.id AND w.deleted=1)`)
       .get(input.turnId,input.conversationId,input.projectId))throw inaccessible()
     return this.store(input)
   }

@@ -45,7 +45,7 @@ import { validWorkspaceTitle } from '../contracts';
 import { isChatImage, MAX_CHAT_PNG_BYTES, type ChatImage } from '../contracts/chat-image';
 import { decodeCapturePng } from './browser-captures';
 import {ChatMemory} from './chat-memory';
-export const CORE_SCHEMA_VERSION = 45;
+export const CORE_SCHEMA_VERSION = 46;
 
 const TURN_COLUMNS = `id, conversation_id AS conversationId, message, text, status, error, annotations, activity,
   input_mode AS inputMode, target_turn_id AS targetTurnId, operation, file_attachments AS fileAttachments, agent_revision AS revisionJson,
@@ -453,6 +453,15 @@ export class Store {
       ) STRICT;
       PRAGMA user_version=45;`);
     }
+    if (version < 46) {
+      // Restore existing sessions, including pinned ones. Only explicit deletion creates a tombstone.
+      if (this.db.prepare("SELECT 1 FROM pragma_table_info('workspace_shelf') WHERE name='archived'").get()) {
+        this.db.exec(`DROP INDEX IF EXISTS workspace_shelf_archived;
+          UPDATE workspace_shelf SET archived=0 WHERE archived=1;
+          ALTER TABLE workspace_shelf RENAME COLUMN archived TO deleted;`);
+      }
+      this.db.exec('PRAGMA user_version=46');
+    }
   }
 
   // Keep the entire stream in chat. SQLite length and substr both count Unicode code points.
@@ -464,12 +473,12 @@ export class Store {
     this.db.close();
   }
 
-  private visibleTurns="NOT EXISTS (SELECT 1 FROM chat_archived_turns WHERE turn_id=turns.id) AND NOT EXISTS (SELECT 1 FROM workspace_shelf w WHERE w.kind='chat' AND w.archived=1 AND w.id=turns.conversation_id)";
+  private visibleTurns="NOT EXISTS (SELECT 1 FROM chat_archived_turns WHERE turn_id=turns.id) AND NOT EXISTS (SELECT 1 FROM workspace_shelf w WHERE w.kind='chat' AND w.deleted=1 AND w.id=turns.conversation_id)";
   private latestTurnPosition="turns.rowid=(SELECT max(recent.rowid) FROM turns recent WHERE recent.conversation_id=turns.conversation_id AND NOT EXISTS (SELECT 1 FROM chat_archived_turns a WHERE a.turn_id=recent.id))";
   private watermark():number{return Number(this.db.prepare('SELECT coalesce(max(seq),0) AS watermark FROM events').get()?.watermark);}
   historyPage(request:Extract<ChatHistoryRequest,{type:'chat.history.page'}>):ChatHistoryPage{
     const {conversationId,before,around}=request;
-    if(this.shelf.archived('chat',conversationId))throw new RequestError('Чат в архиве.');
+    if(this.shelf.deleted(conversationId))throw new RequestError('Чат удалён.');
     this.conversation(conversationId);
     const id=before??around;
     const cursor=id?this.db.prepare(`SELECT rowid FROM turns WHERE id=? AND conversation_id=? AND ${this.visibleTurns}`).get(id,conversationId):undefined;
@@ -511,11 +520,11 @@ export class Store {
   }
 
   snapshot(conversationId?:string,view?:'shell'):Snapshot {
-    const modeChanges = (view==='shell'?[]:this.readModeChanges(conversationId)).filter(change=>!this.shelf.archived('chat',change.conversationId));
+    const modeChanges = (view==='shell'?[]:this.readModeChanges(conversationId)).filter(change=>!this.shelf.deleted(change.conversationId));
     return {
       projects: this.db.prepare('SELECT id, root, title FROM projects ORDER BY rowid').all() as unknown as Project[],
       conversations: (this.db.prepare(`SELECT ${CONVERSATION_COLUMNS} FROM conversations
-        WHERE NOT EXISTS (SELECT 1 FROM workspace_shelf w WHERE w.kind='chat' AND w.archived=1 AND w.id=conversations.id)
+        WHERE NOT EXISTS (SELECT 1 FROM workspace_shelf w WHERE w.kind='chat' AND w.deleted=1 AND w.id=conversations.id)
         ORDER BY rowid`)
         .all() as unknown as ConversationRow[]).map(deserializeConversation),
       turns:(view==='shell'?this.db.prepare(`SELECT ${TURN_COLUMNS} FROM turns WHERE ${this.visibleTurns}
@@ -823,7 +832,7 @@ export class Store {
     this.db.prepare(`INSERT INTO conversations (id, project_id, title, agent_revision_id, config, mode) VALUES (?, ?, ?, ?, ?, ?)`)
       .run(targetId, source.projectId, `${source.title} · ветка`, source.agentRevisionId ?? null, config ? JSON.stringify(config) : null, source.mode ?? 'work');
     const previous = this.db.prepare(`SELECT ${TURN_COLUMNS}, dispatched FROM turns WHERE conversation_id = ? AND status IN ('succeeded','failed','cancelled')
-      AND NOT EXISTS (SELECT 1 FROM chat_archived_turns WHERE turn_id=turns.id) AND NOT EXISTS (SELECT 1 FROM workspace_shelf w WHERE w.kind='chat' AND w.archived=1 AND w.id=turns.conversation_id) ORDER BY rowid`)
+      AND NOT EXISTS (SELECT 1 FROM chat_archived_turns WHERE turn_id=turns.id) AND NOT EXISTS (SELECT 1 FROM workspace_shelf w WHERE w.kind='chat' AND w.deleted=1 AND w.id=turns.conversation_id) ORDER BY rowid`)
       .all(sourceId) as unknown as (TurnRow & { dispatched: number })[];
     const copy = this.db.prepare(`INSERT INTO turns (id, conversation_id, message, text, error, status, annotations, activity, input_mode,
       target_turn_id, operation, file_attachments, dispatched, mode, agent_revision) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);

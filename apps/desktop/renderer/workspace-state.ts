@@ -13,6 +13,7 @@ export const initialWorkspace: WorkspaceState = {
 type Action =
   | { type: 'snapshot'; snapshot: Snapshot; refreshSettings?:boolean }
   | { type: 'event'; event: DesktopEvent }
+  | { type: 'deleted'; id: string }
   | { type: 'project'; project: Project }
   | { type: 'conversation'; conversation: Conversation }
 
@@ -85,6 +86,14 @@ function mergeModeChanges(primary: readonly ConversationModeChange[], secondary:
 export function updateWorkspace(state: WorkspaceState, action: Action): WorkspaceState {
   const { snapshot, seqByTurn } = state
   switch (action.type) {
+    case 'deleted': {
+      const removed = new Set(snapshot.turns.filter(t=>t.conversationId===action.id).map(t=>t.id))
+      return {snapshot:{...snapshot,
+        conversations:snapshot.conversations.filter(c=>c.id!==action.id),
+        turns:snapshot.turns.filter(t=>!removed.has(t.id)),
+        modeChanges:snapshot.modeChanges?.filter(c=>c.conversationId!==action.id)
+      },seqByTurn:new Map([...seqByTurn].filter(([id])=>!removed.has(id)))}
+    }
     case 'snapshot': {
       const current = action.snapshot
       if (current.watermark < snapshot.watermark) return state

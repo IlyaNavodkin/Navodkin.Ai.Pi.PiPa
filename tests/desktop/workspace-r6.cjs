@@ -60,19 +60,15 @@ async function size(app,width,height){
     await row1.and(page.locator('[data-pinned=true]')).waitFor();
     assert.match(await chatPanel.locator('.pipa-session-row').first().innerText(),/Чат 1/);
     await row1.getByRole('button',{name:'Действия: Чат 1',exact:true}).click();
-    await page.getByRole('menuitem',{name:'Удалить из списка…',exact:true}).click();
-    await page.getByRole('dialog').getByRole('button',{name:'Убрать в архив',exact:true}).click();
+    await page.getByRole('menuitem',{name:'Удалить чат…',exact:true}).click();
+    await page.getByRole('dialog').getByRole('button',{name:'Удалить чат',exact:true}).click();
     await row1.waitFor({state:'hidden'});
     assert.equal(await page.getByRole('button',{name:'Назад по разделам',exact:true}).isDisabled(),true,
-      'history skips the archived chat and the empty project placeholder');
+      'history skips the deleted chat and the empty project placeholder');
     await left(page).getByRole('button',{name:'Настройки',exact:true}).click();
-    await left(page).getByRole('button',{name:'Архив сессий',exact:true}).click();
-    const archived=page.getByRole('dialog').getByRole('button',{name:'Вернуть',exact:true});
-    await archived.click();
-    await archived.waitFor({state:'hidden'});
-    await page.keyboard.press('Escape');
+    assert.equal(await left(page).getByRole('button',{name:'Архив сессий'}).count(),0);
     await left(page).getByRole('button',{name:'Выйти из настроек',exact:true}).click();
-    await row1.and(page.locator('[data-pinned=true]')).waitFor();
+    assert.equal(await row1.count(),0);
 
     const input=page.getByRole('textbox',{name:'Сообщение для Pi',exact:true});
     await input.fill('Synthetic sentence for local spelling');
@@ -144,7 +140,8 @@ async function size(app,width,height){
     assert.ok(await list.getByText('#'+two.id.slice(0,8),{exact:true}).isVisible());
     assert.equal(await active.getAttribute('data-tone'),'waiting');
     await active.getByRole('button',{name:'Действия: Synthetic review',exact:true}).click();
-    assert.equal(await page.getByRole('menuitem',{name:'Удалить из списка…',exact:true}).isEnabled(),false);
+    assert.equal(await page.getByRole('menuitem',{name:/Убрать в архив|Удалить из списка|Удалить чат/}).count(),0);
+    await page.getByRole('menuitem',{name:'Закрепить',exact:true}).waitFor();
     await page.keyboard.press('Escape');
     assert.equal(await right(page).getByRole('tab',{name:/Чат|Воркфлоу/}).count(),0);
     await capture(page,'01-sessions-dark.png');

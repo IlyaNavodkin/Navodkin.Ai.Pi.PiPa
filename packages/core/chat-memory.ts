@@ -56,16 +56,16 @@ export class ChatMemory{
     const db=this.db
     const stats=new Map(db.prepare(messageStats).all().map(row=>[String(row.id),row]))
     const chats=new Map<string,Inventory>()
-    for(const c of db.prepare(`SELECT c.id,c.title,c.project_id,p.title AS project,s.touched,s.archived,c.managed_workflow_run_id,
+    for(const c of db.prepare(`SELECT c.id,c.title,c.project_id,p.title AS project,s.touched,c.managed_workflow_run_id,
       coalesce(json_extract(c.applied_config,'$.model'),json_extract(c.config,'$.model')) AS model,
       EXISTS(SELECT 1 FROM subagent_runs WHERE child_conversation_id=c.id) AS child,
       EXISTS(SELECT 1 FROM turns WHERE conversation_id=c.id AND status IN ('queued','running','cancelling')) AS active,
       EXISTS(SELECT 1 FROM turns WHERE conversation_id=c.id AND status='succeeded' AND operation IS NULL AND input_mode IS NULL) AS completed
       FROM conversations c JOIN projects p ON p.id=c.project_id LEFT JOIN workspace_shelf s ON s.id=c.id AND s.kind='chat'
-      ORDER BY c.id`).all()){
+      WHERE COALESCE(s.deleted,0)=0 ORDER BY c.id`).all()){
       const id=String(c.id)
       if(selected&&!selected.has(id))continue
-      const stat=stats.get(id),archived=!!c.archived,active=!!c.active||busy(id)
+      const stat=stats.get(id),active=!!c.active||busy(id)
       const managed=!!c.managed_workflow_run_id||!!c.child
       const objects:MemoryObject[]=[]
       let files:Transcript[]=[],block=historyBlock(db,id)
@@ -80,9 +80,9 @@ export class ChatMemory{
         AND (json_extract(activity,'$.usage.lastInput.tokens') IS NOT NULL OR (operation='compact' AND status='succeeded'))
         ORDER BY rowid DESC LIMIT 1`).get(id)
       const model=models.find(m=>m.id===(c.model&&c.model!=='default'?c.model:usage?.model))
-      const chat:ChatStorage={id,title:String(c.title),projectId:String(c.project_id),project:String(c.project),archived,
+      const chat:ChatStorage={id,title:String(c.title),projectId:String(c.project_id),project:String(c.project),
         updated:String(c.touched??''),bytes:0,messageBytes:Number(stat?.bytes??0),messages:Number(stat?.messages??0),
-        objects,busy:active||managed,historyBlock:block,compact:!active&&!managed&&!archived&&!block&&!!c.completed,
+        objects,busy:active||managed,historyBlock:block,compact:!active&&!managed&&!block&&!!c.completed,
         turnCaptures:this.turnCount(id),limit:model?.contextWindow,
         tokens:model&&model.id===usage?.model&&typeof usage?.tokens==='number'?usage.tokens:undefined}
       chats.set(id,{chat,files,revision:Number(stat?.revision??0)})
@@ -136,15 +136,16 @@ export class ChatMemory{
   }
 
   private prepare(selection:MemorySelection,busy:Busy){
+    if(selection.mode==='delete-chat'&&selection.chatIds.length!==1)throw new Error('Choose a single chat')
     const items=this.inventory(busy,[],new Set(selection.chatIds)),ids=new Set(selection.objectIds)
-    const history=selection.mode==='history'
+    const history=selection.mode!=='attachments'
     const rows=selection.chatIds.map(id=>{
       const item=items.get(id)
       if(!item)return {id,count:0,bytes:0,skipped:'Чат не найден.'}
       const {chat}=item
       const skipped=chat.busy?'Чат занят или управляется схемой.':history?chat.historyBlock:undefined
       const chosen=chat.objects.filter(o=>o.kind!=='artifact'&&(history||((o.kind==='image'||o.kind==='capture')&&ids.has(o.id))))
-      const count=chosen.length+(history?chat.messages:0)
+      const count=Number(selection.mode==='delete-chat')+chosen.length+(history?chat.messages:0)
       if(skipped||!count)return {id,count:0,bytes:0,skipped:skipped||'Нет подходящих данных.'}
       return {id,count,bytes:bytes(chosen)+(history?chat.messageBytes:0)}
     })
@@ -164,7 +165,7 @@ export class ChatMemory{
     if(!plan||plan.expires<Date.now())return result('stale')
     let check=this.prepare(selection,busy)
     if(check.hash!==plan.hash)return result('stale')
-    if(selection.mode==='history'){
+    if(selection.mode!=='attachments'){
       for(const {id,skipped} of check.rows){
         if(skipped)continue
         if(busy(id))return result('stale')
@@ -187,16 +188,21 @@ export class ChatMemory{
       const item=check.items.get(id)!
       let committed=false
       try{
-        const seq=selection.mode==='history'?stage(this.db,this.profile,id,item.files):undefined
+        const seq=selection.mode!=='attachments'?stage(this.db,this.profile,id,item.files):undefined
         this.transaction(()=>{
-          if(selection.mode==='history'){
+          if(selection.mode!=='attachments'){
             clearHistory(this.db,id)
+            if(selection.mode==='delete-chat'){
+              this.db.prepare(`INSERT INTO workspace_shelf(kind,id,project_id,deleted) VALUES('chat',?,?,1)
+                ON CONFLICT(kind,id) DO UPDATE SET deleted=1,pinned=0,touched=NULL`).run(id,item.chat.projectId)
+              this.db.prepare("UPDATE conversations SET title='[deleted]' WHERE id=?").run(id)
+            }
             if(seq)this.db.prepare("UPDATE events SET type='conversation.memory_committed' WHERE seq=?").run(seq)
           }else for(const o of item.chat.objects)if(wanted.has(o.id))this.removeAttachment(id,o)
         })
         committed=true
       }catch{/* Reconcile the persisted intent exactly once below. */}
-      if(item.files.length&&selection.mode==='history'&&reconcile(this.db,this.profile,id).size){
+      if(item.files.length&&selection.mode!=='attachments'&&reconcile(this.db,this.profile,id).size){
         this.pending.add(id)
         unknown=true
         rows.push({id,bytes:0,error:'Проверьте файлы сессии Pi. Результат не подтверждён.'})

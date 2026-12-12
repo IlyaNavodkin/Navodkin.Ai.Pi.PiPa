@@ -2,7 +2,7 @@ import {isRewindId} from './chat-rewind'
 
 export type MemoryObject={id:string;kind:'capture'|'image'|'artifact'|'session';bytes:number;date:string;label:string}
 export type ChatStorage={
-  id:string;title:string;project:string;projectId:string;archived:boolean;updated:string
+  id:string;title:string;project:string;projectId:string;updated:string
   bytes:number;messageBytes:number;messages:number;objects:MemoryObject[]
   busy:boolean;historyBlock?:string;compact:boolean;tokens?:number;limit?:number
   turnCaptures:number
@@ -13,7 +13,7 @@ export type StorageReport={
   dbBytes:number;walBytes:number;reusableBytes:number;cacheBytes:number;ramBytes:number;processes:number
   quota:MemoryQuota;chats:ChatStorage[];warnings:string[]
 }
-export type MemorySelection={mode:'history'|'attachments';chatIds:string[];objectIds:string[]}
+export type MemorySelection={mode:'history'|'attachments'|'delete-chat';chatIds:string[];objectIds:string[]}
 export type MemoryPlan={
   kind:'memory.plan';token:string;count:number;bytes:number
   rows:{id:string;bytes:number;count:number;skipped?:string}[]
@@ -41,5 +41,5 @@ export function isMemoryRequest(value:unknown):value is MemoryRequest{
   const s=value.selection as Partial<MemorySelection>
   const list=(a:unknown,max:number)=>Array.isArray(a)&&a.length>0&&a.length<=max&&a.every(isRewindId)&&new Set(a).size===a.length
   return Object.keys(s).length===3&&list(s.chatIds,1000)&&Array.isArray(s.objectIds)&&
-    (s.mode==='history'?s.objectIds.length===0:s.mode==='attachments'&&list(s.objectIds,10000))
+    (s.mode==='delete-chat'?list(s.chatIds,1)&&s.objectIds.length===0:s.mode==='history'?s.objectIds.length===0:s.mode==='attachments'&&list(s.objectIds,10000))
 }

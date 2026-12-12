@@ -9,9 +9,9 @@ import type {Turn} from '../../packages/contracts';
 test('pins are ranked ahead of newer rows only within the chosen project and session kind',()=>{
   const rows=[{id:'older',projectId:'a',time:'2025-01-01'},{id:'newer',projectId:'a',time:'2025-01-02'},
     {id:'hidden',projectId:'a',time:'2025-01-03'},{id:'external',projectId:'b',time:'2025-01-04'}];
-  const meta=(id:string,kind:ShelfEntry['kind'],archived=false):ShelfEntry=>({id,kind,projectId:'a',title:id,pinned:true,archived});
-  const defs=new Map([['chat:older',meta('older','chat')],['chat:hidden',meta('hidden','chat',true)]]);
-  assert.deepEqual(sessionOrder(rows,'a','chat',defs,r=>r.time).map(r=>r.id),['older','newer']);
+  const meta=(id:string,kind:ShelfEntry['kind']):ShelfEntry=>({id,kind,projectId:'a',title:id,pinned:true});
+  const defs=new Map([['chat:older',meta('older','chat')]]);
+  assert.deepEqual(sessionOrder(rows,'a','chat',defs,r=>r.time).map(r=>r.id),['older','hidden','newer']);
   assert.deepEqual(sessionOrder(rows,'a','run',defs,r=>r.time).map(r=>r.id),['hidden','newer','older']);
   assert.deepEqual(sessionOrder(rows,'b','chat',defs,r=>r.time).map(r=>r.id),['external']);
   assert.equal(shelfKey('run','older'),'run:older');

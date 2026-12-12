@@ -3,7 +3,7 @@ import type {ShelfEntry,ShelfKind} from '../../../../packages/contracts/workspac
 export function shelfKey(kind:ShelfKind,id:string){return kind+':'+id}
 export function sessionOrder<T extends {id:string;projectId:string}>(values:readonly T[],projectId:string,
   kind:ShelfKind,meta:ReadonlyMap<string,ShelfEntry>,updated:(row:T)=>string|undefined):T[]{
-  return values.filter(row=>row.projectId===projectId&&!meta.get(shelfKey(kind,row.id))?.archived).sort((a,b)=>{
+  return values.filter(row=>row.projectId===projectId).sort((a,b)=>{
     const ma=meta.get(shelfKey(kind,a.id)),mb=meta.get(shelfKey(kind,b.id))
     return Number(mb?.pinned??false)-Number(ma?.pinned??false) ||
       (mb?.updatedAt??updated(b)??'').localeCompare(ma?.updatedAt??updated(a)??'')

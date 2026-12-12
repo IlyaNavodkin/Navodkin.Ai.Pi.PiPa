@@ -13,17 +13,19 @@ async function send(core,conversationId,message){return core.request({type:'turn
 async function turn(core,conversationId,id){return (await core.request({type:'snapshot',conversationId})).turns.find(turn=>turn.id===id)}
 function change(core,kind,projectId,id,action){return core.request({type:'workspace.shelf.change',kind,projectId,id,action})}
 
-test('real Core pins and archives only the selected item across restart without changing files, other chats, or workflow definitions',async t=>{
+test('real Core pins and deletes only the selected item across restart without changing files, other chats, or workflow definitions',async t=>{
   const f=await makeCoreWorkerFixture(t),other=join(f.dir,'other project');
   await mkdir(other);const synthetic=join(f.project,'keep.txt');await writeFile(synthetic,'Hands off');
   let core=f.start();const a=await addProject(core,f.project),b=await addProject(core,other);
   const one=await addChat(core,a.id),two=await addChat(core,a.id),foreign=await addChat(core,b.id);
-  assert.ok((await core.request({type:'workspace.shelf.list'})).entries.every(e=>!e.archived));
+  assert.ok((await core.request({type:'workspace.shelf.list'})).entries.every(e=>!('archived' in e)));
   await change(core,'chat',a.id,one.id,'pin');
-  await assert.rejects(change(core,'chat',b.id,one.id,'archive'),/проекте/i);
-  await change(core,'chat',a.id,one.id,'archive');
+  await assert.rejects(change(core,'chat',b.id,one.id,'pin'),/проекте/i);
+  const selection={mode:'delete-chat',chatIds:[one.id],objectIds:[]};
+  const {token}=await core.request({type:'memory.preview',selection});
+  assert.equal((await core.request({type:'memory.clear',selection,token})).outcome,'applied');
   assert.deepEqual((await core.request({type:'snapshot'})).conversations.map(c=>c.id),[two.id,foreign.id]);
-  await assert.rejects(send(core,one.id,'Must not start'),/архиве/i);
+  await assert.rejects(send(core,one.id,'Must not start'),/удалён/i);
   const graph={name:'Synthetic workflow',nodes:[
     {id:'start',kind:'start',label:'Start',position:{x:0,y:0},detail:''},
     {id:'approval',kind:'approval',label:'Approval',position:{x:1,y:0},detail:'Confirm this fixture'},
@@ -37,29 +39,23 @@ test('real Core pins and archives only the selected item across restart without 
   const {revisions:[revision]}=await core.request({type:'workflow.publish',id,expectedVersion:1});
   const start=projectId=>core.request({type:'workflow.run.start',projectId,revisionId:revision.id,requestId:randomUUID(),input:''});
   const active=await start(a.id),completed=await start(a.id),otherRun=await start(b.id);
-  await assert.rejects(change(core,'run',a.id,active.id,'archive'),/ожидающий/i);
+  await assert.rejects(change(core,'run',a.id,active.id,'archive'));
   await assert.rejects(change(core,'run',b.id,completed.id,'pin'),/проекте/i);
   await change(core,'run',a.id,completed.id,'pin');
   const approval=completed.approvals[0];
   await core.request({type:'workflow.approval.decide',approvalId:approval.id,expectedVersion:approval.version,
     evidenceHash:approval.evidenceHash,decision:'approve',requestId:randomUUID()});
   await until(async()=>{const run=await core.request({type:'workflow.run.get',runId:completed.id});return run.status==='succeeded'&&run});
-  await change(core,'run',a.id,completed.id,'archive');
-  await assert.rejects(core.request({type:'workflow.run.get',runId:completed.id}),/архиве/i);
+
   assert.equal((await core.request({type:'workflow.revision.get',revisionId:revision.id})).id,revision.id);
   await core.close();core=f.start();
-  let shelf=(await core.request({type:'workspace.shelf.list'})).entries;
-  assert.deepEqual(shelf.filter(r=>r.archived).map(r=>r.id).sort(),[one.id,completed.id].sort());
-  assert.ok(shelf.filter(r=>r.archived).every(r=>r.pinned&&r.projectId===a.id));
-  assert.deepEqual((await core.request({type:'workflow.run.list',projectId:a.id})).runs.map(r=>r.id),[active.id]);
+  const shelf=(await core.request({type:'workspace.shelf.list'})).entries;
+  assert.deepEqual(shelf.filter(r=>r.pinned).map(r=>r.id),[completed.id]);
+  assert.deepEqual((await core.request({type:'workflow.run.list',projectId:a.id})).runs.map(r=>r.id).sort(),[active.id,completed.id].sort());
   assert.deepEqual((await core.request({type:'workflow.run.list',projectId:b.id})).runs.map(r=>r.id),[otherRun.id]);
   assert.ok(!(await core.request({type:'snapshot'})).conversations.some(c=>c.id===one.id));
-  await change(core,'chat',a.id,one.id,'restore');await change(core,'run',a.id,completed.id,'restore');
-  shelf=(await core.request({type:'workspace.shelf.list'})).entries;
-  assert.ok(shelf.filter(r=>r.id===one.id||r.id===completed.id).every(r=>r.pinned&&!r.archived));
-  await change(core,'chat',a.id,one.id,'unpin');
-  assert.equal((await core.request({type:'workspace.shelf.list'})).entries.find(r=>r.id===one.id).pinned,false);
-  assert.ok((await core.request({type:'snapshot'})).conversations.some(c=>c.id===one.id));
+  await change(core,'run',a.id,completed.id,'unpin');
+  assert.equal((await core.request({type:'workspace.shelf.list'})).entries.find(r=>r.id===completed.id).pinned,false);
   assert.equal((await core.request({type:'workflow.run.get',runId:completed.id})).status,'succeeded');
   assert.equal(await readFile(synthetic,'utf8'),'Hands off');
 });
@@ -71,7 +67,8 @@ test('actual SDK worker/Core retain ordered tool and text pieces with another qu
   const intermediate=await until(async()=>{const x=await turn(core,chat.id,first.id);
     return x?.feed?.some(e=>e.kind==='tool'&&e.tool.status==='running')&&x;});
   assert.equal(intermediate.text,'Prior section');
-  await assert.rejects(change(core,'chat',project.id,chat.id,'archive'),/завершите/i);
+  const plan=await core.request({type:'memory.preview',selection:{mode:'delete-chat',chatIds:[chat.id],objectIds:[]}});
+  assert.match(plan.rows[0].skipped,/занят/);
   const second=await send(core,chat.id,'another question');
   await f.releaseFault();
   const last=await until(async()=>{const x=await turn(core,chat.id,second.id);return x?.status==='succeeded'&&x;});

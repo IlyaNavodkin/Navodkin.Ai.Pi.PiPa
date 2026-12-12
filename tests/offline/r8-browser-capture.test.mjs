@@ -104,9 +104,7 @@ test('actual Core runs a shared Work turn, records one local binary receipt and 
   const scope=await reopened.request(route);
   assert.equal(scope.capture.mime,'image/png');assert.deepEqual(Buffer.from(scope.base64,'base64'),file);
   for(const key of ['id','projectId','conversationId','turnId'])await assert.rejects(reopened.request({...route,[key]:randomUUID()}));
-  await reopened.request({type:'workspace.shelf.change',projectId:input.projectId,id:input.conversationId,kind:'chat',action:'archive'});
-  await assert.rejects(reopened.request(route));
-  await reopened.request({type:'workspace.shelf.change',projectId:input.projectId,id:input.conversationId,kind:'chat',action:'restore'});
+  await assert.rejects(reopened.request({type:'workspace.shelf.change',projectId:input.projectId,id:input.conversationId,kind:'chat',action:'archive'}));
   assert.equal((await reopened.request(route)).capture.id,input.id);
 });
 

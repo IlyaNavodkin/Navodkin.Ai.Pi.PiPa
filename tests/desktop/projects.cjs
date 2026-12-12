@@ -102,7 +102,7 @@ async function main() {
     await page.locator('.pipa-project-fold').and(button('Beta')).waitFor({state:'hidden'});
     assert.equal(await readFile(file,'utf8'),'kept');
     await button('Настройки').click();
-    await button('Архив сессий').click();
+    await button('Скрытые проекты').click();
     await page.getByRole('dialog').getByText('Beta',{exact:true}).waitFor();
     await button('Вернуть').click();
     await role('heading','Разбор').waitFor();

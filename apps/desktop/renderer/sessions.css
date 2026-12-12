@@ -86,9 +86,9 @@
 .pipa-menu-surface .mantine-Menu-item { border-radius:var(--pipa-radius-xs); color:var(--text); font-size:var(--pipa-caption); min-height:var(--pipa-row); }
 .pipa-menu-surface .mantine-Menu-item:hover { background:var(--pipa-row-hover); }
 .pipa-menu-surface .mantine-Menu-item:disabled,.pipa-menu-surface [data-disabled=true] { opacity:.55; }
-.pipa-archive-list { margin:0; padding:0; list-style:none; display:grid; gap:4px; }
-.pipa-archive-list li { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:4px; }
-.pipa-archive-list small { display:block; color:var(--muted); }
+.pipa-hidden-list { margin:0; padding:0; list-style:none; display:grid; gap:4px; }
+.pipa-hidden-list li { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:4px; }
+.pipa-hidden-list small { display:block; color:var(--muted); }
 .pipa-shelf-dialog { display:grid; gap:8px; }
 .pipa-shelf-dialog-actions { display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; }
 .pipa-orchestrated { display:grid; gap:.28rem; min-width:0; }
@@ -110,3 +110,6 @@
 .workspace [data-panel=navigation] .dock-head { border-bottom-color:transparent; min-height:33px; padding:2px 8px; }
 :root .chat-mode-option[aria-pressed=true] { background:var(--pipa-row-active); color:var(--text); }
 .workspace [data-panel=navigation] .dock-body { overflow:hidden; }
+.pipa-folder-chevron svg {transition:transform .16s ease}
+.pipa-project-fold[aria-expanded=true] .pipa-folder-chevron svg {transform:rotate(90deg)}
+@media (prefers-reduced-motion:reduce){.pipa-folder-chevron svg{transition:none}}

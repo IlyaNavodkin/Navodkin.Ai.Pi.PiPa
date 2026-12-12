@@ -166,7 +166,6 @@ function Inventory({ report, initialId, open, preview }: {
   const { t, number, bytes, date } = useFormat()
   const initial = report.chats.find(chat => chat.id === initialId)
   const [scope, setScope] = useState<'one' | 'all' | 'capture'>(initial ? 'one' : 'all')
-  const [archive, showArchive] = useState(!!initial?.archived)
   const [sort, setSort] = useState('size')
   const [history, setHistory] = useState(false)
   const [start, setStart] = useState('')
@@ -175,7 +174,7 @@ function Inventory({ report, initialId, open, preview }: {
   const [expanded, expand] = useState(chosen)
   const [omitted, omit] = useState(new Set<string>())
   const list = useRef<HTMLDivElement>(null)
-  const chats = report.chats.filter(chat => (archive || !chat.archived) &&
+  const chats = report.chats.filter(chat =>
     (scope === 'one' ? chat.id === initialId : scope === 'all' || chat.objects.some(item => item.kind === 'capture')))
     .sort((a,b) => sort === 'size' ? b.bytes - a.bytes : b.updated.localeCompare(a.updated))
   const groups = Map.groupBy(chats, chat => chat.projectId)
@@ -209,7 +208,7 @@ function Inventory({ report, initialId, open, preview }: {
   }
   return <>
     <Overview report={report} vacuum={() => open({ kind: 'vacuum' })} showCaptures={() => {
-      setScope('capture'); showArchive(true); setHistory(false); select(new Set()); omit(new Set())
+      setScope('capture'); setHistory(false); select(new Set()); omit(new Set())
       setStart(''); setEnd('')
       list.current?.focus()
     }} />
@@ -222,15 +221,6 @@ function Inventory({ report, initialId, open, preview }: {
         }}>{t('Все чаты', 'All chats')}</Button>}
       </div>
       <div className="cm-line">
-        <Checkbox size="xs" label={t('Включить архив', 'Include archived')} checked={archive}
-          onChange={event => {
-            const value = event.currentTarget.checked
-            showArchive(value)
-            if (!value) {
-              if (initial?.archived && scope === 'one') setScope('all')
-              select(new Set(report.chats.filter(c => !c.archived && chosen.has(c.id)).map(c => c.id)))
-            }
-          }} />
         <NativeSelect size="xs" aria-label={t('Сортировка чатов', 'Sort chats')} value={sort} onChange={e => setSort(e.currentTarget.value)}
           data={[{ value: 'size', label: t('Сначала большие', 'Largest first') }, { value: 'recent', label: t('Сначала недавние', 'Recent first') }]} />
       </div>
@@ -266,7 +256,7 @@ function Inventory({ report, initialId, open, preview }: {
                 onChange={() => selectChat(chat)} />
               <button type="button" aria-expanded={isOpen} onClick={() => expand(toggle(expanded, chat.id))}>
                 <span aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
-                <span><bdi>{chat.title}</bdi><small>{date(chat.updated)}{chat.archived && t(' · Архив', ' · Archived')}{chat.busy && t(' · Занят', ' · Busy')}</small></span>
+                <span><bdi>{chat.title}</bdi><small>{date(chat.updated)}{chat.busy && t(' · Занят', ' · Busy')}</small></span>
                 <span>{bytes(chat.bytes)}<small>{total ? number(100 * chat.bytes / total, 1) : 0}% {t('от чатов', 'of chats')}</small></span>
               </button>
             </div>

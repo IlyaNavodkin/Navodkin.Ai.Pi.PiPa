@@ -55,6 +55,7 @@ interface SidebarProps {
   onSelectChat(projectId:string,id:string,turnId?:string): void
   onSelectRun(run:WorkflowRunSummary):void
   onChange(request:Change):Promise<void>
+  onDeleted(id:string):void
   onRefresh():void
 }
 
@@ -66,14 +67,14 @@ const sidebarCopy={
   ru:{chats:'Чаты',runs:'Воркфлоу',sessions:'Сессии по проектам',newRun:'Открыть запуски',noneChat:'Нет чатов',noneRun:'Нет запусков',
     newProject:'Новый проект',create:'Создать папку',folder:'Имя папки',choose:'Выбрать расположение…',
     invalid:'Укажите допустимое имя папки Windows без пути.',name:'Название',rename:'Переименовать',save:'Сохранить',
-    hide:'Убрать из списка',hidden:'Скрытые проекты',explain:'Файлы, чаты и запуски сохранятся. Вернуть проект можно через «Архив сессий».',
+    hide:'Убрать из списка',hidden:'Скрытые проекты',explain:'Файлы, чаты и запуски сохранятся. Вернуть проект можно через «Скрытые проекты» в настройках.',
     noneProject:'Откройте папку проекта.',searchRuns:'Найти запуск',refresh:'Обновить',loadError:'Список запусков не обновился.',
     active:'В работе',waiting:'Ждёт пользователя',stopped:'Остановлен',done:'Готово',error:'Ошибка',quiet:'Не начат',unread:'Непрочитано',
     worktree:'Новая рабочая копия',failed:'Не удалось изменить список.'},
   en:{chats:'Chats',runs:'Workflows',sessions:'Sessions by project',newRun:'Open runs',noneChat:'No chats',noneRun:'No runs',
     newProject:'New project',create:'Create folder',folder:'Folder name',choose:'Choose location…',
     invalid:'Enter a valid Windows folder name without a path.',name:'Name',rename:'Rename',save:'Save',
-    hide:'Remove from list',hidden:'Hidden projects',explain:'Files, chats and runs will be kept. Restore the project from the session archive.',
+    hide:'Remove from list',hidden:'Hidden projects',explain:'Files, chats and runs will be kept. Restore the project from Hidden projects in settings.',
     noneProject:'Open a project folder.',searchRuns:'Find a run',refresh:'Refresh',loadError:'Could not refresh runs.',
     active:'Running',waiting:'Waiting for you',stopped:'Stopped',done:'Done',error:'Failed',quiet:'Idle',unread:'Unread',
     worktree:'New worktree',failed:'Could not update the list.'},
@@ -85,8 +86,8 @@ export function Sidebar(props:SidebarProps){
   const [dialog,setDialog]=useState<{kind:'create'}|{kind:'project'|'chat'|'hide';id:string;title:string}>()
   const [name,setName]=useState('')
   const [expanded,setExpanded]=useState<ReadonlySet<string>>(()=>new Set(props.selectedProjectId?[props.selectedProjectId]:[]))
-  const [confirm,setConfirm]=useState<{request:Change;title:string}>()
-  const [showArchive,setShowArchive]=useState(false)
+  const [confirm,setConfirm]=useState<{id:string;title:string;token:string}>()
+  const [showHidden,setShowHidden]=useState(false)
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState<string>()
   const pending=useRef(false)
@@ -96,8 +97,7 @@ export function Sidebar(props:SidebarProps){
     if(id)setExpanded(current=>current.has(id)?current:new Set([...current,id]))
   },[props.selectedProjectId])
   useEffect(()=>setQuery(''),[props.tab])
-  const activeChats=useMemo(()=>props.conversations.filter(chat=>!props.shelf.get(shelfKey('chat',chat.id))?.archived),
-    [props.conversations,props.shelf])
+  const activeChats=props.conversations
   const searching=query.trim().length>0
   const [matches,setMatches]=useState<{query:string;hits:ChatHistoryHits['hits']}>()
   useEffect(()=>{
@@ -121,7 +121,6 @@ export function Sidebar(props:SidebarProps){
     }
     return titles.slice(0,24)
   },[props.tab,searching,props.projects,activeChats,matches,query])
-  const archived=[...props.shelf.values()].filter(item=>item.archived&&props.projects.some(p=>p.id===item.projectId))
 
   function edit(next: NonNullable<typeof dialog>){
     setName(next.kind==='create'?'':next.title)
@@ -157,9 +156,28 @@ export function Sidebar(props:SidebarProps){
     catch(failure){setError(failure instanceof Error?failure.message:t.failed)}
     finally{pending.current=false;setBusy(false)}
   }
-  function prepare(kind:ShelfKind,projectId:string,id:string,title:string,action:Change['action']){
-    const request:Change={type:'workspace.shelf.change',kind,projectId,id,action}
-    if(action==='archive'){setError(undefined);setConfirm({request,title})}else void change(request)
+  function prepare(kind:ShelfKind,projectId:string,id:string,action:Change['action']){
+    void change({type:'workspace.shelf.change',kind,projectId,id,action})
+  }
+  async function removeChat(id:string,title:string,token?:string){
+    if(pending.current)return
+    pending.current=true;setBusy(true);setError(undefined)
+    const selection={mode:'delete-chat' as const,chatIds:[id],objectIds:[]}
+    try {
+      if(!token){
+        const plan=await window.piPa.request({type:'memory.preview',selection})
+        if(!('kind' in plan)||plan.kind!=='memory.plan')throw Error(t.failed)
+        if(plan.rows[0]?.skipped)throw Error(plan.rows[0].skipped)
+        setConfirm({id,title,token:plan.token})
+      }else{
+        setConfirm(undefined)
+        const result=await window.piPa.request({type:'memory.clear',selection,token})
+        if(!('kind' in result)||result.kind!=='memory.result'||result.outcome!=='applied'){
+          throw Error(locale==='ru'?'Удаление не подтверждено. Проверьте список чатов.':'Deletion not confirmed. Check the chat list.')
+        }
+      }
+    }catch(failure){setError(failure instanceof Error?failure.message:t.failed)}
+    finally{pending.current=false;setBusy(false);if(token)props.onDeleted(id)}
   }
 
   function folderList(tab:NavTab){
@@ -213,7 +231,7 @@ export function Sidebar(props:SidebarProps){
                 ?<ProjectChatList project={project} conversations={chats} attention={props.attention}
                   onRename={chat=>edit({kind:'chat',id:chat.id,title:chat.title})}
                   onMemory={props.onMemory}
-                  shelf={props.shelf} onShelf={(chat,action)=>prepare('chat',project.id,chat.id,chat.title,action)}
+                  shelf={props.shelf} onShelf={(chat,action)=>action==='delete'?void removeChat(chat.id,chat.title):prepare('chat',project.id,chat.id,action)}
                   currentChatId={selected&&props.screen==='chats'?props.selectedConversationId:undefined}
                   disabled={props.navigationDisabled} onSelectChat={id=>props.onSelectChat(project.id,id)}/>
                 :<p className="pipa-tree-empty">{t.noneChat}</p>)
@@ -224,9 +242,7 @@ export function Sidebar(props:SidebarProps){
                       updatedAt={run.updatedAt} pinned={info?.pinned} status={{tone,label:t[tone],
                         ...(props.reads[shelfKey('run',run.id)]!==runAttention(run)?{unread:t.unread}:{})}}
                       onSelect={()=>props.onSelectRun(run)} disabled={props.navigationDisabled}
-                      onPin={()=>prepare('run',project.id,run.id,run.workflowName,info?.pinned?'unpin':'pin')}
-                      archiveDisabled={!['succeeded','failed','cancelled','accepted_partial'].includes(run.status)}
-                      onArchive={()=>prepare('run',project.id,run.id,run.workflowName,'archive')}/>
+                      onPin={()=>prepare('run',project.id,run.id,info?.pinned?'unpin':'pin')}/>
                   })}
                 </ul>:<p className="pipa-tree-empty">{t.noneRun}</p>}
             </ProjectFold>
@@ -271,28 +287,23 @@ export function Sidebar(props:SidebarProps){
         aria-current={props.screen===screen?'page':undefined} onClick={()=>props.onSelectScreen(screen)}>
         <Icon name={icons[screen]} size={15}/>{labels.screens[screen]}
       </button>)}
-      <button type="button" className="pipa-quiet-action" onClick={()=>{setError(undefined);setShowArchive(true)}}><Icon name="clock" size={15}/>{actions.removed}</button>
+      <button type="button" className="pipa-quiet-action" onClick={()=>{setError(undefined);setShowHidden(true)}}><Icon name="clock" size={15}/>{actions.removed}</button>
     </nav>
     <button type="button" className="pipa-quiet-action settings-back" onClick={props.onExitSettings}>
       <Icon name="chevron-right" size={15}/>{locale==='ru'?'Выйти из настроек':'Back to workspace'}
     </button>
-    {showArchive&&<Modal opened centered title={actions.removed} onClose={()=>{if(!busy)setShowArchive(false)}} withCloseButton={!busy}>
+    {showHidden&&<Modal opened centered title={actions.removed} onClose={()=>{if(!busy)setShowHidden(false)}} withCloseButton={!busy}>
       <div className="pipa-shelf-dialog">
-        {!archived.length&&!props.hiddenProjects.length&&<p>{actions.none}</p>}
+        {!props.hiddenProjects.length&&<p>{actions.none}</p>}
         {props.hiddenProjects.length>0&&<>
           <strong>{t.hidden}</strong>
-          <ul className="pipa-archive-list">{props.hiddenProjects.map(item=><li key={item.id}>
+          <ul className="pipa-hidden-list">{props.hiddenProjects.map(item=><li key={item.id}>
             <div><bdi>{item.title}</bdi><small>{item.root}</small></div>
             <button type="button" className="pipa-quiet-action" disabled={busy||props.navigationDisabled}
-              onClick={()=>{setShowArchive(false);setQuery('');props.onRestoreProject(item.id)}}>{actions.restore}</button>
+              onClick={()=>{setShowHidden(false);setQuery('');props.onRestoreProject(item.id)}}>{actions.restore}</button>
           </li>)}</ul>
         </>}
         {error&&<p className="error-text" role="alert">{error}</p>}
-        <ul className="pipa-archive-list">{archived.map(item=><li key={shelfKey(item.kind,item.id)}>
-          <div><bdi>{item.title}</bdi><small>{props.projects.find(project=>project.id===item.projectId)?.title} · {item.kind==='chat'?t.chats:t.runs}</small></div>
-          <button type="button" className="pipa-quiet-action" disabled={busy||props.navigationDisabled}
-            onClick={()=>prepare(item.kind,item.projectId,item.id,item.title,'restore')}>{actions.restore}</button>
-        </li>)}</ul>
       </div>
     </Modal>}
   </aside>
@@ -324,7 +335,7 @@ export function Sidebar(props:SidebarProps){
           aria-label={t.worktree} title={t.worktree} onClick={props.onCreateWorktree}><Icon name="flow" size={15}/></button>}
       </div>}
     </div>
-    {error&&!dialog&&!confirm&&!showArchive&&<p className="pipa-tree-empty error-text" role="alert">{error}</p>}
+    {error&&!dialog&&!confirm&&!showHidden&&<p className="pipa-tree-empty error-text" role="alert">{error}</p>}
     {dialog&&<Modal opened centered title={dialog.kind==='create'?t.create:dialog.kind==='hide'?t.hide:t.rename}
       onClose={()=>{if(!busy)setDialog(undefined)}} closeOnEscape={!busy} withCloseButton={!busy}>
       <form className="pipa-shelf-dialog" onSubmit={event=>{event.preventDefault();void apply(dialog)}}>
@@ -353,13 +364,13 @@ export function Sidebar(props:SidebarProps){
         <Icon name={icons[screen]} size={15}/>{labels.screens[screen]}
       </button>)}
     </nav>
-    {confirm&&<Modal opened centered title={actions.archive} onClose={()=>{if(!busy)setConfirm(undefined)}} closeOnClickOutside={false}
+    {confirm&&<Modal opened centered title={actions.remove} onClose={()=>{if(!busy)setConfirm(undefined)}} closeOnClickOutside={false}
       closeOnEscape={!busy} withCloseButton={!busy}>
       <div className="pipa-shelf-dialog">
         <strong><bdi>{confirm.title}</bdi></strong><p>{actions.explain}</p>
         {error&&<p className="error-text" role="alert">{error}</p>}
         <div className="pipa-shelf-dialog-actions"><button type="button" className="button" data-autofocus disabled={busy} onClick={()=>setConfirm(undefined)}>{actions.cancel}</button>
-        <button type="button" className="button button-primary" disabled={busy} onClick={()=>{void change(confirm.request)}}>{actions.confirm}</button></div>
+        <button type="button" className="button button-primary" disabled={busy} onClick={()=>{void removeChat(confirm.id,confirm.title,confirm.token)}}>{actions.confirm}</button></div>
       </div>
     </Modal>}
   </aside>

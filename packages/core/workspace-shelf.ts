@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import type { ShelfEntry,ShelfKind,ShelfRequest,ShelfSnapshot } from '../contracts/workspace-shelf';
+import type { ShelfEntry,ShelfRequest,ShelfSnapshot } from '../contracts/workspace-shelf';
 import { RequestError } from './request-error';
 
 export function migrateWorkspaceShelf(db:DatabaseSync){
@@ -21,8 +21,8 @@ export function migrateWorkspaceShelf(db:DatabaseSync){
 type Change=Extract<ShelfRequest,{type:'workspace.shelf.change'}>;
 export class WorkspaceShelf {
   constructor(private readonly db:DatabaseSync){}
-  archived(kind:ShelfKind,id:string):boolean{
-    return this.db.prepare('SELECT archived FROM workspace_shelf WHERE kind=? AND id=?').get(kind,id)?.archived===1;
+  deleted(id:string):boolean{
+    return this.db.prepare("SELECT 1 FROM workspace_shelf WHERE kind='chat' AND id=? AND deleted=1").get(id)!==undefined;
   }
   touchChat(id:string) {
     this.db.prepare(`INSERT INTO workspace_shelf(kind,id,project_id,touched)
@@ -38,26 +38,21 @@ export class WorkspaceShelf {
   }
   change(request:Change):ShelfSnapshot{
     const {id,kind,projectId,action}=request;
-    const target=this.target(request);
-    if(action==='archive'&&kind==='run'&&target.status!=='succeeded'&&target.status!=='failed'&&
-      target.status!=='cancelled'&&target.status!=='accepted_partial'){
-      throw new RequestError('Активный, ожидающий, приостановленный или непроверенный запуск нельзя убрать.');
-    }
-    if(this.archived(kind,id)&&(action==='pin'||action==='unpin'))throw new RequestError('Сначала верните элемент из архива.');
-    this.db.prepare(`INSERT INTO workspace_shelf(kind,id,project_id,pinned,archived) VALUES (?,?,?,?,?)
-      ON CONFLICT(kind,id) DO UPDATE SET pinned=CASE WHEN ? THEN excluded.pinned ELSE pinned END,
-        archived=CASE WHEN ? THEN excluded.archived ELSE archived END`).run(kind,id,projectId,action==='pin'?1:0,action==='archive'?1:0,
-          action==='pin'||action==='unpin'?1:0,action==='archive'||action==='restore'?1:0);
+    this.target(request);
+    if(action!=='pin'&&action!=='unpin')throw new RequestError('Неизвестное действие со списком.');
+    if(kind==='chat'&&this.deleted(id))throw new RequestError('Чат удалён.');
+    this.db.prepare(`INSERT INTO workspace_shelf(kind,id,project_id,pinned) VALUES (?,?,?,?)
+      ON CONFLICT(kind,id) DO UPDATE SET pinned=excluded.pinned`).run(kind,id,projectId,action==='pin'?1:0);
     return this.list();
   }
   list():ShelfSnapshot {
-    const rows=this.db.prepare(`SELECT s.id,s.kind,s.project_id AS projectId,s.pinned,s.archived,s.touched AS updatedAt,c.title
-      FROM workspace_shelf s JOIN conversations c ON s.kind='chat' AND s.id=c.id AND s.project_id=c.project_id
-      UNION ALL SELECT s.id,s.kind,s.project_id,s.pinned,s.archived,r.updated_at,
+    const rows=this.db.prepare(`SELECT s.id,s.kind,s.project_id AS projectId,s.pinned,s.touched AS updatedAt,c.title
+      FROM workspace_shelf s JOIN conversations c ON s.kind='chat' AND s.id=c.id AND s.project_id=c.project_id AND s.deleted=0
+      UNION ALL SELECT s.id,s.kind,s.project_id,s.pinned,r.updated_at,
       json_extract(w.graph,'$.name') FROM workspace_shelf s JOIN workflow_runs r
       ON s.kind='run' AND s.id=r.id AND s.project_id=r.project_id JOIN workflow_revisions w ON w.id=r.revision_id
-      ORDER BY updatedAt DESC`).all() as unknown as (Omit<ShelfEntry,'pinned'|'archived'|'updatedAt'>&{pinned:0|1;archived:0|1;updatedAt:string|null})[];
-    return {kind:'workspace_shelf',entries:rows.map(({pinned,archived,updatedAt,...entry})=>({...entry,pinned:pinned===1,archived:archived===1,
+      ORDER BY updatedAt DESC`).all() as unknown as (Omit<ShelfEntry,'pinned'|'updatedAt'>&{pinned:0|1;updatedAt:string|null})[];
+    return {kind:'workspace_shelf',entries:rows.map(({pinned,updatedAt,...entry})=>({...entry,pinned:pinned===1,
       ...(updatedAt?{updatedAt}:{})}))};
   }
 }

@@ -2,7 +2,6 @@ import {modelBrowserNote} from './browser-subject';
 import type {SkillRevealPath,SkillRevealRequest} from '../contracts/skill-reveal';
 import type {BrowserCaptureRead,BrowserCaptureContent} from '../contracts/browser-capture';
 import type {IncomingBrowserCapture} from './browser-captures';
-import type {ShelfRequest,ShelfSnapshot} from '../contracts/workspace-shelf';
 import { planRewindFiles, restoreChatFile, reconcileChatFile, validFileIntent, rewindRecoveryPath, type FileIntent, type FileProof } from './chat-rewind-files';
 import { findSessionFile } from '../pi-adapter/src';
 import {sessionReceipt,requireReceipt,type PrefixReceipt} from './rewind-receipt';
@@ -145,7 +144,6 @@ export class Core {
   private readonly idle = new Map<string, ReturnType<typeof setTimeout>>();
   private readonly forks = new Map<string, { requestId: string; done: Promise<ConversationForkResult> }>();
   private readonly shutdownController = new AbortController();
-  private readonly archivingChats = new Map<string,Promise<ShelfSnapshot>>();
   private readonly rewindPreviews = new Map<string,RewindPreviewState>();
   private fileRewindBusy=false;
   private rewindRecovery?:Promise<void>;
@@ -164,7 +162,7 @@ export class Core {
   private readonly memoryJobs=new Set<Promise<unknown>>();
   private memoryBusy=(id:string)=>this.stopping||!!this.backup||this.fileRewindBusy||this.active.has(id)||
     this.retiring.has(id)||this.configuring.has(id)||this.changingMode.has(id)||this.forks.has(id)||
-    this.archivingChats.has(id)||this.rewinds.has(id);
+    this.rewinds.has(id);
 
   private trackMemory<T>(job:Promise<T>){
     this.memoryJobs.add(job);
@@ -262,7 +260,7 @@ export class Core {
       case 'workspace.shelf.list':
         return this.store.shelf.list();
       case 'workspace.shelf.change':
-        return this.changeShelf(request);
+        return this.store.shelf.change(request);
       case 'snapshot':
         return this.store.snapshot(request.conversationId,request.view);
       case 'chat.history.page':
@@ -454,10 +452,9 @@ export class Core {
       case 'workflow.revision.get':
         return this.store.workflowRevision(request.revisionId);
       case 'workflow.run.list':
-        return { runs: this.store.workflowRuns.list(request.projectId).filter(run=>!this.store.shelf.archived('run',run.id)) };
+        return { runs: this.store.workflowRuns.list(request.projectId) };
       case 'workflow.attempt.input':
       case 'workflow.attempt.files': {
-        if (this.store.shelf.archived('run', request.runId)) throw new RequestError('Запуск в архиве. Сначала верните его.');
         if (request.type === 'workflow.attempt.input') return this.store.workflowRuns.attemptInput(request);
         const { projectId, baseline } = this.store.workflowRuns.attemptBaseline(request);
         const project = this.store.getProject(projectId);
@@ -465,7 +462,6 @@ export class Core {
         return compareWorkflowFiles(project.root, baseline);
       }
       case 'workflow.run.get':
-        if(this.store.shelf.archived('run',request.runId))throw new RequestError('Запуск в архиве. Сначала верните его.');
         return this.store.workflowRuns.get(request.runId);
       case 'workflow.check.output': {
         const checkExecution = this.store.workflowChecks.output(request.runId, request.activationId);
@@ -648,7 +644,6 @@ export class Core {
     await Promise.allSettled(this.configuring.values());
     await Promise.allSettled([...this.forks.values()].map(fork => fork.done));
     await Promise.allSettled([...this.rewinds.values()].map(rewind => rewind.done));
-    await Promise.allSettled(this.archivingChats.values());
     await this.rewindRecovery?.catch(()=>undefined);
     await this.listingModels?.catch(() => undefined);
     await Promise.allSettled(this.projectDiffs.values());
@@ -666,7 +661,7 @@ export class Core {
   private backupProfile(directory: string): Promise<ProfileSnapshot> {
     if (this.backup) throw new RequestError('Резервное копирование уже выполняется.');
     if (this.store.hasRuntimeFence()) throw new RequestError('Резервная копия недоступна, пока остановка процесса Pi не подтверждена.');
-    if (this.active.size || this.retiring.size || this.configuring.size || this.forks.size || this.rewinds.size || this.archivingChats.size || this.fileRewindBusy || this.listingModels || this.mcp.discovering || this.skillWrites.size ||
+    if (this.active.size || this.retiring.size || this.configuring.size || this.forks.size || this.rewinds.size || this.fileRewindBusy || this.listingModels || this.mcp.discovering || this.skillWrites.size ||
         this.checkJobs.size || this.preparingChecks.size || this.worktreeJob ||
         this.store.projectReverts.inProgress || this.store.hasBackupWork()) {
       throw new RequestError('Дождитесь завершения активных ходов и шагов схемы перед резервным копированием.');
@@ -922,25 +917,6 @@ export class Core {
     }
   }
 
-  private async changeShelf(request:Extract<ShelfRequest,{type:'workspace.shelf.change'}>):Promise<ShelfSnapshot>{
-    this.store.shelf.target(request);
-    if(request.kind!=='chat'||request.action!=='archive')return this.store.shelf.change(request);
-    const id=request.id;
-    if(this.store.shelf.archived('chat',id))return this.store.shelf.list();
-    const previous=this.archivingChats.get(id);
-    if(previous)return previous;
-    if(this.active.has(id)||this.retiring.has(id)||this.configuring.has(id)||this.forks.has(id)||this.rewinds.has(id)||
-      this.store.blocked(id)||this.store.chatRewinds.needsRecovery(id)||this.store.queued(id)) {
-      throw new RequestError('Сначала завершите, остановите или проверьте состояние чата.');
-    }
-    const done=(async()=>{
-      if(!await this.discardSession(id))throw new RequestError('Не удалось подтвердить остановку Pi.');
-      if(this.stopping)throw new RequestError('Рабочее пространство закрывается.');
-      return this.store.shelf.change(request);
-    })().finally(()=>this.archivingChats.delete(id));
-    this.archivingChats.set(id,done);
-    return done;
-  }
 
   private rewindReady(conversationId:string):void {
     this.requireInteractiveChat(conversationId);
@@ -1217,8 +1193,8 @@ export class Core {
 
   private requireInteractiveChat(conversationId: string): void {
     if(this.store.memory.unresolved(conversationId))throw new RequestError('Требуется сверка файлов после прерванной очистки.');
-    if(this.store.shelf.archived('chat',conversationId)||this.archivingChats.has(conversationId))
-      throw new RequestError('Чат в архиве или убирается из списка.');
+    if(this.store.shelf.deleted(conversationId))
+      throw new RequestError('Чат удалён.');
     if(this.rewinds.has(conversationId))throw new RequestError('Дождитесь подтверждения возврата истории.');
     if(this.store.chatRewinds.needsRecovery(conversationId))throw new RequestError('Файловый возврат этого чата требует сверки. История сохранена; не повторяйте операцию.');
     const conversation = this.store.conversation(conversationId);
@@ -1379,7 +1355,7 @@ export class Core {
   }
 
   private pump(conversationId: string): void {
-    if (this.stopping || this.backup || this.fileRewindBusy || this.store.shelf.archived('chat',conversationId) || this.archivingChats.has(conversationId) || this.store.chatRewinds.needsRecovery(conversationId) ||
+    if (this.stopping || this.backup || this.fileRewindBusy || this.store.shelf.deleted(conversationId) || this.store.chatRewinds.needsRecovery(conversationId) ||
         this.active.has(conversationId) || this.configuring.has(conversationId) || this.retiring.has(conversationId) || this.forks.has(conversationId) || this.rewinds.has(conversationId) || this.store.blocked(conversationId) || this.store.configDispatchDeferred(conversationId)) return;
     const queued = this.store.queued(conversationId);
     if (!queued) return;

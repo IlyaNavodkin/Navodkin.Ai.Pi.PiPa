@@ -1,3 +1,4 @@
+import { Icon } from './ui/lucide'
 import { useEffect, useRef, useState } from 'react'
 import { Button, Modal, NativeSelect, TextInput } from '@mantine/core'
 import type { Conversation, Project } from '../../../packages/contracts'
@@ -43,7 +44,7 @@ interface Props {
   onRename(chat: Conversation): void
   onMemory?(id:string):void
   shelf: ReadonlyMap<string,ShelfEntry>
-  onShelf(chat: Conversation, action: 'pin'|'unpin'|'archive'): void
+  onShelf(chat: Conversation, action: 'pin'|'unpin'|'delete'): void
 }
 
 async function loadGroups(projectId: string): Promise<ChatGroupState> {
@@ -155,8 +156,8 @@ export function ProjectChatList({ project, conversations, attention, currentChat
       onPin={!managed?()=>onShelf(chat,info?.pinned?'unpin':'pin'):undefined}
       onRename={!managed?()=>onRename(chat):undefined}
       onMemory={onMemory?()=>onMemory(chat.id):undefined}
-      archiveDisabled={Boolean(chat.runtimeBlocked||chat.rewindRecovery)||status?.tone==='active'||status?.tone==='waiting'}
-      onArchive={!managed?()=>onShelf(chat,'archive'):undefined}>
+      deleteDisabled={Boolean(chat.runtimeBlocked||chat.rewindRecovery)||status?.tone==='active'||status?.tone==='waiting'}
+      onDelete={!managed?()=>onShelf(chat,'delete'):undefined}>
       {names.length>0&&<Button className="button button-small button-quiet chat-group-icon" variant="default" disabled={disabled||readFailed}
         aria-label={labels.moveNamed(chat.title)} title={labels.moveNamed(chat.title)}
         onClick={()=>start({kind:'move',chat,groupId:placement?.groupId??null,version:placement?.version??0})}>
@@ -187,7 +188,7 @@ export function ProjectChatList({ project, conversations, attention, currentChat
                 if (expanded) setCollapsed(previous => new Set([...previous, group.id]))
                 else expand(group.id)
               }}>
-              <span className="row-icon" aria-hidden="true">{expanded ? '▾' : '▸'}</span><span>{group.name}</span>
+              <span className="row-icon" aria-hidden="true"><Icon name={expanded?'chevron-down':'chevron-right'} size={14}/></span><span>{group.name}</span>
             </button>
             <Button className="button button-small button-quiet chat-group-icon" variant="default" disabled={disabled || readFailed}
               aria-label={labels.renameNamed(group.name)} title={labels.renameNamed(group.name)} onClick={() => start({ kind: 'rename', group })}>

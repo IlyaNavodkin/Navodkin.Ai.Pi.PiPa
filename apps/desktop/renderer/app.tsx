@@ -222,9 +222,7 @@ export function App() {
     mark();window.addEventListener('focus',mark)
     return()=>window.removeEventListener('focus',mark)
   },[screen,openRun])
-  const { projects, conversations: allConversations, turns: allTurns, modeChanges } = workspace.snapshot
-  const conversations=useMemo(()=>allConversations.filter(chat=>!shelf.get(shelfKey('chat',chat.id))?.archived),[allConversations,shelf])
-  const turns=useMemo(()=>allTurns.filter(turn=>!shelf.get(shelfKey('chat',turn.conversationId))?.archived),[allTurns,shelf])
+  const {projects, conversations, turns, modeChanges}=workspace.snapshot
   const project = projectList.project
   const projectChats = conversations.filter((chat) => chat.projectId === project?.id)
   const conversation = projectChats.find((item) => item.id === projectList.conversationId) ??
@@ -282,9 +280,8 @@ export function App() {
     if(item.screen==='chats'&&!item.chatId&&conversations.some(c=>
       c.projectId===item.projectId&&!c.managedWorkflowRunId&&!c.managedSubagentId))return false
     if(item.chatId && !conversations.some(c=>c.id===item.chatId&&c.projectId===item.projectId))return false
-    if(item.storage?.id && !allConversations.some(c=>c.id===item.storage?.id))return false
-    if(item.run && (shelf.get(shelfKey('run',item.run.runId))?.archived ||
-      !sessions.state.runs.some(run=>run.id===item.run?.runId && run.projectId===item.projectId)))return false
+    if(item.storage?.id && !conversations.some(c=>c.id===item.storage?.id))return false
+    if(item.run && !sessions.state.runs.some(run=>run.id===item.run?.runId && run.projectId===item.projectId))return false
     return true
   },item=>{
     navigationEpoch.current++
@@ -619,7 +616,7 @@ export function App() {
       projectName={screen==='chats'?project?.title:undefined}
       session={<SessionTitle current={screen==='chats'?conversation:undefined} chats={menuChats}
         allChats={conversations} agents={catalog.agents} questions={sessions.state.questions}
-        runs={sessions.state.runs.filter(run=>!shelf.get(shelfKey('run',run.id))?.archived)}
+        runs={sessions.state.runs}
         onRun={openWorkflowRun} onRequests={()=>selectScreen('requests')}
         onAgent={id=>{setSelectedAgent(id);selectScreen('agents')}}
         states={chatBadges} onSelect={selectConversation} disabled={!connected||navigationBusy}/>}
@@ -646,13 +643,19 @@ export function App() {
           onSelectChat={selectConversation} onSelectRun={(run:WorkflowRunSummary)=>{
             setSeen(previous=>markViewed(previous,shelfKey('run',run.id),runAttention(run)));openWorkflowRun(run.projectId,run.id)
           }}
-          onRefresh={sessions.refresh} onChange={async input=>{
-            await sessions.change(input)
-            if(input.action==='archive'&&input.kind==='run'&&runTarget?.runId===input.id)setRunTarget(undefined)
-            if(input.action==='restore'){
-              const fresh=await window.piPa.request({type:'snapshot',view:'shell'}) as Snapshot
+          onRefresh={sessions.refresh} onChange={sessions.change}
+          onDeleted={id=>{
+            sessions.refresh()
+            // Also reconcile a lost reply. Never resend a destructive request.
+            void window.piPa.request({type:'snapshot',view:'shell'}).then(result=>{
+              const fresh=result as Snapshot
+              if(fresh.conversations.some(chat=>chat.id===id))return
+              update({type:'deleted',id})
               update({type:'snapshot',snapshot:fresh})
-            }
+              setHistoryTarget(undefined)
+              const omit=<T,>(record:Record<string,T>)=>{const copy={...record};delete copy[id];return copy}
+              setDrafts(omit);setImages(omit);setAttachments(omit);setAnnotations(omit)
+            }).catch(failure=>setError(String(failure)))
           }}
         />
       }

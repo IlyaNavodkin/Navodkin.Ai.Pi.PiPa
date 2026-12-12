@@ -24,9 +24,7 @@
 }
 .pipa-model-open small {flex:none;font-size:.92em;color:var(--muted)}
 .pipa-model-popover .chat-settings {background:transparent;width:100%;display:flex;flex-direction:column;gap:7px}
-.pipa-model-popover .pp-model-head {margin:0;justify-content:center}
-.pipa-model-popover .pp-model-head span {margin:0}
-.pipa-model-popover .chat-settings-summary {grid-template-columns:repeat(2,minmax(0,1fr));font-size:11px;background:var(--pp-fill);padding:7px 10px;border-radius:9px}
+.pp-model-loading {display:flex;align-items:center;justify-content:center;gap:10px;min-height:96px;color:var(--muted)}
 .pipa-model-popover .chat-settings-actions {justify-content:space-between;align-items:center}
 .pipa-model-popover .chat-settings-actions .button-primary {border-radius:8px;padding-inline:14px}
 .pp-model-picker {min-width:0}

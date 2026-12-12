@@ -6,12 +6,9 @@
 .chat-heading .project-path {max-width:42cqi;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
 .chat-heading-status {flex-wrap:wrap}
 .main :where(button,summary,textarea,input,pre,select):focus-visible,.project-files :focus-visible {outline:2px solid var(--pipa-unread);outline-offset:2px}
-.pp-model-head,.pp-activity-strip {display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:space-between}
-.pp-model-head {font-size:.88rem;margin-block:2px 8px}
-.pp-model-head span,.pp-model-count {font-size:.75rem;color:var(--muted);margin:4px 0}
-.pp-model-head [data-ack=confirmed] {color:var(--pp-success)}
-.pp-model-head [data-ack=pending],.pp-ack[data-ack=pending] {color:var(--pipa-waiting)}
-.pp-model-head [data-ack=blocked],.pp-ack[data-ack=blocked] {color:var(--error)}
+.pp-activity-strip {display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:space-between}
+.pp-model-count {font-size:.75rem;color:var(--muted);margin:4px 0}
+.pp-ack[data-ack=blocked] {color:var(--error)}
 .pipa-model-popover {max-height:calc(100vh - 80px);overflow:auto}
 .pipa-model-catalog button strong {overflow-wrap:anywhere}
 .pipa-model-catalog button svg {margin-left:8px;color:var(--pipa-unread)}

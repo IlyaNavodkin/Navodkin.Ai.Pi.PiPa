@@ -260,14 +260,11 @@ button:disabled { cursor: default; opacity: .48; }
   border-radius: .5rem;
   background: var(--surface);
 }
-.chat-settings-summary, .chat-settings-fields {
+.chat-settings-fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
   gap: .5rem .75rem;
 }
-.chat-settings-summary { margin: 0; font-size: .82rem; }
-.chat-settings-summary dt { color: var(--muted); font-size: .75rem; }
-.chat-settings-summary dd { margin: 0; overflow-wrap: anywhere; }
 .chat-settings-status { margin: 0; color: var(--muted); font-size: .8rem; }
 .chat-settings-status.error-text { color: var(--error); }
 .chat-settings-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }

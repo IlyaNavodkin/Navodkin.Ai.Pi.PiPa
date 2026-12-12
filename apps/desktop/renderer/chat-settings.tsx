@@ -1,10 +1,10 @@
-import {configPhase,modelMatches} from './ui/chat-state'
+import {modelMatches} from './ui/chat-state'
 import { ThinkingSlider } from './ui/thinking-slider'
 import {Icon} from './ui/lucide'
-import { Button, TextInput } from '@mantine/core'
+import { Button, Loader, TextInput } from '@mantine/core'
 import { useRef, useState, type FormEvent } from 'react'
 import { configurationNeedsChoice, PI_THINKING_LEVELS, type Conversation, type PiModel } from '../../../packages/contracts'
-import { chatMessages, type ChatMessages } from './chat-messages'
+import { chatMessages } from './chat-messages'
 import { useInterfaceLocale } from './locale-provider'
 
 interface ModelPreference { model: string; thinking: string }
@@ -28,12 +28,6 @@ interface ChatSettingsProps {
 
 const thinkingLevels = ['default', ...PI_THINKING_LEVELS] as const
 
-function displayPreference(preference: ModelPreference | undefined, models: readonly PiModel[], labels: ChatMessages['settings']): string {
-  if (!preference?.model || preference.model === 'default') return labels.defaultModel
-  const model = models.find(item => item.id === preference.model)?.name ?? preference.model
-  const thinking = thinkingLevels.find(level => level === preference.thinking)
-  return thinking && thinking !== 'default' ? `${model} · ${labels.levels[thinking]}` : model
-}
 
 function levelsFor(model?:PiModel) {
   return thinkingLevels.filter(level=>level==='default'||(model?.thinkingLevels
@@ -54,12 +48,12 @@ export function ChatSettings({ conversation, source, connected, busy }: ChatSett
   const search=useRef<HTMLInputElement>(null)
   const slider=useRef<HTMLInputElement>(null)
   const ru=locale==='ru'
-  const phase=configPhase(conversation)
   const [error, setError] = useState<{ message?: string }>()
   const [saving, setSaving] = useState(false)
   const savingNow = useRef(false)
   const selectedModel = source.models.find(item => item.id === model)
-  const [catalogOpen,setCatalogOpen]=useState(!config)
+  const [expanded,setCatalogOpen]=useState(!config)
+  const catalogOpen = expanded || !selectedModel
   const levels=levelsFor(selectedModel)
   const levelSupported=levels.some(value=>value===thinking)
   const changed = !config || config.model !== model || config.thinking !== thinking
@@ -70,8 +64,6 @@ export function ChatSettings({ conversation, source, connected, busy }: ChatSett
   const restoreModel = applied && source.models.find(item => item.id === applied.model)
   const canRestore = canChange && needsChoice && restoreModel && applied &&
     levelsFor(restoreModel).some(level=>level===applied.thinking)
-  const pending = config !== undefined && (applied?.version !== config.version || applied.model !== config.model
-    || (config.thinking !== 'default' && applied.thinking !== config.thinking))
   const matches=modelMatches(source.models,query,model)
   const visibleModels=matches.slice(0,limit)
   const active=Math.max(0,Math.min(visibleModels.length-1,keyboard))
@@ -107,32 +99,22 @@ export function ChatSettings({ conversation, source, connected, busy }: ChatSett
     if (canSave) void submitPreference({ model, thinking }, needsChoice && !changed ? true : undefined)
   }
 
+  if (source.loading && !source.models.length) return (
+    <form className="chat-settings" aria-label={labels.form} aria-busy="true">
+      <div className="pp-model-loading" role="status"><Loader size="xs" color="gray"/>{labels.loading}</div>
+    </form>
+  )
+
   return (
     <form className="chat-settings" aria-label={labels.form} onSubmit={(event) => { void save(event) }}>
       <ThinkingSlider inputRef={slider} levels={levels} value={thinking} labels={labels}
         modelName={selectedModel?.name??(model||(ru?'Выберите модель':'Choose a model'))}
-        expanded={catalogOpen} onToggle={()=>setCatalogOpen(open=>!open)}
+        expanded={catalogOpen} onToggle={()=>setCatalogOpen(!catalogOpen)}
         disabled={!connected||saving||!selectedModel} onChange={setThinking}/>
-      {(config||applied||conversation.configState)&&<>
-      <header className="pp-model-head">
-        <span data-ack={phase}>{phase==='confirmed'?(ru?'Подтверждено Pi':'Confirmed by Pi'):phase==='pending'?(ru?'Применяется':'Pending'):
-          phase==='blocked'?(ru?'Проверьте настройки':'Check settings'):(ru?'По умолчанию':'Default')}</span>
-      </header>
-      <dl className="chat-settings-summary">
-        <div>
-          <dt>{labels.saved}</dt>
-          <dd>{displayPreference(effective, source.models, labels)}</dd>
-        </div>
-        <div>
-          <dt>{labels.applied}</dt>
-          <dd>{applied ? displayPreference(applied, source.models, labels) : labels.checking}</dd>
-        </div>
-      </dl>
-      </>}
-      {!levelSupported&&<p role="alert" className="chat-settings-status error-text">{thinking} · {labels.levelUnavailable}</p>}
-      {conversation.configState ? <p className={`chat-settings-status${needsChoice ? ' error-text' : ''}`} role={needsChoice ? 'alert' : 'status'}>
+      {selectedModel&&!levelSupported&&<p role="alert" className="chat-settings-status error-text">{thinking} · {labels.levelUnavailable}</p>}
+      {needsChoice && conversation.configState && <p className="chat-settings-status error-text" role="alert">
         {labels.configurationState[conversation.configState]}
-      </p> : pending && <p className="chat-settings-status" role="status">{labels.pending}</p>}
+      </p>}
       {catalogOpen&&<div className="pp-model-picker">
       <TextInput size="xs" maxLength={100} spellCheck={false} label={locale==='ru'?'Поиск моделей':'Search models'}
         placeholder={ru?'Название модели или провайдер':'Model name or provider'}
@@ -169,7 +151,7 @@ export function ChatSettings({ conversation, source, connected, busy }: ChatSett
             {ru?'Показать ещё':'Show more'} · {Math.min(40,matches.length-limit)}
           </button>}
           {!visibleModels.length&&query&&<p>{locale==='ru'?'Модели не найдены.':'No matching models.'}</p>}
-          {model&&!selectedModel&&<p>{labels.modelUnavailable}: {model}</p>}
+          {model&&!selectedModel&&!source.loading&&!source.error&&<p role="alert">{labels.modelUnavailable}</p>}
         </div>
       </div>
       </div>}

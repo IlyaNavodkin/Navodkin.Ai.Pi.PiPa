@@ -73,11 +73,10 @@ async function verifyApplied(page) {
   assert.deepEqual(conversation?.config, expected);
   assert.deepEqual(conversation?.appliedConfig, expected);
   const form = await openSettings(page);
-  const summary = form.locator('.chat-settings-summary');
-  const applied = summary.locator('dd').nth(1);
-  await applied.filter({ hasText: /R04 reasoning test model/ }).waitFor();
-  assert.equal(await summary.locator('dd').nth(0).textContent(), await applied.textContent());
-  assert.equal(await form.getByText('Ожидает применения перед следующим запросом Pi.', { exact: true }).count(), 0);
+  await form.locator('.pp-depth-head').filter({ hasText: /R04 reasoning test model/ }).waitFor();
+  const text = await form.innerText();
+  assert.equal(text.match(/R04 reasoning test model/g)?.length,1);
+  assert.doesNotMatch(text,/Сохранено|Последнее подтверждение|Подтверждено Pi|Ожидает применения/);
 }
 
 async function closeApp(app) {
@@ -116,11 +115,27 @@ async function main() {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] });
     }, project);
     await page.getByRole('button', { name: 'Открыть папку' }).click();
+    await page.setViewportSize({width:1920,height:1080});
     for (const title of ['Чат 1', 'Чат 2']) {
       await page.getByRole('button', { name: 'Новый чат' }).click();
       await page.getByRole('heading', { name: title, exact: true }).waitFor();
     }
     await openChat(page, 'Чат 1');
+    for (const pass of ['first', 'repeat']) {
+      const elapsed = await page.evaluate(async () => {
+        const start = performance.now();
+        document.querySelector('.pipa-model-open').click();
+        while (!document.querySelector('.chat-settings [data-model-id]')) {
+          if (document.querySelector('.chat-settings [role=alert]') || performance.now()-start>12000)
+            throw new Error(document.querySelector('.chat-settings')?.innerText || 'No model list');
+          await new Promise(requestAnimationFrame);
+        }
+        return Math.round(performance.now()-start);
+      });
+      console.log('Model picker', pass, elapsed, 'ms');
+      await page.keyboard.press('Escape');
+      await page.locator('.chat-settings').waitFor({state:'detached'});
+    }
     await prompt(page, fixture, 1, firstChat, fixtureModels.model, undefined);
 
     const form = await openSettings(page);
@@ -163,6 +178,14 @@ async function main() {
     app = undefined;
     const reopened = await launch();
     await openChat(reopened, firstChat);
+    const startup = await openSettings(reopened);
+    const loading = await startup.getAttribute('aria-busy');
+    if (loading === 'true') {
+      assert.equal(await startup.locator('[role=alert]').count(),0);
+    }
+    await verifyApplied(reopened);
+    await reopened.keyboard.press('Escape');
+    await startup.waitFor({state:'detached'});
     await historyRow(reopened, alternatePrompt).and(reopened.locator('[data-status="succeeded"]')).waitFor();
     const saved=historyRow(reopened,alternatePrompt).locator('[data-feed=thinking]');
     await saved.getByRole('button',{name:'Рассуждение Pi',exact:true}).click();

@@ -88,8 +88,8 @@ const ru = {
     cacheRead: (count: number) => `из кэша ${count}`, cacheWrite: (count: number) => `запись в кэш ${count}`,
   },
   settings: {
-    form: 'Настройки модели чата', saved: 'Сохранено', applied: 'Последнее подтверждение Pi', checking: 'Ожидает проверки Pi',
-    pending: 'Ожидает применения перед следующим запросом Pi.', model: 'Модель чата', thinking: 'Глубина рассуждения чата',
+    form: 'Настройки модели чата',
+    model: 'Модель чата', thinking: 'Глубина рассуждения чата',
     chooseModel: 'Выберите модель', defaultModel: 'Модель по умолчанию', modelUnavailable: 'недоступна', levelUnavailable: 'недоступно',
     loading: 'Загружаем доступные модели Pi…', noModels: 'Pi пока не вернул список доступных моделей.',
     busy: 'Сохранение доступно после завершения работы чата.', refresh: 'Обновить модели',
@@ -184,8 +184,8 @@ const en: typeof ru = {
     cacheRead: count => `cache read ${count}`, cacheWrite: count => `cache write ${count}`,
   },
   settings: {
-    form: 'Chat model settings', saved: 'Saved', applied: 'Last confirmed by Pi', checking: 'Waiting for Pi to verify',
-    pending: 'Will apply before the next Pi request.', model: 'Chat model', thinking: 'Chat reasoning level', chooseModel: 'Choose a model',
+    form: 'Chat model settings',
+    model: 'Chat model', thinking: 'Chat reasoning level', chooseModel: 'Choose a model',
     defaultModel: 'Default model', modelUnavailable: 'unavailable', levelUnavailable: 'unavailable',
     loading: 'Loading available Pi models…', noModels: 'Pi has not returned a list of available models.',
     busy: 'You can save settings when the chat is idle.', refresh: 'Refresh models',

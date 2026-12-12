@@ -58,14 +58,14 @@ const ProjectWorktreeDialog = lazy(() => import('./project-worktree.js').then(mo
 
 
 
-function useAgentCatalog(connected: boolean, showModels: boolean) {
+function useAgentCatalog(connected: boolean) {
   const [agents, setAgents] = useState<AgentDefinition[]>([])
   const [loadingAgents, setLoadingAgents] = useState(false)
   const [agentsError, setAgentsError] = useState<string>()
   const [models, setModels] = useState<PiModel[]>([])
-  const [loadingModels, setLoadingModels] = useState(false)
+  const [loadingModels, setLoadingModels] = useState(true)
   const [modelsError, setModelsError] = useState<string>()
-  const requestedModels = useRef(false)
+  const requestedModels = useRef<'idle'|'loading'|'done'>('idle')
 
   const refreshAgents = useCallback(async () => {
     setLoadingAgents(true)
@@ -78,26 +78,27 @@ function useAgentCatalog(connected: boolean, showModels: boolean) {
   }, [])
 
   const refreshModels = useCallback(async () => {
-    requestedModels.current = true
+    if (requestedModels.current === 'loading') return
+    requestedModels.current = 'loading'
     setLoadingModels(true)
     setModelsError(undefined)
     try {
       const { models } = await window.piPa.request({ type: 'pi.models.list' }) as { models: PiModel[] }
       setModels(models)
     } catch (failure) { setModelsError(ipcError(failure)) }
-    finally { setLoadingModels(false) }
+    finally { requestedModels.current = 'done'; setLoadingModels(false) }
   }, [])
 
   const ensureModels = useCallback(() => {
-    if (!requestedModels.current) void refreshModels()
+    if (requestedModels.current === 'idle') void refreshModels()
   }, [refreshModels])
 
   useEffect(() => {
     if (connected) void refreshAgents()
   }, [connected, refreshAgents])
   useEffect(() => {
-    if (connected && showModels) ensureModels()
-  }, [connected, showModels, ensureModels])
+    if (connected) ensureModels()
+  }, [connected, ensureModels])
 
   function apply(agent: AgentDefinition): AgentDefinition {
     setAgents(current => {
@@ -264,7 +265,7 @@ export function App() {
     }
     return data
   }, [turnsByChat,sessions.state.questions,conversations,seen,locale])
-  const catalog = useAgentCatalog(connected, screen === 'agents'||screen==='chats'&&chatTurns.some(turn=>turn.activity?.usage?.lastInput))
+  const catalog = useAgentCatalog(connected)
   const components = useComponentCheck(connected, catalog, () => selectScreen('settings'))
   const actualRevisions = useMemo(() => catalog.agents.flatMap(agent => [...agent.revisions].reverse()), [catalog.agents])
   const pinnedRevision = actualRevisions.find(revision => revision.id === conversation?.agentRevisionId)

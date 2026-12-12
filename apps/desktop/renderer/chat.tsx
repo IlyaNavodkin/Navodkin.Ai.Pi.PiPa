@@ -195,10 +195,6 @@ export function Chat(props: ChatProps) {
   const changingBinding=bindingPending===conversationId&&bindingPending!==undefined
   const latestUsage=props.turns.findLast(turn=>turn.activity?.usage)?.activity?.usage
   const phase=configPhase(props.conversation)
-  const modelStateLabel=phase==='confirmed'?(locale==='ru'?'Подтверждено Pi':'Confirmed by Pi'):
-    phase==='pending'?labels.settings.pending:phase==='blocked'?labels.settings.queuePaused:
-    latestUsage?.lastInput?(locale==='ru'?'Последний ответ, не подтверждение настроек':'Last reply, not a model acknowledgement'):
-    (locale==='ru'?'Настройки по умолчанию':'Default settings')
   const runningTools=currentTurn?.activity?.tools.filter(tool=>tool.status==='running')??[]
   const act=runningTools.at(-1)
   const runningCaption=act?.name==='browser_headless'?(locale==='ru'?'Pi проверяет страницу в фоне…':'Pi is inspecting a background page…'):
@@ -546,9 +542,9 @@ export function Chat(props: ChatProps) {
               <span className="pipa-composer-activity">{props.submitting?(locale==='ru'?'Отправка…':'Sending…'):waitingForAnswer?
                 (locale==='ru'?'Агент ждёт вашего ответа':'Agent is waiting for you'):running?runningCaption:labels.status.queued}</span>
             </div>}
-            {(phase==='blocked'||phase==='pending')&&<p className="pp-ack" data-ack={phase} role={phase==='blocked'?'alert':'status'}>
-              <Icon name={phase==='blocked'?'controls':'clock'} size={13}/>
-              {props.conversation?.configState?labels.settings.configurationState[props.conversation.configState]:modelStateLabel}
+            {phase==='blocked'&&<p className="pp-ack" data-ack={phase} role="alert">
+              <Icon name="controls" size={13}/>
+              {props.conversation?.configState?labels.settings.configurationState[props.conversation.configState]:labels.settings.queuePaused}
             </p>}
             <Annotations onEdit={!props.submitting?props.onEditAnnotation:undefined} annotations={props.annotations}
               onRemove={!props.submitting?props.onRemoveAnnotation:undefined} onOpenLink={props.onOpenLink}
@@ -622,7 +618,7 @@ export function Chat(props: ChatProps) {
                 <button type="button" className="pipa-quiet-action" disabled={drop.reading||paste.busy} onClick={()=>drop.picker.current?.click()}
                 aria-label={locale==='ru'?'Приложить файл':'Attach a file'} title={locale==='ru'?'Приложить файл':'Attach a file'}><Icon name="paperclip"/></button></>}
               {props.settings&&<Popover width="min(336px, calc(100vw - 32px))" transitionProps={{duration:0}} opened={settingsOpen} onChange={open=>{if(!open)setSettingsFor(undefined)}} position="top-start" withinPortal shadow="md">
-                <Popover.Target><button type="button" className="pipa-quiet-action pipa-model-open" aria-label={labels.openModelSettings} title={modelStateLabel} data-ack={phase}
+                <Popover.Target><button type="button" className="pipa-quiet-action pipa-model-open" aria-label={labels.openModelSettings} title={model?.name??labels.openModelSettings} data-ack={phase}
                   disabled={runtimeBlocked} onClick={e=>{
                     for(const popup of e.currentTarget.form?.querySelectorAll('details.pipa-toolbar-item[open]')??[])popup.removeAttribute('open')
                     void toggleSettings()

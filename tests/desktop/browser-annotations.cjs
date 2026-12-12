@@ -206,7 +206,7 @@ async function main(images){
     await attachSingle()
     await askComposer.getByRole('checkbox',{name:'Передать PNG модели'}).check()
     await textbox(askComposer,'Сообщение для Pi').fill('Now use this image')
-    assert.equal(await button(askComposer,'Режим отправки').isDisabled(),true)
+    assert.equal(await button(askComposer,'Режим отправки').count(),0)
     await button(askComposer,'В очередь').click()
     await page.locator('.pp-queue li').filter({hasText:'Now use this image'}).waitFor()
     assert.equal(provider.count,2)

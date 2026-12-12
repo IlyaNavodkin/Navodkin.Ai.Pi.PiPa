@@ -1,6 +1,5 @@
-import { countryFlag } from './flags.js'
 import { Menu } from '@mantine/core'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { AgentDefinition, Conversation } from '../../../../packages/contracts'
 import type { WorkflowRunSummary } from '../../../../packages/contracts/workflow-run'
 import type { HumanQuestion } from '../../../../packages/contracts/human-questions'
@@ -12,6 +11,7 @@ import { runExecution } from './workbench-state'
 
 type Summary = { tone: StatusTone; label: string }
 type Props = {
+  idleTitle: string
   current?: Conversation
   chats: readonly Conversation[]
   allChats: readonly Conversation[]
@@ -37,25 +37,7 @@ function useRotation(count:number, paused:boolean, key:string) {
   return index % Math.max(count,1)
 }
 
-function Pocket({agents,paused}:{agents:readonly AgentDefinition[];paused:boolean}) {
-  const rail=useRef<HTMLSpanElement>(null)
-  const [size,setSize]=useState(1)
-  useEffect(()=>{
-    const observer=new ResizeObserver(([entry])=>setSize(Math.max(1,Math.floor(entry.contentRect.width/52))))
-    observer.observe(rail.current!)
-    return ()=>observer.disconnect()
-  },[])
-  const page=useRotation(Math.ceil(agents.length/size),paused,agents.map(a=>a.id).join('|'))
-  return <span className="pp-pocket" ref={rail} aria-hidden="true">
-    {agents.slice(page*size,(page+1)*size).map(({id,draft},i)=>
-      <span className="pp-pal" key={id} style={{animationDelay:-i*.61+'s'}}>
-        <Mascot name={draft.name} avatar={draft.avatar} tone={draft.avatarTone} appearance={draft.appearance} active={!paused}/>
-        {i===0&&countryFlag?<i className="pp-flag"><img src={countryFlag} alt=""/></i>:<i>{['●','✦','♥'][i%3]}</i>}
-      </span>)}
-  </span>
-}
-
-export function SessionTitle({current,chats,allChats,states,agents,runs,questions,onSelect,onRun,onRequests,onAgent,disabled}:Props) {
+export function SessionTitle({idleTitle,current,chats,allChats,states,agents,runs,questions,onSelect,onRun,onRequests,onAgent,disabled}:Props) {
   const ru=useInterfaceLocale().locale==='ru'
   const [open,setOpen]=useState(false)
   const [hover,setHover]=useState(false)
@@ -82,12 +64,11 @@ export function SessionTitle({current,chats,allChats,states,agents,runs,question
   const question=pending[0]
   const notice=question ? (ru?'Вопрос':'Question')+(pending.length>1?' ×'+pending.length:'') : undefined
   const heading=notice ? notice+' · '+question.question : item ? item.kind+' · '+item.title : undefined
-  const fallback=current?label+' · '+current.title:(ru?'Сессии':'Sessions')
   const idle=ru?'Нет активных сессий':'No active sessions'
   return <Menu withinPortal position="bottom" width="min(360px, 90vw)" returnFocus opened={open} onChange={setOpen}>
     <Menu.Target>
       <button className="pp-session-title" type="button" disabled={disabled} data-paused={paused}
-        aria-label={heading??fallback} title={heading??(agents.length?idle+' · '+agents.map(a=>a.name).join(', '):fallback)}
+        aria-label={heading??((ru?'Сессии':'Sessions')+' · '+idleTitle)} title={heading??idleTitle}
         onMouseEnter={()=>setHover(true)} onMouseLeave={()=>setHover(false)}
         onFocus={()=>setFocused(true)} onBlur={()=>setFocused(false)}>
         {question ? <span className="pp-question" role="status"><Icon name="inbox" size={15}/><strong>{notice}</strong><bdi>{question.question}</bdi></span>
@@ -95,7 +76,7 @@ export function SessionTitle({current,chats,allChats,states,agents,runs,question
             <span className="pp-session-dot" data-tone={item.waiting?'waiting':'active'}/>
             <span className="pp-session-kind">{item.kind}</span><bdi>{item.title}</bdi>
           </span></span>
-          : agents.length ? <Pocket agents={agents} paused={paused}/> : <bdi>{current?.title??idle}</bdi>}
+          : <bdi className="pp-island-screen">{idleTitle}</bdi>}
         <Icon name="chevron-down" size={14}/>
       </button>
     </Menu.Target>

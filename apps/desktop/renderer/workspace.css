@@ -1,4 +1,4 @@
-.workspace { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100dvh; }
+.workspace { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100dvh; }
 .titlebar {
   /* Electron supplies the usable strip in CSS pixels, including left-side controls. */
   --fallback-left:0px;
@@ -19,7 +19,7 @@
   display:grid;
   grid-template-columns: minmax(0,calc((100vw - var(--island)) / 2 - var(--left) - 14px)) var(--island) minmax(0,1fr);
   align-items:center;
-  min-height:max(47px,env(titlebar-area-height,0px));
+  min-height:max(39px,env(titlebar-area-height,0px));
   padding:0 14px;
   app-region:drag;
   user-select:none;
@@ -31,7 +31,6 @@
 .pp-history button:hover:enabled {background:var(--pp-selected)}
 .pp-history button:first-child svg {transform:rotate(180deg)}
 .workbench-brand { display:flex; align-items:center; gap:8px; min-width:0; margin-right:52px; white-space:nowrap; }
-.product-name { font-weight:720; font-size:16px; letter-spacing:-.035em; }
 .brand-logo { flex:none; color:var(--text); }
 .brand-logo-hex { fill:var(--sidebar); stroke:currentColor; stroke-width:2; }
 .brand-logo-core { fill:currentColor; }
@@ -43,18 +42,18 @@
 .pp-system-notice { width:fit-content;max-width:100%;margin-inline:auto; padding:3px 0; }
 .pp-island {
   align-self:start; position:relative; isolation:isolate; display:flex; align-items:center; justify-content:space-between;
-  height:43px; padding:0 12px 2px 18px; background:var(--pp-island); gap:8px;
+  height:36px; padding:0 10px 1px 12px; background:var(--pp-island); gap:8px;
 }
 .pp-island::before,.pp-island::after {
-  content:""; position:absolute; inset-block:0; width:52px; pointer-events:none; background:inherit;
-  clip-path:path("M0 0 H52 V43 C25 43 29 0 0 0Z");
+  content:""; position:absolute; inset-block:0; width:42px; pointer-events:none; background:inherit;
+  clip-path:path("M0 0 H42 V36 C21 36 23 0 0 0Z");
 }
 .pp-island::before {right:calc(100% - .5px)}
 .pp-island::after {left:calc(100% - .5px);transform:scaleX(-1)}
 .pp-island-screen { flex:1; text-align:center; font-size:13px; font-weight:600; color:var(--text); }
 .pp-session-title {
   display:flex; align-items:center; justify-content:center; gap:8px; border:0; background:none; color:var(--text);
-  min-width:0; flex:1; height:32px; border-radius:12px; font-size:13px; font-weight:600; cursor:pointer;
+  min-width:0; flex:1; height:29px; border-radius:10px; font-size:13px; font-weight:600; cursor:pointer;
 }
 .pp-session-title:hover { background:var(--pipa-row-hover); }
 .pp-session-title bdi { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -62,23 +61,14 @@
 .pp-session-dot { flex:none; width:7px; height:7px; border-radius:50%; background:var(--muted); }
 .pp-session-dot[data-tone=active] {background:var(--pp-live);animation:pp-breathe 2.4s ease-in-out infinite}
 .pp-session-dot[data-tone=waiting] {background:var(--pp-wait)}
-.pp-ticker,.pp-pocket,.pp-ticker-line,.pp-pal,.pp-question {display:flex;align-items:center;justify-content:center;min-width:0;gap:6px}
-.pp-ticker,.pp-pocket,.pp-question {overflow:hidden;flex:1;height:100%}
+.pp-ticker,.pp-ticker-line,.pp-question {display:flex;align-items:center;justify-content:center;min-width:0;gap:6px}
+.pp-ticker,.pp-question {overflow:hidden;flex:1;height:100%}
 .pp-ticker-line {max-width:94%;padding:0 6px;animation:pp-scroll 6s ease-in-out infinite}
 .pp-question {color:var(--pp-wait)}
 .pp-question strong {white-space:nowrap}
-.pp-pal {animation:pp-hop 2.8s ease-in-out infinite;gap:2px}
-.pp-pal:nth-child(2n) {animation-direction:reverse;animation-duration:3.3s}
-.pp-pal i {color:var(--pp-blue);font:11px system-ui;animation:pp-bounce 1.4s ease infinite}
-.pp-pal:nth-child(3n+2) i {color:var(--pp-wait)}
-.pp-pal .pp-flag {border-inline-start:1px solid var(--muted);height:15px;transform:rotate(8deg);margin:0 2px 3px -3px}
-.pp-flag img {display:block;width:13px;border-radius:1px}
-.pp-pal:nth-child(3n) i {color:#dc75a4}
-.pp-pocket .pp-mascot,.pp-session-menu .pp-mascot {width:26px}
+.pp-session-menu .pp-mascot {width:26px}
 .pp-session-title[data-paused=true] * {animation-play-state:paused}
 .pp-session-title[data-paused=true] .pp-ticker-line {animation:none}
-@keyframes pp-hop {0%,100% {transform:translate(-5px,1px) rotate(-5deg)} 25%,75% {transform:translateY(-3px)} 50% {transform:translate(5px,1px) rotate(6deg)}}
-@keyframes pp-bounce {50% {transform:translateY(-5px) rotate(20deg)}}
 @keyframes pp-breathe {50% {box-shadow:0 0 0 5px color-mix(in srgb,var(--pp-live) 19%,transparent)}}
 @keyframes pp-scroll {0% {transform:translateX(-22px);opacity:0} 10% {opacity:1} 20% {transform:translateX(-4px)} 80% {transform:translateX(4px)} 91% {opacity:1} 100% {transform:translateX(22px);opacity:0}}
 @media (prefers-reduced-motion:reduce) {.pp-session-title * {animation:none!important}}
@@ -87,12 +77,12 @@
 @container window-title (max-width:950px) {
   .pp-title-row {grid-template-columns:80px minmax(0,1fr) 80px;padding-inline:8px}
   .workbench-brand {margin-right:0}
-  .workbench-brand .workbench-crumb,.pp-island::before,.pp-island::after {display:none}
+  .pp-island::before,.pp-island::after {display:none}
   .pp-island {border-radius:0 0 17px 17px;padding:0 8px;gap:4px;min-width:0}
 }
 @container window-title (max-width:590px) {
   .pp-title-row {grid-template-columns:34px minmax(0,1fr) 16px;padding-inline:6px}
-  .product-name,.pp-session-kind {display:none}
+  .pp-session-kind {display:none}
   .pp-island {padding-inline:4px;gap:2px}
   .pp-session-title {gap:3px;padding:0 2px;font-size:12px}
   .pp-history button,.pp-option {width:26px}
@@ -135,7 +125,6 @@
 .dock-resize::after { position:absolute; inset:calc(50% - 17px) 3px; content:''; background:var(--pipa-input); border-radius:3px; }
 .dock-resize:hover::after, .dock-resize:focus-visible::after { background: var(--accent); }
 .workspace[data-resizing] { cursor: ew-resize; user-select: none; }
-.workbench-status { display: flex; justify-content: space-between; gap: .5rem; min-height: 1.75rem; align-items: center; padding: .15rem .8rem; border-top: 1px solid var(--border); background: var(--sidebar); color: var(--muted); font-size: .77rem; }
 .status-dot { display: inline-block; width: .43rem; height: .43rem; margin-inline-end: .3rem; border-radius: 50%; background: var(--accent); vertical-align: .04rem; }
 .sr-only { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 

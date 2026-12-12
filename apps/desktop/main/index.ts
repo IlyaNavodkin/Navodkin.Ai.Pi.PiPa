@@ -65,7 +65,7 @@ function assertMainFrame(event: IpcMainInvokeEvent): BrowserWindow {
 }
 
 function titleBarOverlay(dark:boolean) {
-  return {height:47, color:dark?'#1a1b1e':'#ffffff', symbolColor:dark?'#f3f3f5':'#151619'}
+  return {height:39, color:dark?'#1a1b1e':'#ffffff', symbolColor:dark?'#f3f3f5':'#151619'}
 }
 
 async function userRegion(): Promise<string> {
@@ -90,7 +90,7 @@ async function openWindow(): Promise<void> {
     title: 'Pi Pa',
     titleBarStyle: 'hidden',
     ...(process.platform==='darwin'
-      ? {titleBarOverlay:true,trafficLightPosition:{x:14,y:16}}
+      ? {titleBarOverlay:true,trafficLightPosition:{x:14,y:12}}
       : {titleBarOverlay:titleBarOverlay(nativeTheme.shouldUseDarkColors)}),
     icon: join(__dirname, '../renderer/pi-pa.png'),
     width: 1340,

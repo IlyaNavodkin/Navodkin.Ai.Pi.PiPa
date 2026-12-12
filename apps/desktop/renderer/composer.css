@@ -1,6 +1,6 @@
 .pipa-composer-box{position:relative;max-width:760px;margin-inline:auto;padding:8px 11px;background:var(--pp-composer);
-  border:1px solid var(--border);border-radius:20px;box-shadow:var(--pp-shadow)}
-.pipa-composer-box:focus-within{border-color:var(--pipa-popover-border);box-shadow:var(--pp-shadow),0 0 0 2px var(--pipa-row-hover)}
+  border:0;border-radius:20px;box-shadow:var(--pp-shadow)}
+.pipa-composer-box:focus-within{box-shadow:var(--pp-shadow),0 3px 20px var(--pipa-row-hover)}
 .pipa-composer-box textarea{background:transparent!important;border:0!important;padding:.5rem .15rem;min-height:3.15rem;color:var(--text);
   outline:0!important;box-shadow:none!important;font-size:14px;line-height:1.5}
 .pipa-composer-activity{color:var(--muted);margin:.05rem .15rem;font-size:.78rem}

@@ -22,7 +22,6 @@ interface WorkspaceLayoutProps {
   onBack?: () => void
   onForward?: () => void
   session?: ReactNode
-  projectName?: string
   warning?: ReactNode
   children: ReactNode
 }
@@ -54,7 +53,7 @@ function readLayout(): Layout {
   }
 }
 
-export function WorkspaceLayout({ navigation, context, contextHost, contextOpenRequest, contextTitle, screenName, settingsOpen, editingAgent, onBack, onForward, session, projectName, warning, children }: WorkspaceLayoutProps) {
+export function WorkspaceLayout({ navigation, context, contextHost, contextOpenRequest, contextTitle, screenName, settingsOpen, editingAgent, onBack, onForward, session, warning, children }: WorkspaceLayoutProps) {
   const { locale, text: { layout: labels } } = useInterfaceLocale()
   const [layout, setLayout] = useState(readLayout)
   const [width, setWidth] = useState(() => window.innerWidth)
@@ -208,10 +207,7 @@ export function WorkspaceLayout({ navigation, context, contextHost, contextOpenR
       }}>
       <header className="titlebar" data-platform={window.piPa?.platform}>
         <div className="pp-title-row">
-          <div className="workbench-brand">
-            <BrandLogo/><span className="product-name">Pi Pa</span>
-            {projectName&&<bdi className="workbench-crumb" title={projectName}>{projectName}</bdi>}
-          </div>
+          <div className="workbench-brand"><BrandLogo size={19}/></div>
           <div className="pp-island">
             <div className="pp-history" role="group" aria-label={locale==='ru'?'История переходов':'Workspace history'}>
               <button type="button" disabled={!onBack} onClick={()=>onBack&&visit(onBack)}
@@ -229,17 +225,13 @@ export function WorkspaceLayout({ navigation, context, contextHost, contextOpenR
             <ThemeSwitch />
           </div>
         </div>
+        {storageFailed&&<div className="pp-system-notice" role="alert">{labels.saveLayoutFailed}</div>}
         {warning&&<div className="pp-system-notice">{warning}</div>}
       </header>
       <div className="workspace-grid" style={sizing}>
         {[panel('left'), panel('right')]}
         <div className="workspace-stage" inert={!!expanded} style={expanded?{visibility:'hidden'}:undefined}>{children}</div>
       </div>
-      <footer className="workbench-status">
-        <span><span className="status-dot" /> {labels.workspace}</span>
-        {storageFailed && <span role="alert">{labels.saveLayoutFailed}</span>}
-        <span>{labels.localProfile}</span>
-      </footer>
     </div>
   )
 }

@@ -12,7 +12,7 @@ import { AgentChatPicker } from './agent-chat-picker'
 import { appMessages } from './app-messages'
 import { createDraftAgent } from './agents/agent-config'
 import {useChatPages} from './use-chat-pages'
-import { Chat, type ChatForkState, type SupplementalSend } from './chat'
+import { Chat, type ChatForkState } from './chat'
 import { chatMessages } from './chat-messages'
 import { useInterfaceLocale } from './locale-provider'
 import { Sidebar, type WorkspaceScreen,type NavTab } from './sidebar'
@@ -401,7 +401,7 @@ export function App() {
     }
   }
 
-  async function sendMessage(supplement?: SupplementalSend): Promise<void> {
+  async function sendMessage(): Promise<void> {
     if (!connected || !project || conversation?.managedWorkflowRunId || conversation?.managedSubagentId ||
         draft.trim().length === 0 || sending.current || creatingChat.current || (conversationId && forkLocks(conversationId))) return
     if(chatAnnotations.some(a=>!a.mark&&!a.note.trim())){setError(locale==='ru'?'Заполните или удалите пустую аннотацию.':'Fill in or remove the empty annotation.');return}
@@ -420,7 +420,7 @@ export function App() {
         ...(chatFiles.length ? { fileAttachments: chatFiles } : {}),
         ...(chatImage ? { image:chatImage } : {}),
       }
-      await window.piPa.request(supplement ? { ...request, ...supplement } : request)
+      await window.piPa.request(request)
       setDrafts((existing) => existing[target] === draft ? { ...existing, [target]: '' } : existing)
       setAttachments(existing => ({ ...existing, [target]: (existing[target] ?? []).filter(item => !chatFiles.includes(item)) }))
       if(chatImage)setImages(existing=>existing[target]===chatImage?{...existing,[target]:undefined}:existing)
@@ -608,14 +608,15 @@ export function App() {
         } : undefined
       } />
 
+  const screenName=storage?(locale==='ru'?'Память чатов':'Chat storage'):text.sidebar.screens[screen]
+  const idleTitle=screen==='chats'||screen==='runs'||screen==='workflows'?project?.title??screenName:screenName
   return (
     <WorkspaceLayout
-      screenName={storage?(locale==='ru'?'Память чатов':'Chat storage'):text.sidebar.screens[screen]}
+      screenName={screenName}
       settingsOpen={inSettings(screen)} editingAgent={screen==='agents'}
       onBack={connected&&!navigationBusy?visits.back:undefined}
       onForward={connected&&!navigationBusy?visits.forward:undefined}
-      projectName={screen==='chats'?project?.title:undefined}
-      session={<SessionTitle current={screen==='chats'?conversation:undefined} chats={menuChats}
+      session={<SessionTitle idleTitle={idleTitle} current={screen==='chats'?conversation:undefined} chats={menuChats}
         allChats={conversations} agents={catalog.agents} questions={sessions.state.questions}
         runs={sessions.state.runs}
         onRun={openWorkflowRun} onRequests={()=>selectScreen('requests')}
@@ -749,8 +750,7 @@ export function App() {
           viewportRef={visits.viewport} readingPosition={readingPosition}
           highlightTurnId={historyTarget?.turnId}
           agentLabel={pinnedRevision ? `${pinnedRevision.name} · v${pinnedRevision.number}` : conversation?.agentRevisionId ? chatMessages[locale].pinnedRevision : undefined}
-          onOpenQuestions={connected && (genericWork||pinnedRevision?.settings.piTools.includes(ASK_HUMAN_CAPABILITY))
-            ? () => selectScreen('requests') : undefined}
+          canAskHuman={genericWork||pinnedRevision?.settings.piTools.includes(ASK_HUMAN_CAPABILITY)}
           onOpenWorkflowBrowser={connected && workflowBrowser && conversationId
             ? () => setBrowserRequest({ conversationId, sequence: ++browserRequestSequence.current }) : undefined}
           turns={chatTurns}
@@ -829,7 +829,7 @@ export function App() {
           onDraftChange={(value) => {
             if (draftKey) setDrafts((existing) => ({ ...existing, [draftKey]: value }))
           }}
-          onSend={(supplement) => { void sendMessage(supplement) }}
+          onSend={() => { void sendMessage() }}
           onAbort={(turnId, onlyQueued) => { void abortTurn(turnId, onlyQueued) }}
           onChangeMode={changeChatMode}
           onCompact={compactConversation}

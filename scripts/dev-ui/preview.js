@@ -203,6 +203,6 @@ if (!window.piPa) {
     copyMessageText:async text => { await navigator.clipboard.writeText(text); return true },
   }
   const styles = document.createElement('style')
-  styles.textContent = '.workbench-status::before { content:"Демо UI · без подключения к Pi"; order:1; font-weight:600 } .workbench-status > span:last-child { display:none }'
+  styles.textContent = '.workbench-brand::after { content:"Демо"; font-size:11px; color:var(--muted); background:var(--pp-fill); border-radius:6px; padding:2px 5px } @media(max-width:780px){.workbench-brand::after{display:none}}'
   document.head.append(styles)
 }

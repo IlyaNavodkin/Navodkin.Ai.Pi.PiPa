@@ -12,7 +12,7 @@ import {DraftImage,SavedImage,useImagePaste} from './chat-image'
 import type {ChatImage} from '../../../packages/contracts/chat-image'
 import {MAX_ANNOTATION_NOTE} from '../../../packages/contracts/browser'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type RefObject } from 'react'
-import { Button, Checkbox, Menu,Popover,Textarea } from '@mantine/core'
+import { Button, Checkbox, Popover,Textarea } from '@mantine/core'
 import { configurationNeedsChoice, type AgentDefinition,type AgentSettings,type Conversation, type ConversationMode, type ConversationModeChange, type Project, type Turn } from '../../../packages/contracts'
 import {AgentSwitcher} from './agent-switcher'
 import type { BrowserAnnotation } from '../../../packages/contracts/browser'
@@ -37,20 +37,13 @@ import { StatusBadge, type StatusTone } from './ui/status-badge'
 import { classifyTool, nearEnd } from './ui/workbench-state'
 
 const transcriptCopy = {
-  ru: { new:'Новое', latest:'К последнему', draft:'В черновик', replace:'Заменить текст текущего черновика?', confirm:'Заменить',
-    cancel:'Отмена', draftOnly:'Только текст: история, файлы и выполненные действия не меняются.', limited:'Показано начало очень длинного сообщения.',
+  ru: { new:'Новое', latest:'К последнему', limited:'Показано начало очень длинного сообщения.',
     openSource:'Открыть источник', read:'Чтение', change:'Изменение', command:'Команда', browser:'Браузер', question:'Вопрос', delegation:'Делегирование',
     external:'Внешний инструмент', other:'Инструмент' },
-  en: { new:'New', latest:'Jump to latest', draft:'Use in draft', replace:'Replace the current draft text?', confirm:'Replace',
-    cancel:'Cancel', draftOnly:'Text only. History, files and completed actions do not change.', limited:'Only the start of this long message is shown.',
+  en: { new:'New', latest:'Jump to latest', limited:'Only the start of this long message is shown.',
     openSource:'Open source', read:'Inspection', change:'Change', command:'Command', browser:'Browser', question:'Question', delegation:'Delegation',
     external:'External tool', other:'Tool' },
 } as const
-
-export interface SupplementalSend {
-  inputMode: NonNullable<Turn['inputMode']>
-  targetTurnId: string
-}
 
 export type ChatForkState =
   | { status: 'pending'; action: 'create' | 'open' }
@@ -106,13 +99,13 @@ interface ChatProps {
   submitting: boolean
   aborting: boolean
   onDraftChange(value: string): void
-  onSend(supplement?: SupplementalSend): void
+  onSend(): void
   onAbort(turnId: string, onlyQueued?: true): void
   onCompact?(conversationId: string): Promise<void>
   fork?: ChatForkState
   onFork?: () => void
   onReload?: () => void
-  onOpenQuestions?: () => void
+  canAskHuman?: boolean
   onOpenWorkflowBrowser?: () => void
   onReturnToRun?: () => void
 }
@@ -128,8 +121,7 @@ export function Chat(props: ChatProps) {
   const [away, setAway] = useState(false)
   const [rewind, setRewind] = useState<{ chatId:string;turn:Turn }>()
   const [rewindBusy,setRewindBusy]=useState(false)
-  const [rewound,setRewound]=useState<{chatId:string;message:string;recoveryPath?:string}>()
-  const [draftRestore, setDraftRestore] = useState<{ chatId: string; text: string }>()
+  const [rewound,setRewound]=useState<{chatId:string;recoveryPath?:string}>()
   const anchorEntered = useRef<string>(undefined)
   const unreadMarker = useRef<HTMLDivElement>(null)
   const composerInput = useRef<HTMLTextAreaElement>(null)
@@ -141,7 +133,6 @@ export function Chat(props: ChatProps) {
   const placedUnread=useRef<string|undefined>(undefined)
   const searchTarget = useRef<HTMLLIElement>(null)
   const followLatest = useRef(true)
-  const [sendSelection, setSendSelection] = useState<SupplementalSend & { conversationId: string }>()
   const [settingsFor, setSettingsFor] = useState<string>()
   const [bindingPending,setBindingPending]=useState<string>()
   const bindingLock=useRef(false)
@@ -177,17 +168,13 @@ export function Chat(props: ChatProps) {
   const rewindRecovery=props.conversation?.rewindRecovery
   const interrupted = Boolean(rewindRecovery) || runtimeBlocked || props.turns.some((turn) => turn.status === 'interrupted')
   const running = currentTurn?.status === 'running' && !currentTurn.operation && props.connected && !interrupted && !managed
-  const questions = useHumanQuestions(Boolean(props.onOpenQuestions && running && conversationId), conversationId)
+  const questions = useHumanQuestions(Boolean(props.canAskHuman && running && conversationId), conversationId)
   const waitingForAnswer = questions.questions?.some(question => question.turnId === currentTurn?.id && question.status === 'pending')
   const pendingSupplement = props.turns.some((turn) => turn.inputMode && (
     turn.status === 'queued' || turn.status === 'running' || turn.status === 'cancelling'
   ))
-  const targetTurnId = running && !props.aborting && !pendingSupplement ? currentTurn.id : undefined
   const sharedMarks=props.annotations?.filter(a=>a.sendImage).length??0
   const hasImages=!!props.image||sharedMarks>0
-  const selectedMode = !hasImages && sendSelection?.conversationId === conversationId && sendSelection?.targetTurnId === targetTurnId
-    ? sendSelection?.inputMode
-    : undefined
   const forkLocksSource = props.fork?.status === 'pending' || props.fork?.status === 'retry'
   const changingMode = Boolean(conversationId && modePending === conversationId)
   const modeDisabled = bindingPending!==undefined || !props.connected || managed || interrupted || configPaused || !!currentTurn || pendingSupplement || compactSending ||
@@ -235,10 +222,6 @@ export function Chat(props: ChatProps) {
   }
 
   useLayoutEffect(() => {
-    setSendSelection(undefined)
-  }, [conversationId, targetTurnId])
-
-  useLayoutEffect(() => {
     setRewind(undefined)
     setRewindBusy(false)
     setRewound(undefined)
@@ -248,7 +231,6 @@ export function Chat(props: ChatProps) {
     followLatest.current = true
     setUnreadAnchor(undefined)
     setAway(false)
-    setDraftRestore(undefined)
     setSettingsFor(current=>current===conversationId?current:undefined)
     setCompactOpen(false)
     setCompactError(undefined)
@@ -343,22 +325,11 @@ export function Chat(props: ChatProps) {
     props.onViewLatest?.()
   }
 
-  function restoreText(text: string, confirmed = false) {
-    if (!conversationId || !props.connected || managed || interrupted || props.submitting) return
-    if (!confirmed && props.draft.trim() && props.draft !== text) {
-      setDraftRestore({ chatId:conversationId, text })
-      return
-    }
-    props.onDraftChange(text)
-    setDraftRestore(undefined)
-    composerInput.current?.focus()
-  }
-
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!canSend) return
     for (const popup of event.currentTarget.querySelectorAll('details.pipa-toolbar-item[open]')) popup.removeAttribute('open')
-    props.onSend(selectedMode && targetTurnId ? { inputMode: selectedMode, targetTurnId } : undefined)
+    props.onSend()
   }
 
   async function changeMode(mode: ConversationMode): Promise<void> {
@@ -407,8 +378,6 @@ export function Chat(props: ChatProps) {
           {props.onReturnToRun && <Button className="button button-small" variant="default" onClick={props.onReturnToRun}>
             {locale === 'ru' ? 'К запуску' : 'Back to run'}
           </Button>}
-          {props.onOpenQuestions && !subagentChat && <Button className="button button-small" variant={waitingForAnswer ? 'filled' : 'default'}
-            onClick={props.onOpenQuestions}>{waitingForAnswer ? labels.question : labels.questions}</Button>}
           {props.onFork && !managed && <Button
             type="button" className="button button-small button-quiet" variant="default"
             disabled={!canFork}
@@ -437,9 +406,7 @@ export function Chat(props: ChatProps) {
         {props.error && <p className="app-error" role="alert">{props.error}</p>}
         {rewound?.chatId===conversationId && rewound && <p className="chat-settings-status" role="status">{rewindNotice(locale)}
           {rewound.recoveryPath&&<> {locale==='ru'?'Оригинал сохранён:':'Original saved:'} <bdi>{rewound.recoveryPath}</bdi></>}
-          {' '}<button type="button" className="pipa-text-button" disabled={!props.connected||props.submitting||interrupted}
-            title={words.draftOnly} onClick={()=>restoreText(rewound.message)}>
-            {locale==='ru'?'Редактировать текст реплики':'Edit message text'}</button></p>}
+        </p>}
         {compactError?.conversationId === conversationId && compactError &&
           <p className="app-error" role="alert">{compactError.message ?? labels.compact.error}</p>}
         {props.fork?.status === 'pending' && <p className="chat-settings-status" role="status">{
@@ -493,7 +460,6 @@ export function Chat(props: ChatProps) {
                 onRewind={props.onRewind && connectedEditable && conversationId ? turn=>{
                   setRewound(undefined);setRewind({chatId:conversationId,turn})
                 }:undefined}
-                onRestoreText={managed || interrupted || !props.connected || props.submitting ? undefined : restoreText}
               />
             ))}
             {virtual.range.after>0&&<li role="presentation" aria-hidden="true" className="pipa-feed-spacer" style={{height:virtual.range.after}}/>}
@@ -552,11 +518,6 @@ export function Chat(props: ChatProps) {
             {sharedMarks>0&&<p className={textOnly?'error-text':'chat-policy-caption'} role="status">{textOnly?
               (locale==='ru'?'Модель принимает только текст. Отключите передачу PNG или смените модель.':'Text-only model. Uncheck the PNGs or change models.'):
               (locale==='ru'?'Провайдер получит фрагменты PNG · ':'PNG crops for the provider · ')+sharedMarks}</p>}
-            {draftRestore && draftRestore.chatId === conversationId && <div className="pipa-draft-confirm">
-              <p>{words.replace} <small>{words.draftOnly}</small></p>
-              <button type="button" className="pipa-text-button" onClick={() => restoreText(draftRestore.text,true)}>{words.confirm}</button>
-              <button type="button" className="pipa-text-button" onClick={() => setDraftRestore(undefined)}>{words.cancel}</button>
-            </div>}
             <FileAttachments files={props.files} onOpen={props.onOpenAttachment} onRemove={props.onRemoveFile} />
             {drop.issue&&<p role="alert" className="error-text">{drop.issue}</p>}
             {drop.reading&&<p role="status">{locale==='ru'?'Чтение файла…':'Reading file…'}</p>}
@@ -661,25 +622,10 @@ export function Chat(props: ChatProps) {
                   </div>}
                 </div>
               </details>
-              {running&&<Menu position="top-end" withinPortal>
-                <Menu.Target>
-                  <button type="button" className="pipa-quiet-action" disabled={props.submitting||hasImages}
-                    aria-label={composer.sendMode} title={composer.sendMode+' · '+composer.modes[selectedMode??'queue']}>
-                    <Icon name={selectedMode?'send':'queue'} size={15}/>{selectedMode&&composer.modes[selectedMode]}<Icon name="chevron-down" size={12}/>
-                  </button>
-                </Menu.Target>
-                <Menu.Dropdown>{(['queue','steer','follow_up'] as const).map(mode=>
-                  <Menu.Item key={mode} disabled={mode!=='queue'&&!targetTurnId}
-                    rightSection={(selectedMode??'queue')===mode?<Icon name="check" size={14}/>:undefined}
-                    onClick={()=>setSendSelection(mode!=='queue'&&conversationId&&targetTurnId?{conversationId,targetTurnId,inputMode:mode}:undefined)}>
-                    {composer.modes[mode]}
-                  </Menu.Item>)}</Menu.Dropdown>
-              </Menu>}
-
               {currentTurn&&!currentTurn.operation&&currentTurn.status!=='queued'?<>
                 {props.draft.trim()&&<button type="submit" className="pipa-compose-send" disabled={!canSend}
-                  aria-label={composer.modes[selectedMode??'queue']} title={composer.modes[selectedMode??'queue']}>
-                  <Icon name={selectedMode?'send':'queue'} size={17}/></button>}
+                  aria-label={composer.modes.queue} title={composer.modes.queue}>
+                  <Icon name="queue" size={17}/></button>}
                 <button type="button" className="pipa-compose-stop" aria-label={composer.stop} title={composer.stop}
                   disabled={!props.connected||props.aborting||currentTurn.status==='cancelling'} onClick={()=>props.onAbort(currentTurn.id)}>
                   <Icon name="square" size={15}/>
@@ -692,19 +638,19 @@ export function Chat(props: ChatProps) {
       )}
       {rewind&&rewind.chatId===conversationId&&<ChatRewindDialog key={rewind.turn.id} conversationId={rewind.chatId} turn={rewind.turn}
         onClose={()=>setRewind(undefined)} onBusy={setRewindBusy} onApplied={result=>{
-          props.onRewind?.(result.event);setRewind(undefined);setRewound({chatId:rewind.chatId,message:rewind.turn.message,recoveryPath:result.recoveryPath});
+          props.onRewind?.(result.event);setRewind(undefined);setRewound({chatId:rewind.chatId,recoveryPath:result.recoveryPath});
           setUnreadAnchor(undefined);followLatest.current=true;setAway(false)
         }}/>}
     </main>
   )
 }
 
-function ChatTurn({ turn,virtualKey, activeAvatar, settings, feed, showPrompt, unreadMarker, searchTarget, onRestoreText, onOpenLink, onSource, onRewind, onOpenChild, onOpenAttachment }: {
+function ChatTurn({ turn,virtualKey, activeAvatar, settings, feed, showPrompt, unreadMarker, searchTarget, onOpenLink, onSource, onRewind, onOpenChild, onOpenAttachment }: {
   onOpenAttachment?(file:ProjectFileAttachment):void
   onSource?(source:BrowserAnnotation):void
   activeAvatar:boolean; settings?:AgentSettings
   turn: Turn; virtualKey:string;feed?:FeedEntry[]; showPrompt:boolean; onOpenChild?(entry:Extract<FeedEntry,{kind:'child'}>):void; unreadMarker?: RefObject<HTMLDivElement | null>; searchTarget?: RefObject<HTMLLIElement | null>
-  onRestoreText?(text: string): void; onOpenLink?(href: string): void; onRewind?(turn:Turn):void
+  onOpenLink?(href: string): void; onRewind?(turn:Turn):void
 }) {
   const { locale } = useInterfaceLocale()
   const labels = chatMessages[locale]
@@ -743,10 +689,7 @@ function ChatTurn({ turn,virtualKey, activeAvatar, settings, feed, showPrompt, u
                 <Icon name={turn.agentRevision?'agent':'chat'} size={12}/>
                 {turn.agentRevision?turn.agentRevision.name+' · v'+turn.agentRevision.number:'Pi'}
               </span>}
-              {onRestoreText && !turn.inputMode && tone !== 'active' && turn.message.trim() &&
-                <button type="button" className="pipa-text-button pipa-restore-text" title={words.draftOnly}
-                  onClick={() => onRestoreText(turn.message)}>{words.draft}</button>}
-              {onRewind && !turn.inputMode && turn.status==='succeeded' && <button type="button" className="pipa-text-button"
+              {onRewind && !turn.inputMode && turn.status==='succeeded' && <button type="button" className="pipa-text-button pipa-rewind-trigger"
                 disabled={!turn.rewindable} title={!turn.rewindable?(locale==='ru'?'Нет подтверждённой точки для старой реплики.':'No verified boundary for this message.'):undefined}
                 onClick={()=>onRewind(turn)}>{locale==='ru'?'Вернуться сюда':'Rewind here'}</button>}
             </div>

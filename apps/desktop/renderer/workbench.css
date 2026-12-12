@@ -89,11 +89,8 @@
 .pipa-action-feed li[data-action-group=change], .pipa-action-feed li[data-action-group=command] { border-inline-start-color: var(--focus-border); }
 .pipa-action-kind { display: flex; align-items: baseline; gap: .34rem; min-width: 0; flex-wrap: wrap; }
 .pipa-action-kind strong { color: var(--text); font-weight: 620; }
-.pipa-restore-text { margin-inline-start: auto; }
-.pipa-draft-confirm, .pipa-annotation-source { display: flex; gap: .34rem; align-items: center; justify-content: space-between; flex-wrap: wrap; }
-.pipa-draft-confirm { border: 1px solid var(--border); border-radius: .3rem; padding: .3rem .44rem; }
-.pipa-draft-confirm p { flex: 1 1 12rem; margin: 0; font-size: .82rem; }
-.pipa-draft-confirm small { display: block; color: var(--muted); }
+.pipa-rewind-trigger { margin-inline-start: auto; }
+.pipa-annotation-source { display: flex; gap: .34rem; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .pipa-status-badge[data-tone=done] .pipa-status-indicator { border-width: 0 1px 1px 0; border-radius: 0; transform: rotate(45deg); }
 .pipa-project-fold:disabled { opacity: .63; }
 .pipa-files-controls { flex-wrap: wrap; justify-content: flex-end; }

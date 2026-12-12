@@ -109,15 +109,9 @@ async function size(app,width,height){
     const jump=page.getByRole('button',{name:/К последнему/});
     await jump.click();
     await jump.waitFor({state:'hidden'});
-    const restore=history.getByRole('button',{name:'В черновик',exact:true});
-    await restore.click();
-    assert.equal(await input.inputValue(),'Fixture question');
-    await input.fill('Other prepared text');
-    await restore.click();
-    await page.locator('.pipa-draft-confirm').getByRole('button',{name:'Отмена',exact:true}).click();
-    assert.equal(await input.inputValue(),'Other prepared text');
-    assert.equal(fixture.count,1,'Restoring a draft sends nothing.');
-    await input.fill('');
+    assert.equal(await history.getByRole('button',{name:'В черновик',exact:true}).count(),0);
+    await history.getByRole('button',{name:'Вернуться сюда',exact:true}).waitFor();
+    assert.equal(fixture.count,1);
 
     const workflowId=randomUUID(),graph={name:'Synthetic review',nodes:[
       {id:'start',kind:'start',label:'Start',position:{x:0,y:0},detail:''},

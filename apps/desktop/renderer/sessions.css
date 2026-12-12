@@ -17,6 +17,8 @@
   border:0;max-height:34vh;overflow-y:auto;background:var(--surface);padding:5px;gap:1px;
   border-radius:12px;margin-top:8px;
 }
+:root[data-mantine-color-scheme=light] .pipa-session-sidebar .pipa-sidebar-foot {background:var(--pp-fill)}
+:root[data-mantine-color-scheme=light] .pipa-sidebar-foot .pipa-quiet-action:is(:hover,[aria-current=page]) {background:var(--surface)}
 .pipa-session-sidebar .pipa-sidebar-foot .pipa-quiet-action {min-height:30px;width:100%;padding-inline:9px;gap:10px;color:var(--text);border-radius:8px}
 .pipa-session-sidebar .pipa-sidebar-foot .pipa-quiet-action svg {color:var(--muted)}
 .pipa-session-sidebar .pipa-sidebar-foot .pipa-quiet-action[aria-current=page] {background:var(--pp-selected);box-shadow:var(--pp-control-shadow)}

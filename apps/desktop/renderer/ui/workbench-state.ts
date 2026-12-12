@@ -9,7 +9,9 @@ export type ReadMarks = Readonly<Record<string, string>>
 export function chatExecution(chat: Conversation, turns: readonly Turn[], pending: boolean): ExecutionBadge['key'] {
   if (chat.runtimeBlocked || chat.configState === 'rejected' || chat.configState === 'recovery_failed') return 'stopped'
   if (pending) return 'waiting'
-  if (turns.some(turn => turn.status === 'running' || turn.status === 'queued' || turn.status === 'cancelling')) return 'active'
+  if (turns.some(turn => turn.status === 'running' || turn.status === 'cancelling' ||
+    (turn.status === 'queued' && (!turn.queue?.paused || turn.queue.next)))) return 'active'
+  if (turns.some(turn => turn.status === 'queued' && turn.queue?.paused)) return 'stopped'
   const last = turns.at(-1)
   if (!last) return 'quiet'
   if (last.status === 'cancelled' || last.status === 'interrupted') return 'stopped'

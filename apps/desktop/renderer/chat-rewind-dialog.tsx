@@ -6,8 +6,8 @@ import { useInterfaceLocale } from './locale-provider'
 
 const messages={
   ru:{title:'Вернуться к реплике', description:'Выбранный запрос, его ответ и всё после них исчезнут из активной истории и контекста Pi. Копия старой истории останется в профиле. Действия не повторяются.',
-    count:(count:number)=>`Скрываемых записей чата: ${count}`, keep:'Только чат', keepHint:'Файлы и уже выполненные действия останутся как есть.',
-    restore:'Чат и файл', restoreHint:'Восстановить подтверждённую версию файла перед выбранной репликой.',
+    count:(count:number)=>`Скрываемых записей чата: ${count}`, keep:'Без отката изменений', keepHint:'Файлы и уже выполненные действия останутся как есть.',
+    restore:'С откатом изменений', restoreHint:'Восстановить подтверждённую версию файла перед выбранной репликой.',
     working:'Проверяем точку и файл…', previewError:'Не удалось получить подтверждённый предпросмотр.',
     apply:'Подтвердить возврат', check:'Проверить исход', applying:'Сверяем и применяем…', cancel:'Отмена', refresh:'Заново проверить',
     external:'Команды, браузер, MCP и внешние эффекты не откатываются.', available:'Поддерживаемое изменение:',
@@ -16,8 +16,8 @@ const messages={
     recovery:'Сначала проверьте предыдущий файловый возврат.', unknown:'Ответ Core не получен. Проверьте исход того же запроса, прежде чем начинать другой.',
     done:'Возврат выполнен. Это тот же чат.', original:'Сохранённый оригинал:'},
   en:{title:'Rewind to this message', description:'The selected request, its reply and everything after them leave the active history and Pi context. The old history stays in the profile. Actions are not replayed.',
-    count:(count:number)=>`Chat entries to archive: ${count}`, keep:'Chat only', keepHint:'Keep files and completed actions as they are.',
-    restore:'Chat and file', restoreHint:'Restore the verified file version from before the selected request.',
+    count:(count:number)=>`Chat entries to archive: ${count}`, keep:'Keep file changes', keepHint:'Keep files and completed actions as they are.',
+    restore:'Revert file changes', restoreHint:'Restore the verified file version from before the selected request.',
     working:'Checking the point and file…', previewError:'The preview could not be verified.', apply:'Confirm rewind', check:'Check result',
     applying:'Verifying and applying…', cancel:'Cancel', refresh:'Refresh preview',
     external:'Commands, browser actions, MCP and external effects are not undone.', available:'Supported change:',

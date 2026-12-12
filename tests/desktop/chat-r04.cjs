@@ -18,9 +18,16 @@ function phase(page, row, state) {
 }
 
 async function submit(page, text, label, mode) {
-  if (mode) {
-    await page.getByRole('button', { name: 'Режим отправки' }).click();
-    await page.getByRole('menuitem', {name:label,exact:true}).click();
+  assert.equal(await page.getByRole('button',{name:'Режим отправки'}).count(),0);
+  // Supplementary input remains a Core API for existing clients. The composer always queues.
+  if(mode==='steer'||mode==='follow_up'){
+    await page.evaluate(async ({text,mode})=>{
+      const state=await window.piPa.request({type:'snapshot'})
+      const active=state.turns.find(t=>!t.inputMode&&t.status==='running')
+      await window.piPa.request({type:'turn.send',message:text,requestId:crypto.randomUUID(),
+        conversationId:active.conversationId,inputMode:mode,targetTurnId:active.id})
+    },{text,mode})
+    return
   }
   await page.getByRole('textbox', { name: 'Сообщение для Pi' }).fill(text);
   await page.getByRole('button', { name: label, exact: true }).click();
@@ -158,6 +165,10 @@ async function main() {
     assert.equal(fixture.count, 4, 'Restart must not submit another model request.');
     const queue=reopened.locator('.pp-queue');
     await queue.getByText('Продолжить').waitFor();
+    assert.equal(await reopened.locator('.pp-session-title bdi').textContent(),basename(project));
+    assert.equal(await reopened.locator('.workbench-status,.product-name,.pp-pocket,.pipa-restore-text').count(),0);
+    for(const selector of ['.pp-queue','.pipa-composer-box'])
+      assert.equal(await reopened.locator(selector).evaluate(node=>getComputedStyle(node).borderTopWidth),'0px');
     assert.deepEqual(await queue.locator('.pp-queue-text').allTextContents(),['Исправлено','Первый']);
     await queue.locator('li').last().getByRole('button',{name:'Отправить'}).click();
     const fifth=await fixture.waitFor(5);

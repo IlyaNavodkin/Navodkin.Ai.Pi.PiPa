@@ -57,11 +57,11 @@ async function createChats(page) {
   await picker.getByLabel('Ревизия для чата').selectOption({ label: `${agentName} · v1` });
   await picker.getByRole('button', { name: 'Создать чат', exact: true }).click();
   await page.getByRole('heading', { name: originBeforeSend, exact: true }).waitFor();
-  await page.getByRole('button', { name: 'Вопросы Pi', exact: true }).waitFor();
+  assert.equal(await page.getByRole('button',{name:'Вопросы Pi',exact:true}).count(),0);
   await page.getByRole('button', { name: 'Новый чат', exact: true }).click();
   await page.getByRole('heading', { name: parallelBeforeSend, exact: true }).waitFor();
   // The second chat is a regular Work session with questions enabled.
-  await page.getByRole('button', { name: 'Вопросы Pi', exact: true }).waitFor();
+  assert.equal(await page.getByRole('button',{name:'Вопросы Pi',exact:true}).count(),0);
 }
 
 function history(page) {

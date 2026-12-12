@@ -596,13 +596,13 @@ export function Chat(props: ChatProps) {
                 label={props.agentLabel} pending={changingBinding} disabled={modeDisabled||changingBinding}
                 loading={props.agentsLoading} error={props.agentsError} hasQueue={!!currentTurn||pendingSupplement}
                 onCatalog={props.onOpenAgents} onChoose={id=>{void bind(id)}}/>
-              <details name="pipa-compose-tools" className="pipa-toolbar-item pipa-mode-chooser"><summary>{labels.mode[props.conversation?.mode??'work']}<Icon name="chevron-down" size={13}/></summary>
+              <details name="pipa-compose-tools" className="pipa-toolbar-item pipa-mode-chooser"><summary><i aria-hidden="true" className="pp-mode-dot" data-mode={props.conversation?.mode??'work'}/>{labels.mode[props.conversation?.mode??'work']}<Icon name="chevron-down" size={13}/></summary>
                 <div className="pipa-toolbar-popup pipa-mode-popup">
           {props.onChangeMode && !managed && <div className="chat-mode" role="group" aria-label={labels.mode.label}>
             {(['work', 'ask'] as const).map(mode => <button type="button" className="chat-mode-option" key={mode}
               aria-pressed={(props.conversation?.mode ?? 'work') === mode} disabled={modeDisabled||changingBinding}
               title={modeDisabled ? labels.mode.busy : mode === 'ask' ? askHint : hints.work}
-              onClick={() => { void changeMode(mode) }}>{labels.mode[mode]}</button>)}
+              onClick={event => { event.currentTarget.closest('details')?.removeAttribute('open'); void changeMode(mode) }}><i aria-hidden="true" className="pp-mode-dot" data-mode={mode}/>{labels.mode[mode]}</button>)}
           </div>}
 
                   <p><strong>Ask</strong> — {askHint}</p>

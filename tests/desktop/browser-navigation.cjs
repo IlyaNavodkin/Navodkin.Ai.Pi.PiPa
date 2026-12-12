@@ -647,7 +647,7 @@ async function exerciseVisibility(app, page, fixture, site, browser, address, se
   assert.equal(await browser.getByRole('textbox',{name:'Адрес браузера',exact:true}).inputValue(),'');
   await page.locator('.pipa-mode-chooser > summary').click();
   await page.getByRole('button',{name:'Ask',exact:true}).click();
-  await page.getByRole('button',{name:'Ask',exact:true,pressed:true}).waitFor();
+  await page.locator('.pipa-mode-chooser summary .pp-mode-dot[data-mode=ask]').waitFor();
   const disabled = await conversation(page, fixture, 'PIPA_BROWSER_DISABLED', 'PIPA_BROWSER_NOT_AVAILABLE');
   assert.match((await disabled.tool('browser_find', { ...scoped(tabs), text: 'test' })).error, /Tool browser_find not found/);
   assert.match((await disabled.tool('browser_snapshot', scoped(tabs))).error, /Tool browser_snapshot not found/);

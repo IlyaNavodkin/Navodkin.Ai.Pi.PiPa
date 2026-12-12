@@ -87,3 +87,8 @@
 .pipa-capture-open img,.pipa-capture-full{display:block;max-width:100%;height:auto}
 .pipa-capture-open span{display:block;padding:.4rem}
 @media(max-width:580px){.pipa-audit-values{grid-template-columns:minmax(0,1fr)}}
+.pp-mode-dot {display:inline-block;flex:none;width:7px;height:7px;border-radius:50%;background:#92959d}
+.pp-mode-dot[data-mode=ask] {background:#42ba85}
+.pipa-mode-popup .chat-mode {gap:4px;padding:3px;border:0;border-radius:11px;background:var(--pp-fill)}
+.pipa-mode-popup .chat-mode-option {flex:1;display:flex;align-items:center;justify-content:center;gap:7px;padding:7px 10px;border-radius:8px}
+.pipa-mode-popup .chat-mode-option:is(:hover,[aria-pressed=true]) {color:var(--text);background:var(--pp-selected);box-shadow:var(--pp-control-shadow)}

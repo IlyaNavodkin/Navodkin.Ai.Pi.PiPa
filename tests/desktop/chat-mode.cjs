@@ -20,6 +20,7 @@ async function switchMode(page,mode){
   await modeGroup(page).getByRole('button',{name:mode,exact:true}).click();
 }
 async function waitMode(page,mode) {
+  await page.locator('.pipa-mode-chooser summary .pp-mode-dot[data-mode='+mode.toLowerCase()+']').waitFor();
   await page.waitForFunction(mode=>document.querySelector('[role="group"].chat-mode button[aria-pressed="true"]')?.textContent===mode,mode);
 }
 function envelope(call,{mode,tools,project}) {

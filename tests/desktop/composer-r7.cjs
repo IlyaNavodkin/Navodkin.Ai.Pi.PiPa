@@ -39,9 +39,8 @@ async function snapshot(page,name){
     await search.press('Escape');
     await composer.locator('.pipa-mode-chooser > summary').click();
     await composer.getByRole('button',{name:'Ask',exact:true}).click();
-    await composer.getByRole('button',{name:'Ask',exact:true,pressed:true}).waitFor();
+    await composer.locator('.pipa-mode-chooser summary .pp-mode-dot[data-mode=ask]').waitFor();
     assert.equal((await request(page,{type:'snapshot',view:'shell'})).conversations[0].id,source.id);
-    await composer.locator('.pipa-mode-chooser > summary').click();
     await input.fill('Fixture input');
     await composer.getByRole('button',{name:'Отправить',exact:true}).click();
     const call=await fixture.waitFor(1);

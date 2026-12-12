@@ -4,8 +4,14 @@ import {validMarkTarget,validNodePath,type MarkTarget} from '../../../packages/c
 import {captureError} from '../../../packages/contracts/capture-status'
 
 const highlightConfig={
-  showInfo:false,contentColor:{r:64,g:147,b:255,a:.34},borderColor:{r:91,g:167,b:255,a:.96},
-  paddingColor:{r:64,g:147,b:255,a:.23}
+  showInfo:true,showStyles:true,showAccessibilityInfo:true,colorFormat:'hex',contrastAlgorithm:'aa',
+  contentColor:{r:111,g:168,b:220,a:.66},
+  paddingColor:{r:147,g:196,b:125,a:.55},
+  borderColor:{r:255,g:229,b:153,a:.66},
+  marginColor:{r:246,g:178,b:107,a:.66},
+  eventTargetColor:{r:255,g:196,b:196,a:.66},
+  shapeColor:{r:96,g:82,b:177,a:.8},
+  shapeMarginColor:{r:96,g:82,b:127,a:.6}
 }
 
 // Runs in an isolated world. No text, form values, IDs or site scripts enter the selector.
@@ -85,6 +91,7 @@ export async function inspectElement(contents:WebContents,signal:AbortSignal){
     cdp.off('detach',cancel)
     if(!contents.isDestroyed()&&cdp.isAttached()){
       await cdp.sendCommand('Overlay.setInspectMode',{mode:'none',highlightConfig}).catch(()=>{})
+      await cdp.sendCommand('Overlay.hideHighlight').catch(()=>{})
       await cdp.sendCommand('Runtime.releaseObjectGroup',{objectGroup:'pi-pa-selection'}).catch(()=>{})
       if(owned&&!contents.isDestroyed()&&cdp.isAttached())cdp.detach()
     }

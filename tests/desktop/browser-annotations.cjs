@@ -2,12 +2,13 @@
 const assert=require('node:assert/strict')
 const {createServer}=require('node:http')
 const {once}=require('node:events')
-const {mkdir,mkdtemp,realpath,rm}=require('node:fs/promises')
+const {mkdir,mkdtemp,realpath,rm,writeFile}=require('node:fs/promises')
 const {tmpdir}=require('node:os')
-const {join,resolve}=require('node:path')
+const {join,resolve,dirname}=require('node:path')
 const {_electron}=require('playwright-core')
 const {createPiFixture}=require('../../spikes/pi/r04.cjs')
 const repo=resolve(__dirname,'../..')
+const packaged=process.argv[2]==='--app'?resolve(process.argv[3]):undefined
 const button=(context,name)=>context.getByRole('button',{name,exact:true})
 const textbox=(context,name)=>context.getByRole('textbox',{name,exact:true})
 
@@ -34,10 +35,10 @@ async function main(images){
     res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'})
     res.end('<!doctype html><title>'+(req.url==='/other'?'Other page':'Review page')+'</title>'+
       '<style>body{background:linear-gradient(135deg,#fff,#259);height:180vh;margin:0}button{padding:24px}</style>'+
-      '<h1>Review</h1><button>Apply</button><button>Cancel</button><main><div style="background:#098;height:55px;margin:12px" onclick="location.href=\'/other\'">Group</div><div style="background:#456;height:40px;margin:12px">Details</div></main>'+(req.url==='/live'?background:''))
+      '<h1>Review</h1><button>Apply</button><button>Cancel</button><main><div style="background:#098;height:55px;box-sizing:border-box;padding:8px;border:3px solid #123;margin:12px" onclick="location.href=\'/other\'">Group</div><div style="background:#456;height:40px;margin:12px">Details</div></main>'+(req.url==='/live'?background:''))
   })
   async function launch(){
-    app=await _electron.launch({executablePath:require('electron'),cwd:repo,args:[repo],
+    app=await _electron.launch({executablePath:packaged??require('electron'),cwd:packaged?dirname(packaged):repo,args:packaged?[]:[repo],
       env:{...provider.environment,PIPA_PROFILE_DIR:join(base,'profile')}})
     page=await require('./workflow-window.cjs')(app)
     if(process.env.PIPA_ANNOTATION_COMPACT) {
@@ -231,27 +232,55 @@ async function main(images){
     }
     const inspect=button(browser(),'Выбрать элемент')
     const popup=browser().locator('.pp-element-note')
-    async function select(index){
+    async function select(index,checkHover=false){
       await inspect.click()
-      await app.evaluate(async ({BrowserWindow},index)=>{
+      const hover=await app.evaluate(async ({BrowserWindow},{index,checkHover,save})=>{
         const view=BrowserWindow.getAllWindows()[0].contentView.children.find(v=>v.webContents?.getTitle()==='Review page')
         const wc=view.webContents
         for(let i=0;i<80&&!wc.debugger.isAttached();i++)await new Promise(r=>setTimeout(r,25))
         await new Promise(r=>setTimeout(r,120))
         const point=await wc.executeJavaScript('(()=>{window.scrollTo(0,90);const b=document.querySelectorAll("main div")['+index+'].getBoundingClientRect();return {x:Math.round(b.left+30),y:Math.round(b.top+16)}})()')
         wc.sendInputEvent({type:'mouseMove',...point})
-        await new Promise(r=>setTimeout(r,80))
+        await new Promise(r=>setTimeout(r,180))
+        let result
+        if(checkHover){
+          // Sample the rendered Chromium layer, not just the configuration sent to CDP.
+          const image=await wc.capturePage()
+          const width=image.getSize().width,bitmap=image.toBitmap({scaleFactor:1})
+          const top=point.y-16
+          const pixel=(x,y)=>[...bitmap.subarray((y*width+x)*4,(y*width+x)*4+3)].reverse()
+          const center=Math.floor(width/2)
+          result={margin:pixel(center,top-5),padding:pixel(center,top+6),content:pixel(center,point.y),
+            info:pixel(145,top+135),top,
+            png:save?image.crop({x:0,y:0,width,height:Math.min(image.getSize().height,top+315)}).toPNG({scaleFactor:1}):null}
+        }
         for(const type of ['mouseDown','mouseUp'])wc.sendInputEvent({type,button:'left',clickCount:1,...point})
-      },index)
+        return result
+      },{index,checkHover,save:!!process.env.PIPA_ANNOTATION_SHOTS})
+      if(hover?.png)await writeFile(join(repo,'.npm-cache','browser-inspector.png'),Buffer.from(hover.png))
       await popup.waitFor()
       assert.equal(await popup.locator('code').textContent(),'body > main > div:nth-of-type('+(index+1)+')')
       const rect=await browser().locator('.pp-element-mark').boundingBox()
       assert.ok(Math.abs(rect.height-(index?40:55))<2)
+      if(hover){
+        assert.ok(hover.margin[0]>hover.margin[2]&&hover.padding[1]>hover.padding[2]&&hover.content[2]>hover.content[1])
+        const clean=await browser().locator('.pp-element-overlay img').evaluate(async(img,top)=>{
+          await img.decode()
+          const canvas=document.createElement('canvas')
+          canvas.width=img.naturalWidth;canvas.height=img.naturalHeight
+          const ctx=canvas.getContext('2d')
+          ctx.drawImage(img,0,0)
+          const rgb=(x,y)=>[...ctx.getImageData(x,y,1,1).data].slice(0,3)
+          return {content:rgb(Math.floor(canvas.width/2),top+16),info:rgb(145,top+135)}
+        },hover.top)
+        assert.deepEqual(clean.content,[0,153,136],'Overlay tint leaked into annotation')
+        assert.ok(hover.info.some((v,i)=>Math.abs(v-clean.info[i])>15),'Expected DevTools info panel below the box only while hovering')
+      }
     }
     await inspect.click()
     await page.keyboard.press('Escape')
     await page.waitForFunction(()=>document.querySelector('.pp-inspect').getAttribute('aria-pressed')==='false')
-    await select(0)
+    await select(0,!process.env.PIPA_ANNOTATION_COMPACT)
     await shot('element')
     await page.keyboard.press('Escape')
     await popup.waitFor({state:'detached'})

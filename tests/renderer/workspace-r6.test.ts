@@ -41,11 +41,12 @@ test('native menu policy offers local alternatives in an editable field, read-on
     dictionarySuggestions:['parled','parled','пароль','bad\u0000','zero\u200b','x'.repeat(65)],
     editFlags:{canUndo:true,canRedo:true,canCut:true,canCopy:true,canPaste:true,canSelectAll:true}};
   assert.deepEqual(editMenuLines(context),[
-    {kind:'spell',word:'parled'},{kind:'spell',word:'пароль'},{kind:'separator'},
+    {kind:'spell',word:'parled'},{kind:'spell',word:'пароль'},{kind:'learn',word:'parled'},{kind:'separator'},
     {kind:'role',role:'undo'},{kind:'role',role:'redo'},{kind:'separator'},
     {kind:'role',role:'cut'},{kind:'role',role:'copy'},{kind:'role',role:'paste'},{kind:'role',role:'selectAll'}]);
   assert.deepEqual(editMenuLines({...context,isEditable:false}),[{kind:'role',role:'copy'},{kind:'role',role:'selectAll'}]);
   assert.deepEqual(editMenuLines({...context,formControlType:'input-password'}),[{kind:'role',role:'paste'}]);
   assert.deepEqual(editMenuLines({...context,formControlType:'input-password',isEditable:false}),[]);
-  assert.deepEqual(editMenuLines({...context,spellcheckEnabled:false,editFlags:{}}),[]);
+  assert.deepEqual(editMenuLines({...context,spellcheckEnabled:false}),editMenuLines(context));
+  assert.deepEqual(editMenuLines({...context,spellcheckEnabled:false,dictionarySuggestions:[],editFlags:{}}),[]);
 });

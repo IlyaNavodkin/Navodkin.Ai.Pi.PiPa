@@ -321,7 +321,7 @@ export function Sidebar(props:SidebarProps){
       <button type="button" className="pipa-quiet-action" disabled={props.navigationDisabled||busy} aria-label={labels.openFolder} title={labels.openFolder} onClick={()=>{void apply(undefined)}}><Icon name="folder" size={15}/></button>
     </header>
     <div className="pipa-sidebar-tools">
-      <TextInput spellCheck={false} ref={searchInput} className="sidebar-search" size="xs" leftSection={<Icon name="search" size={14}/>} aria-label={props.tab==='runs'?t.searchRuns:labels.searchProjectsAndChats}
+      <TextInput spellCheck ref={searchInput} className="sidebar-search" size="xs" leftSection={<Icon name="search" size={14}/>} aria-label={props.tab==='runs'?t.searchRuns:labels.searchProjectsAndChats}
         placeholder={props.tab==='runs'?t.searchRuns:labels.searchHistory} maxLength={160} value={query} onChange={event=>setQuery(event.currentTarget.value)}
         onKeyDown={event=>{if(event.nativeEvent.isComposing)return
           if(event.key==='Escape'&&query){event.preventDefault();setQuery('')}

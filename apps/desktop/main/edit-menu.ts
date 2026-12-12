@@ -2,8 +2,8 @@ import {Menu,type BrowserWindow,type MenuItemConstructorOptions} from 'electron'
 import {editMenuLines} from './edit-menu-policy';
 
 const labels={
-  ru:{undo:'Отменить',redo:'Повторить',cut:'Вырезать',copy:'Копировать',paste:'Вставить',selectAll:'Выделить всё'},
-  en:{undo:'Undo',redo:'Redo',cut:'Cut',copy:'Copy',paste:'Paste',selectAll:'Select All'},
+  ru:{learn:'Добавить в словарь',undo:'Отменить',redo:'Повторить',cut:'Вырезать',copy:'Копировать',paste:'Вставить',selectAll:'Выделить всё'},
+  en:{learn:'Learn Spelling',undo:'Undo',redo:'Redo',cut:'Cut',copy:'Copy',paste:'Paste',selectAll:'Select All'},
 };
 
 export function attachEditMenu(window:BrowserWindow,rendererUrl:string,getLocale:()=>keyof typeof labels):void{
@@ -21,6 +21,10 @@ export function attachEditMenu(window:BrowserWindow,rendererUrl:string,getLocale
     const template:MenuItemConstructorOptions[]=editMenuLines(params).map(line=>{
       if(line.kind==='separator')return {type:'separator'};
       if(line.kind==='role')return {role:line.role,label:copy[line.role]};
+      if(line.kind==='learn')return {label:copy.learn,click:()=>{
+        if(!window.isDestroyed()&&contents.getURL()===rendererUrl&&window.isFocused())
+          contents.session.addWordToSpellCheckerDictionary(line.word);
+      }};
       return {label:line.word.replace(/&/g,'&&'),click:()=>{
         if(!window.isDestroyed()&&contents.getURL()===rendererUrl&&window.isFocused())contents.replaceMisspelling(line.word);
       }};

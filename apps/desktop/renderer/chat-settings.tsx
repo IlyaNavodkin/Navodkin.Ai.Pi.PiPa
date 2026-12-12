@@ -116,7 +116,7 @@ export function ChatSettings({ conversation, source, connected, busy }: ChatSett
         {labels.configurationState[conversation.configState]}
       </p>}
       {catalogOpen&&<div className="pp-model-picker">
-      <TextInput size="xs" maxLength={100} spellCheck={false} label={locale==='ru'?'Поиск моделей':'Search models'}
+      <TextInput size="xs" maxLength={100} spellCheck label={locale==='ru'?'Поиск моделей':'Search models'}
         placeholder={ru?'Название модели или провайдер':'Model name or provider'}
         ref={search} autoFocus value={query} onChange={event=>{setQuery(event.currentTarget.value);setKeyboard(0);show(40)}}
         onKeyDown={event=>{

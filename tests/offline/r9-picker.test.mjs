@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {randomUUID as uuid} from 'node:crypto'
+import {localizedIssue} from '../../apps/desktop/renderer/ui/annotation-editor.ts'
+import {captureText} from '../../packages/contracts/capture-status.ts'
 import {AnnotationPicker} from '../../apps/desktop/main/annotation-picker.ts'
 import {hitTarget,cropBounds,validPick,validMarkImage,isBrowserMark,validMarkTarget} from '../../packages/contracts/browser-picker.ts'
 import {isBrowserAnnotation} from '../../packages/contracts/browser.ts'
@@ -88,4 +90,24 @@ test('real IPC → Core → SDK worker: crop and queue commit once; no pixels in
   for(const k of ['id','projectId','conversationId','turnId'])await assert.rejects(second.request({...scope,[k]:uuid()}))
   await assert.rejects(second.request({...envelope,request:{...request,requestId:uuid()}}))
   assert.equal((await second.request({type:'snapshot',conversationId:chat.id})).turns.length,1)
+})
+
+test('live inspector keeps the DOM path with the marked image and localizes stale selection',()=>{
+  const scope=initial(),picker=new AnnotationPicker()
+  const path='body > main > div:nth-of-type(3) > form > div'
+  assert.ok(validPick({...scope,type:'inspect'},800))
+  assert.ok(!validPick({...scope,type:'inspect',path},800))
+  assert.ok(picker.finish(picker.begin(scope),{...freeze(scope),targets:[targets[0]],path}))
+  const {annotation}=picker.pick(scope,{kind:'element',index:0},'')
+  assert.ok(isBrowserAnnotation(annotation))
+  assert.equal(annotation.mark.path,path)
+  assert.equal(annotation.sendImage,true)
+  for(const other of ['body > #private','input[value=secret]','p\n > div','a'.repeat(513),'div:nth-of-type(0)']){
+    assert.ok(!isBrowserMark({...annotation.mark,path:other}))
+  }
+  for(const language of ['ru','en']){
+    const message=localizedIssue(Error(captureText('BRW-309')),language)
+    assert.ok(message)
+    assert.doesNotMatch(message,/BRW|tabId|documentId|browser_tabs/)
+  }
 })

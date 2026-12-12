@@ -68,8 +68,9 @@
 .pp-picker .pp-picker-scroll {display:flex;flex-direction:column;flex:0 1 auto;min-height:84px;gap:10px;overflow:auto;overscroll-behavior:contain;margin:-3px -11px -3px -3px;padding:3px 11px 3px 3px;scroll-padding-block:4px}
 .pp-picker-scroll>* {flex-shrink:0}
 .pp-picker>.pp-button:disabled {background:var(--surface-raised);color:var(--muted);opacity:1}
-.pp-browser-owner {display:flex;align-items:center;gap:6px;flex-basis:100%;font-size:var(--pipa-caption);color:var(--muted);overflow-wrap:anywhere}
-.pp-browser-owner::before {content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+.pp-browser-owner {display:flex;align-items:center;gap:6px;flex:1;min-width:0;font-size:var(--pipa-caption);color:var(--muted);white-space:nowrap;overflow:hidden}
+.browser-actions .dock-icon {width:25px;height:25px;flex-shrink:0}
+.pp-browser-owner::before {flex-shrink:0;content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
 .pp-browser-owner[data-active=true] {color:var(--accent);font-weight:600}
 .pp-browser-owner[data-active=true]::before {background:var(--pipa-unread)}
 .browser-error .pp-button {margin-top:5px}
@@ -80,3 +81,18 @@
   .pp-picker-range input {grid-column:1 / -1;grid-row:2}
   .pp-picker-strip .pp-button {font-size:.77rem}
 }
+.browser-address .pp-inspect[aria-pressed=true] {color:var(--pipa-unread);background:var(--pp-selected)}
+.browser-host:has(.pp-element-overlay) {position:relative}
+.pp-element-overlay {position:absolute;inset:0;overflow:hidden;background:var(--background);z-index:3}
+.pp-element-overlay img {width:100%;height:100%;object-fit:contain;display:block}
+.pp-element-mark {position:absolute;pointer-events:none;background:#549aff57;outline:1px solid #78b2ff;box-shadow:0 0 0 100vmax #05080d66}
+.pp-element-note {position:absolute;width:min(322px,calc(100% - 12px));max-height:calc(100% - 12px);overflow:auto;
+  display:grid;grid-template-columns:minmax(0,1fr) 24px;align-items:start;gap:8px;
+  padding:12px;color:var(--text);background:var(--surface-raised);border-radius:12px;box-shadow:0 6px 26px #0005,0 0 0 1px var(--border)}
+.pp-element-note code {color:var(--muted);font-size:12px;line-height:1.55;border-left:2px solid var(--border);padding-left:10px;
+  overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.pp-element-note textarea {resize:none;background:transparent;color:inherit;font:inherit;font-size:13px;border:0;padding:0;outline:none}
+.pp-element-note textarea::placeholder {color:var(--muted)}
+.pp-element-note .dock-icon {width:23px;height:23px;border-radius:6px}
+.pp-element-note button[type=submit] {background:var(--text);color:var(--background);align-self:end}
+.pp-element-note small {grid-column:1/-1;color:var(--error)}

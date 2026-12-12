@@ -40,6 +40,7 @@ const paths={
   folder:<path d="M3 6q0-2 2-2h5l3 3h6q2 0 2 2v9q0 2-2 2H5q-2 0-2-2Z"/>,
   file:<path d="M5 3h9l5 5v13H5ZM14 3v6h5M8 13h8m-8 4h5"/>,
   command:<><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m6 9 3 3-3 3m6 0h5"/></>,
+  inspect:<><path d="M9 3H5a2 2 0 0 0-2 2v4m12-6h4a2 2 0 0 1 2 2v4M3 15v4a2 2 0 0 0 2 2h4"/><path d="m11 11 10 4-4.5 1.5L15 21z"/></>,
   focus:<><path d="M4 8V4h4m8 0h4v4m0 8v4h-4m-8 0H4v-4"/><circle cx="12" cy="12" r="4"/></>,
   bell:<path d="M4 17h16l-2-3v-4a6 6 0 0 0-12 0v4Zm6 3q2 2 4 0"/>,
   clock:<><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></>,

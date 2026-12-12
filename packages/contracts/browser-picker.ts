@@ -10,11 +10,11 @@ export type MarkTarget={box:BrowserBounds;role:ElementRole}
 export type Selection=({kind:'region';box:BrowserBounds}|{kind:'element';index:number})
 export type RoleOrder={ordinal:number;total:number}
 export type BrowserMark={id:string;box:BrowserBounds;viewportWidth:number;viewportHeight:number;capturedAt:string}
-  &({kind:'region'}|{kind:'element';role:ElementRole;order?:RoleOrder})
+  &({kind:'region'}|{kind:'element';role:ElementRole;order?:RoleOrder;path?:string})
 export type PickScope=BrowserInputScope&BrowserTabTarget&{id:string}
 export type PickItem={note:string;selection:Selection}
-export type PickCommand=PickScope&({type:'begin'}|{type:'cancel'}|({type:'attach'}&PickItem)|{type:'attachMany';items:PickItem[]})
-export type PickFrame=PickScope&{kind:'frame';url:string;title:string;width:number;height:number;capturedAt:string;targets:MarkTarget[];masks?:BrowserBounds[];bytes:Uint8Array}
+export type PickCommand=PickScope&({type:'begin'}|{type:'inspect'}|{type:'cancel'}|({type:'attach'}&PickItem)|{type:'attachMany';items:PickItem[]})
+export type PickFrame=PickScope&{kind:'frame';path?:string;url:string;title:string;width:number;height:number;capturedAt:string;targets:MarkTarget[];masks?:BrowserBounds[];bytes:Uint8Array}
 export type AttachedItem={annotation:BrowserAnnotation;bytes:Uint8Array}
 export type PickReply=PickFrame|({kind:'attached'}&AttachedItem)|{kind:'attachedMany';items:AttachedItem[]}|{kind:'cancelled'}
 export type MarkImage={id:string;width:number;height:number;base64:string}
@@ -27,11 +27,17 @@ export function validBox(value:unknown):value is BrowserBounds{
 export function validMarkTarget(v:unknown):v is MarkTarget{
   return object(v)&&Object.keys(v).length===2&&validBox(v.box)&&roles.some(role=>role===v.role)
 }
+export function validNodePath(value:unknown):value is string{
+  return typeof value==='string'&&value.length<=512&&value.split(' > ').every(
+    part=>/^[a-z][a-z0-9-]*(?:\:nth-of-type\([1-9]\d*\))?$/.test(part))
+}
 export function isBrowserMark(v:unknown):v is BrowserMark{
   return object(v)&&isRewindId(v.id)&&validBox(v.box)&&num(v.viewportWidth,1,1600)&&num(v.viewportHeight,1,1200)&&
     typeof v.capturedAt==='string'&&v.capturedAt.length===24&&Number.isFinite(Date.parse(v.capturedAt))&&
     ((v.kind==='region'&&Object.keys(v).length===6)||(v.kind==='element'&&roles.some(role=>role===v.role)&&
-      (v.order===undefined&&Object.keys(v).length===7||Object.keys(v).length===8&&object(v.order)&&Object.keys(v.order).length===2&&
+      (v.order===undefined&&v.path===undefined&&Object.keys(v).length===7||
+       Object.keys(v).length===8&&validNodePath(v.path)&&v.order===undefined||
+       Object.keys(v).length===8&&object(v.order)&&Object.keys(v.order).length===2&&
         num(v.order.total,1,72)&&num(v.order.ordinal,1,v.order.total))))
 }
 function validItem(v:Record<string,unknown>,maxNote:number){
@@ -41,7 +47,7 @@ function validItem(v:Record<string,unknown>,maxNote:number){
 }
 export function validPick(v:unknown,maxNote:number):v is PickCommand{
   if(!object(v)||!isRewindId(v.id)||!isRewindId(v.tabId)||!isRewindId(v.documentId)||!isRewindId(v.projectId)||!isRewindId(v.conversationId))return false
-  if(v.type==='cancel'||v.type==='begin')return Object.keys(v).length===6
+  if(v.type==='cancel'||v.type==='begin'||v.type==='inspect')return Object.keys(v).length===6
   if(v.type==='attachMany'){
     const items=v.items
     return Object.keys(v).length===7&&Array.isArray(items)&&items.length>=1&&items.length<=4&&

@@ -19,8 +19,8 @@ async function main(images){
     requests.push(req.url)
     res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'})
     res.end('<!doctype html><title>'+(req.url==='/other'?'Other page':'Review page')+'</title>'+
-      '<style>body{background:linear-gradient(135deg,#fff,#259);height:100vh;margin:0}button{padding:24px}</style>'+
-      '<h1>Review</h1><button>Apply</button><button>Cancel</button>')
+      '<style>body{background:linear-gradient(135deg,#fff,#259);height:180vh;margin:0}button{padding:24px}</style>'+
+      '<h1>Review</h1><button>Apply</button><button>Cancel</button><main><div style="background:#098;height:55px;margin:12px" onclick="location.href=\'/other\'">Group</div><div style="background:#456;height:40px;margin:12px">Details</div></main>')
   })
   async function launch(){
     app=await _electron.launch({executablePath:require('electron'),cwd:repo,args:[repo],
@@ -56,7 +56,7 @@ async function main(images){
     const chat=(await ask({type:'snapshot',view:'shell'})).conversations[0]
     await button(page,'Браузер').click()
     await navigate(origin+'/page?hidden=1#private','Review page')
-    await button(browser(),'Выделить').click()
+    await button(browser(),'Выделить область').click()
     const picker=browser().locator('.pp-picker'),frame=picker.locator('.pp-picker-stage img[src^="blob:"]')
     await frame.waitFor()
     const note=textbox(picker,'Замечание')
@@ -175,7 +175,7 @@ async function main(images){
     await navigate(origin+'/page','Review page')
     const askComposer=page.locator('.pipa-composer-box')
     async function attachSingle(){
-      await button(browser(),'Выделить').click()
+      await button(browser(),'Выделить область').click()
       const dialog=browser().locator('.pp-picker')
       await dialog.locator('.pp-picker-stage img[src^="blob:"]').waitFor()
       await button(dialog,'Прикрепить в чат').click()
@@ -191,9 +191,9 @@ async function main(images){
     await attachSingle()
     await askComposer.getByRole('checkbox',{name:'Передать PNG модели'}).check()
     await textbox(askComposer,'Сообщение для Pi').fill('Now use this image')
-    assert.equal(await askComposer.locator('.composer-mode-input').isDisabled(),true)
+    assert.equal(await button(askComposer,'Режим отправки').isDisabled(),true)
     await button(askComposer,'В очередь').click()
-    await page.locator('.turn[data-status=queued]').waitFor()
+    await page.locator('.pp-queue li').filter({hasText:'Now use this image'}).waitFor()
     assert.equal(provider.count,2)
     pending.reply('Description')
     const queued=await provider.waitFor(3)
@@ -202,7 +202,62 @@ async function main(images){
     assert.ok(!queued.tools.some(t=>t.name.startsWith('browser_')))
     queued.reply('Queued image received')
     await page.locator('.turn[data-status=succeeded]').getByText('Queued image received').waitFor()
+    await button(page,'Новый чат').click()
+    await askComposer.locator('textarea').first().waitFor()
+    if(!await browser().isVisible())await button(page,'Браузер').click()
+    await navigate(origin+'/live','Review page')
+    const inspect=button(browser(),'Выбрать элемент')
+    const popup=browser().locator('.pp-element-note')
+    async function select(index){
+      await inspect.click()
+      await app.evaluate(async ({BrowserWindow},index)=>{
+        const view=BrowserWindow.getAllWindows()[0].contentView.children.find(v=>v.webContents?.getTitle()==='Review page')
+        const wc=view.webContents
+        for(let i=0;i<80&&!wc.debugger.isAttached();i++)await new Promise(r=>setTimeout(r,25))
+        await new Promise(r=>setTimeout(r,120))
+        const point=await wc.executeJavaScript('(()=>{window.scrollTo(0,90);const b=document.querySelectorAll("main div")['+index+'].getBoundingClientRect();return {x:Math.round(b.left+30),y:Math.round(b.top+16)}})()')
+        wc.sendInputEvent({type:'mouseMove',...point})
+        await new Promise(r=>setTimeout(r,80))
+        for(const type of ['mouseDown','mouseUp'])wc.sendInputEvent({type,button:'left',clickCount:1,...point})
+      },index)
+      await popup.waitFor()
+      assert.equal(await popup.locator('code').textContent(),'body > main > div:nth-of-type('+(index+1)+')')
+      const rect=await browser().locator('.pp-element-mark').boundingBox()
+      assert.ok(Math.abs(rect.height-(index?40:55))<2)
+    }
+    await inspect.click()
+    await page.keyboard.press('Escape')
+    await page.waitForFunction(()=>document.querySelector('.pp-inspect').getAttribute('aria-pressed')==='false')
+    await select(0)
+    await shot('element')
+    await page.keyboard.press('Escape')
+    await popup.waitFor({state:'detached'})
+    for(const i of [0,1]){
+      await select(i)
+      if(!i)await popup.locator('textarea').fill('Change color')
+      await button(popup,'Прикрепить в чат').click()
+      const card=askComposer.locator('.chat-annotation').nth(i)
+      await card.locator('img').waitFor()
+      assert.ok(await card.getByRole('checkbox',{name:'Передать PNG модели'}).isChecked())
+      assert.equal(provider.count,3)
+    }
+    // Starting another selection and navigating must not move existing drafts or retain an old node.
+    await inspect.click()
+    await navigate(origin+'/other','Other page')
+    await page.waitForFunction(()=>document.querySelector('.pp-inspect').getAttribute('aria-pressed')==='false')
+    assert.equal(await popup.count(),0)
+    assert.equal(await askComposer.locator('.chat-annotation').count(),2)
+    await textbox(askComposer,'Сообщение для Pi').fill('Review both elements')
+    await button(askComposer,'Отправить').click()
+    const live=await provider.waitFor(4)
+    assert.equal(live.imageUrls.length,2)
+    assert.match(live.users.at(-1),/Review both elements/)
+    const selection=JSON.parse(live.users.at(-1).split('\n').at(-1))
+    assert.deepEqual(selection.map(n=>[n.selector,n.comment]),[['body > main > div:nth-of-type(1)','Change color'],['body > main > div:nth-of-type(2)',undefined]])
+    live.reply('Live selection received')
+    await page.locator('.turn[data-status=succeeded]').getByText('Live selection received').waitFor()
     assert.deepEqual(errors,[])
+    console.log('Browser annotations: live DOM, optional note, two PNG crops in one prompt OK')
     console.log('Browser annotations: mixed marks, edits, selective PNG bytes, live and historical sources, restart and Ask queue OK')
   }catch(error){
     if(page&&!page.isClosed())await shot('failed').catch(()=>{})

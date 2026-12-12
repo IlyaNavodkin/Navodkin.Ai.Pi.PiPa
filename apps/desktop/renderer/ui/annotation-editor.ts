@@ -27,6 +27,7 @@ export function moveBox(b:BrowserBounds,dx:number,dy:number,resize:boolean){
 export function localizedIssue(error:unknown,locale:Locale){
   const message=error instanceof Error?error.message.replace(/^Error invoking remote method '[^']+': (Error: )?/,''):error
   const code=captureIssue(message)
+  if(code==='BRW-309')return locale==='ru'?'Страница изменилась. Выберите элемент ещё раз.':'The page changed. Select the element again.'
   return code?captureText(code,locale):undefined
 }
 function el<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string,cls?:string){

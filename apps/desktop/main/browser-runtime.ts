@@ -1,8 +1,9 @@
 import {captureError,captureIssue,captureText} from '../../../packages/contracts/capture-status'
 import {captureScale,framesFor,pngFits,undrawable} from './opencode-capture'
 import {checkedPlan,confirmPlan,maskCss,protectionCode,redactBitmap} from './browser-protection'
+import {inspectElement} from './browser-inspect'
 import {AnnotationPicker} from './annotation-picker'
-import {cropBounds,maskIntersects,touchesMask,maxMarkBytes,validMarkTarget,validPick,type MarkTarget,type PickCommand,type PickReply,type PickFrame} from '../../../packages/contracts/browser-picker'
+import {samePick,cropBounds,maskIntersects,touchesMask,maxMarkBytes,validMarkTarget,validPick,type MarkTarget,type PickCommand,type PickReply,type PickFrame} from '../../../packages/contracts/browser-picker'
 import {checkedPng} from '../../../packages/core/browser-captures'
 import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -208,6 +209,7 @@ async function waitForInputState(read: () => Promise<unknown>, valid: () => bool
 
 export class BrowserRuntime {
   readonly picker=new AnnotationPicker()
+  #inspection?:{scope:PickCommand;controller:AbortController}
   readonly #sessions=new BrowserSessionTabs<ProjectBrowser,Tab>()
   readonly #ownedContents = new WeakSet<WebContents>()
   #layout: Layout | null = null
@@ -472,6 +474,7 @@ export class BrowserRuntime {
   async pick(command:PickCommand):Promise<PickReply>{
     if(this.#closed||this.window.isDestroyed()||!validPick(command,MAX_ANNOTATION_NOTE))throw Error('Некорректный выбор.')
     if(command.type==='cancel'){
+      if(this.#inspection&&samePick(this.#inspection.scope,command))this.#inspection.controller.abort()
       if(this.picker.cancel(command)){this.#capture?.abort();this.#updateBounds();this.#emitCurrent()}
       return {kind:'cancelled'}
     }
@@ -509,14 +512,25 @@ export class BrowserRuntime {
       return command.type==='attach'?{kind:'attached',...items[0]}:{kind:'attachedMany',items}
     }
     const tab=this.#visibleScope(command,command)
-    const bounds=this.#actualBounds
-    if(!tab||!bounds||this.picker.busy||this.#applying||this.#observing)
+    if(!tab||!this.#actualBounds||this.picker.busy||this.#inspection||this.#applying||this.#observing)
       throw Error('Дождитесь загрузки страницы и окончания действия.')
+    let hit:Awaited<ReturnType<typeof inspectElement>>
+    if(command.type==='inspect'){
+      const controller=new AbortController()
+      this.#inspection={scope:command,controller}
+      try{
+        hit=await inspectElement(tab.view.webContents,controller.signal)
+        if(!hit||controller.signal.aborted)return {kind:'cancelled'}
+      }finally{this.#inspection=undefined}
+    }
+    const bounds=this.#actualBounds
+    if(!bounds||this.#visibleScope(command,command)!==tab||this.#applying||this.#observing)throw captureError('BRW-309')
     this.#revoke()
     const metadata=this.#metadata(tab),revision=this.#revision,zoom=tab.view.webContents.getZoomFactor()
     const attempt=this.picker.begin(command)
     try{
-      const {shot,masks,targets}=await this.#screenshot(tab,metadata,bounds,undefined,true)
+      const {shot,masks,targets}=await this.#screenshot(tab,metadata,bounds,undefined,!hit)
+      if(hit&&maskIntersects(hit.target.box,masks))throw captureError('BRW-314')
       if(this.#revision!==revision||this.#visibleScope(command,command)!==tab||bounds!==this.#actualBounds||
           tab.view.webContents.getZoomFactor()!==zoom)throw captureError('BRW-309')
       if(!shot.imageBase64)throw Error('Не удалось проверить формат снимка.')
@@ -524,7 +538,7 @@ export class BrowserRuntime {
       if(!checkedPng(bytes,shot.width,shot.height))throw Error('Не удалось проверить формат снимка.')
       const frame:PickFrame={kind:'frame',id:command.id,...metadata,projectId:command.projectId,conversationId:command.conversationId,
         tabId:tab.id,capturedAt:new Date().toISOString(),width:shot.width,height:shot.height,masks,
-        targets,bytes:new Uint8Array(bytes)}
+        ...(hit?{path:hit.path,targets:[hit.target]}:{targets}),bytes:new Uint8Array(bytes)}
       if(!this.picker.finish(attempt,frame))throw Error('Выбор отменён.')
       // A native child sits above the DOM. Detach only after the frozen frame passes every guard.
       this.#attach(null);this.#reportVisibleScope();this.#emitCurrent()
@@ -995,6 +1009,7 @@ export class BrowserRuntime {
   }
 
   #revoke(preserveNavigation = false): void {
+    this.#inspection?.controller.abort()
     this.#capture?.abort()
     this.picker.cancel()
     this.#snapshotRefs = null

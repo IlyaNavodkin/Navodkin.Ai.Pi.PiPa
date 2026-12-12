@@ -17,6 +17,6 @@ export function modelBrowserNote(annotation:BrowserAnnotation){
   const rank=mark.kind==='element'&&mark.order?
     ' '+mark.order.ordinal+' of '+mark.order.total+' selectable '+role+' targets':''
   return {subject:role+rank+' at ('+box.x+','+box.y+'), size '+box.width+' × '+box.height,
-    ...data,frame:{width:viewportWidth,height:viewportHeight,capturedAt},
+    ...data,...(mark.kind==='element'&&mark.path?{selector:mark.path}:{}),frame:{width:viewportWidth,height:viewportHeight,capturedAt},
     box:{x:box.x,y:box.y,width:box.width,height:box.height}}
 }

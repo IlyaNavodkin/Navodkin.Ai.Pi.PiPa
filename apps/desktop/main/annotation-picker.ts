@@ -49,9 +49,9 @@ export class AnnotationPicker{
     const target=selection.kind==='element'?frame.targets[selection.index]:undefined
     if(!target&&selection.kind==='element')throw stale()
     const mark:BrowserMark=selection.kind==='region'?{...identity,kind:'region',box:selection.box}:
-      {...identity,kind:'element',role:target!.role,box:target!.box,order:roleOrder(frame.targets,selection.index)}
+      {...identity,kind:'element',role:target!.role,box:target!.box,...(frame.path?{path:frame.path}:{order:roleOrder(frame.targets,selection.index)})}
     if(maskIntersects(mark.box,frame.masks))throw captureError('BRW-314')
-    return {projectId,conversationId,tabId,documentId,url,title,note:note.trim(),mark}
+    return {projectId,conversationId,tabId,documentId,url,title,note:note.trim(),mark,...(frame.path?{sendImage:true as const}:{})}
   }
   remember(annotation:BrowserAnnotation,image:MarkImage){
     if(!annotation.mark||image.id!==annotation.mark.id)throw stale()

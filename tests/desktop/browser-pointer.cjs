@@ -100,7 +100,7 @@ async function setupChat(app, page, project, url) {
   await page.getByText('Черновик сохранён.', { exact: true }).waitFor();
   await page.getByRole('button', { name: 'Опубликовать ревизию', exact: true }).click();
   await page.getByText('Ревизия v1 опубликована.', { exact: true }).waitFor();
-  await page.getByRole('button', { name: 'Чат с агентом', exact: true }).click();
+  await require('./shell-actions.cjs').startAgentChat(page);
   const picker = page.getByRole('dialog', { name: 'Новый чат с агентом', exact: true });
   await picker.getByLabel('Ревизия для чата').selectOption({ label: `${agentName} · v1` });
   await picker.getByRole('button', { name: 'Создать чат', exact: true }).click();

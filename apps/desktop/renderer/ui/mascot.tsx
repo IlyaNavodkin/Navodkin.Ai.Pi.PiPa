@@ -15,17 +15,19 @@ type Props = {
   avatar?: AgentSettings['avatar']
   tone?: AgentSettings['avatarTone']
   phase?: AssistantAvatarPhase
+  appearance?: AssistantAppearance
   active: boolean
 }
 
-export const Mascot = memo(function Mascot({name,avatar,tone,phase='idle',active}: Props) {
-  const appearance = name ? getAssistantAppearance(name) : pi
-  return <span className="pp-mascot">
-    <AssistantAvatar awake active={active} phase={phase} appearance={{
-      ...appearance,
-      shape: avatar ? shapes[avatar] : appearance.shape,
-      color: tone ? colors[tone] : appearance.color,
-    }}/>
+export function mascotAppearance({name,avatar,tone,appearance}: Omit<Props,'active'>): AssistantAppearance {
+  if (appearance) return appearance
+  const base = name ? getAssistantAppearance(name) : pi
+  return {...base, shape:avatar?shapes[avatar]:base.shape, color:tone?colors[tone]:base.color}
+}
+
+export const Mascot = memo(function Mascot({phase='idle',active,...traits}: Props) {
+  return <span className="pp-mascot" aria-hidden="true">
+    <AssistantAvatar awake active={active} phase={phase} appearance={mascotAppearance(traits)}/>
   </span>
 })
 
@@ -34,7 +36,7 @@ export function ReplyAuthor({turn,settings,active}: {turn:Turn;settings?:AgentSe
   const latest=turn.feed?.findLast(event=>event.kind==='text'||event.kind==='tool'||event.kind==='thinking')
   const phase=turn.status==='running' ? (latest?.kind==='text'?'answering':'thinking') : 'idle'
   return <div className="pp-reply-author">
-    <Mascot name={agent?.name} avatar={settings?.avatar} tone={settings?.avatarTone} active={active} phase={phase}/>
+    <Mascot name={agent?.name} avatar={settings?.avatar} tone={settings?.avatarTone} appearance={settings?.appearance} active={active} phase={phase}/>
     <strong dir="auto">{agent?.name??'Pi'}</strong>
     {agent&&<small>v{agent.number}</small>}
   </div>

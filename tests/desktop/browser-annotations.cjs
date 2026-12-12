@@ -157,7 +157,7 @@ async function main(images){
     assert.deepEqual(requests.filter(path=>path.startsWith('/page')),['/page?hidden=1','/page'])
     await app.close();app=undefined
     await launch()
-    await button(page,'Тёмная').click()
+    await require('./shell-actions.cjs').theme(page,'dark')
     if(!await history().count())await page.getByText('Review UI',{exact:true}).first().click()
     await history().nth(2).locator('img[src^="blob:"]').waitFor()
     await shot('history')

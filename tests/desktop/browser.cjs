@@ -52,7 +52,7 @@ async function exerciseBrowser(app, page, live) {
       await page.getByText('Черновик сохранён.', { exact: true }).waitFor();
       await page.getByRole('button', { name: 'Опубликовать ревизию' }).click();
       await page.getByText('Ревизия v1 опубликована.', { exact: true }).waitFor();
-      await page.getByRole('button', { name: 'Чат с агентом', exact: true }).click();
+      await require('./shell-actions.cjs').startAgentChat(page);
       const dialog = page.getByRole('dialog', { name: 'Новый чат с агентом' });
       await dialog.getByLabel('Ревизия для чата').selectOption({ label: 'Общая вкладка · v1' });
       await dialog.getByRole('button', { name: 'Создать чат', exact: true }).click();
@@ -84,7 +84,7 @@ async function exerciseBrowser(app, page, live) {
     await eventually(async () => (await nativeTab(app, origin))?.bounds.x < alpha.bounds.x, 'The same native tab should follow its dock');
     await page.getByRole('button', { name: 'Свернуть панель «Контекст»' }).press('Enter');
     await eventually(async () => (await nativeTab(app, origin)) === null, 'A collapsed dock must detach the native view');
-    await page.getByRole('group', { name: 'Боковые панели' }).getByRole('button', { name: 'Контекст' }).press('Enter');
+    await require('./shell-actions.cjs').panel(page, 'Контекст').press('Enter');
     await eventually(async () => (await nativeTab(app, origin))?.id === alpha.id, 'Restoring the dock should preserve page state');
 
     await group.getByRole('button', { name: 'Новая вкладка' }).click();

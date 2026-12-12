@@ -134,6 +134,7 @@ export function App() {
   const [seen, setSeen] = useState<ReadMarks>(() => { try { return readMarks(localStorage.getItem(READ_KEY)) } catch { return {} } })
   useEffect(() => { try { localStorage.setItem(READ_KEY, JSON.stringify(seen)) } catch { /* marks remain local to the live UI */ } }, [seen])
   const [agentChatError, setAgentChatError] = useState<string | null>(null)
+  const [selectedAgent,setSelectedAgent]=useState<string>()
   const agentEdits=useState<Record<string,AgentSettings>>({})
   const workflowWorkspace = useWorkflowWorkspace()
   const [agentPicker, setAgentPicker] = useState<{revisionId?:string}>()
@@ -612,17 +613,21 @@ export function App() {
   return (
     <WorkspaceLayout
       screenName={storage?(locale==='ru'?'Память чатов':'Chat storage'):text.sidebar.screens[screen]}
-      settingsOpen={inSettings(screen)}
+      settingsOpen={inSettings(screen)} editingAgent={screen==='agents'}
       onBack={connected&&!navigationBusy?visits.back:undefined}
       onForward={connected&&!navigationBusy?visits.forward:undefined}
       projectName={screen==='chats'?project?.title:undefined}
-      session={screen==='chats'&&conversation?<SessionTitle current={conversation} chats={menuChats}
-        states={chatBadges} onSelect={selectConversation} disabled={!connected||navigationBusy}/>:undefined}
+      session={<SessionTitle current={screen==='chats'?conversation:undefined} chats={menuChats}
+        allChats={conversations} agents={catalog.agents} questions={sessions.state.questions}
+        runs={sessions.state.runs.filter(run=>!shelf.get(shelfKey('run',run.id))?.archived)}
+        onRun={openWorkflowRun} onRequests={()=>selectScreen('requests')}
+        onAgent={id=>{setSelectedAgent(id);selectScreen('agents')}}
+        states={chatBadges} onSelect={selectConversation} disabled={!connected||navigationBusy}/>}
       warning={screen !== 'settings' || storage ? components.notice : undefined}
-      contextTitle={screen === 'agents' ? text.layout.agentPermissions : screen === 'workflows' ? text.layout.workflowInspector : text.layout.projectContext}
+      contextTitle={screen === 'workflows' ? text.layout.workflowInspector : text.layout.projectContext}
       contextHost={setInspectorHost}
       contextOpenRequest={Math.max(browserOpenRequest??0,fileRequest??0)||undefined}
-      context={screen === 'agents' || screen === 'workflows' ? undefined : context}
+      context={screen === 'workflows' ? undefined : context}
       navigation={
         <Sidebar projects={projectList.visible} conversations={conversations} history={turns} attention={chatBadges}
           hiddenProjects={projects.filter(item=>!projectList.visible.includes(item))}
@@ -638,7 +643,6 @@ export function App() {
           onSelectProject={id=>{if(navTab==='runs'){visits.remember();projectList.select(id);setRunTarget(undefined)}else selectConversation(id)}}
           onCreateWorktree={project?()=>setWorktreeSource({project,epoch:++navigationEpoch.current}):undefined}
           onNewChat={()=>{void newChat()}}
-          onNewAgentChat={()=>showAgentPicker()}
           onSelectChat={selectConversation} onSelectRun={(run:WorkflowRunSummary)=>{
             setSeen(previous=>markViewed(previous,shelfKey('run',run.id),runAttention(run)));openWorkflowRun(run.projectId,run.id)
           }}
@@ -679,7 +683,7 @@ export function App() {
           <ProductionAgentsScreen
             editsState={agentEdits}
             onStartChat={showAgentPicker}
-            agents={catalog.agents} models={catalog.models} inspectorHost={inspectorHost}
+            agents={catalog.agents} models={catalog.models} selection={[selectedAgent,setSelectedAgent]}
             projectId={project?.id}
             loadingAgents={phase === 'loading' || catalog.loadingAgents}
             agentsError={phase === 'unavailable' ? error ?? labels.coreUnavailable : catalog.agentsError}

@@ -52,7 +52,7 @@ async function createChats(page) {
   await page.getByText('Черновик сохранён.', { exact: true }).waitFor();
   await page.getByRole('button', { name: 'Опубликовать ревизию', exact: true }).click();
   await page.getByText('Ревизия v1 опубликована.', { exact: true }).waitFor();
-  await page.getByRole('button', { name: 'Чат с агентом', exact: true }).click();
+  await require('./shell-actions.cjs').startAgentChat(page);
   const picker = page.getByRole('dialog', { name: 'Новый чат с агентом', exact: true });
   await picker.getByLabel('Ревизия для чата').selectOption({ label: `${agentName} · v1` });
   await picker.getByRole('button', { name: 'Создать чат', exact: true }).click();
@@ -60,7 +60,8 @@ async function createChats(page) {
   await page.getByRole('button', { name: 'Вопросы Pi', exact: true }).waitFor();
   await page.getByRole('button', { name: 'Новый чат', exact: true }).click();
   await page.getByRole('heading', { name: parallelBeforeSend, exact: true }).waitFor();
-  assert.equal(await page.getByRole('button', { name: 'Вопросы Pi', exact: true }).count(), 0);
+  // The second chat is a regular Work session with questions enabled.
+  await page.getByRole('button', { name: 'Вопросы Pi', exact: true }).waitFor();
 }
 
 function history(page) {
@@ -77,10 +78,16 @@ async function submit(page, text) {
   await page.getByRole('button', { name: 'Отправить', exact: true }).click();
 }
 
+// A stream can span multiple adjacent feed entries after reopening a chat.
+async function verifyStream(streaming, expected) {
+  await streaming.getByText(otherDuringQuestion.trim(), {exact: false}).waitFor();
+  assert.equal((await streaming.locator('.message-agent .message-body').allTextContents()).join('').trim(), expected);
+}
+
 async function verifyCompleted(page, prompt, output) {
   const completed = row(page, prompt).and(page.locator('[data-status=succeeded]'));
   await completed.waitFor();
-  assert.equal(await completed.locator('.message-agent .message-body').textContent(), output);
+  assert.equal((await completed.locator('.message-agent .message-body').allTextContents()).join(''), output);
   return completed;
 }
 
@@ -184,7 +191,8 @@ async function main() {
     await streaming.getByText(otherPartial.trim(), { exact: true }).waitFor();
 
     source.toolCall('call_human_first', 'ask_human', { question: firstQuestion });
-    const inbox = await openInbox(page);
+    await page.locator('.pp-question').filter({ hasText: firstQuestion }).waitFor();
+  const inbox = await openInbox(page);
     const first = questionCard(page, inbox, firstQuestion);
     await first.getByText('Ждёт ответа', { exact: true }).waitFor();
     const pending = await pendingQuestion(page, projectId, originalChat.id, initialPrompt, firstQuestion);
@@ -197,7 +205,7 @@ async function main() {
     other.delta(otherDuringQuestion);
     await openChat(page, parallel);
     const ongoingText = (otherPartial + otherDuringQuestion).trim();
-    await streaming.getByText(ongoingText, { exact: true }).waitFor();
+    await verifyStream(streaming, ongoingText);
     await openInbox(page);
     await first.getByText('Ждёт ответа', { exact: true }).waitFor();
     await first.getByRole('textbox', { name: 'Ответ Pi', exact: true }).fill(answer);
@@ -213,11 +221,11 @@ async function main() {
     await first.getByRole('button', { name: 'Открыть исходный чат', exact: true }).click();
     await page.getByRole('heading', { name: origin, exact: true }).waitFor();
     const originalTurn = await verifyCompleted(page, initialPrompt, originReply);
-    await originalTurn.getByRole('list', { name: 'Инструменты Pi' })
-      .getByRole('listitem').filter({ hasText: / · Готово$/, has: page.getByText('ask_human', { exact: true }) }).waitFor();
+    const questionTool = originalTurn.locator('[data-feed=tool-result] summary').filter({ has: page.getByText('ask_human', { exact: true }) });
+    assert.equal(await questionTool.locator('small').textContent(), 'Готово');
 
     await openChat(page, parallel);
-    await streaming.getByText(ongoingText, { exact: true }).waitFor();
+    await verifyStream(streaming, ongoingText);
     other.reply(otherReply);
     await verifyCompleted(page, otherPrompt, otherAnswer);
     await submit(page, otherFollowUp);
@@ -311,11 +319,15 @@ async function main() {
     assert.ok(resumed.users[0].includes(JSON.stringify({ question: interruptedQuestion, answer })));
     resumed.reply(continuationReply);
     await continued.getByRole('heading', { name: 'Чат 3', exact: true }).waitFor();
-    await verifyCompleted(continued, resumed.users[0], continuationReply);
+    // Markdown renders the continuation instruction and JSON as separate paragraphs.
+    const response = history(continued).locator('.turn[data-status=succeeded]');
+    await response.waitFor();
+    assert.equal(await response.locator('.message-agent .message-body').textContent(), continuationReply);
     const after = await request(continued, { type: 'snapshot' });
     assert.equal(after.turns.find(turn => turn.id === oldQuestion.turnId)?.status, 'interrupted');
     const continuedChat = after.conversations.find(chat => chat.title === 'Чат 3');
     assert.ok(continuedChat && continuedChat.id !== originalChat.id);
+    assert.equal(after.turns.find(turn => turn.conversationId === continuedChat.id)?.message, resumed.users[0]);
     assert.equal(continuedChat.agentRevisionId, originalChat.agentRevisionId);
     const recorded = (await audit(continued, projectId)).find(item => item.id === oldQuestion.id);
     assert.equal(recorded.continuation.conversationId, continuedChat.id);

@@ -126,7 +126,7 @@ async function main(){
     await app.close();app=undefined
     await launch()
     await button('First question').click()
-    await button('Тёмная').click()
+    await require('./shell-actions.cjs').theme(page,'dark')
     await page.locator('.pp-turn-agent').nth(3).waitFor()
     assert.deepEqual(await page.locator('.pp-turn-agent').allTextContents(),['Ревизор · v1','Ревизор · v2','Ревизор · v2','Pi'])
     await shot('history')

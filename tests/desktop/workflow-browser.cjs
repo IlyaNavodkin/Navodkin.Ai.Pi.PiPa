@@ -264,7 +264,7 @@ async function driveBrowser(app, page, browser, fixture, site) {
     .map(event => [event.type, event.trusted]), [['mousedown', true], ['mouseup', true], ['click', true]]);
 
   const beforeHide = await takeSnapshot();
-  const context = page.getByRole('group', { name: 'Боковые панели', exact: true }).getByRole('button', { name: 'Контекст', exact: true });
+  const context = require('./shell-actions.cjs').panel(page, 'Контекст');
   await context.click();
   await browser.waitFor({ state: 'hidden' });
   checkOutcome(await tools.invoke('browser_fill', { ...element(beforeHide, fieldLabel), text: 'Не должно попасть в скрытую вкладку' }), 'rejected');

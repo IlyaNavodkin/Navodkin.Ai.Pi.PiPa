@@ -1,9 +1,9 @@
 import { Button } from '@mantine/core'
 import { useRef, useState, type Dispatch, type SetStateAction } from 'react'
-import { createPortal } from 'react-dom'
+import { Mascot } from '../ui/mascot'
 import type { AgentDefinition, PiModel } from '../../../../packages/contracts'
 import { equalAgentFields, equalSettings, type AgentSettings } from './agent-config'
-import { AgentAvatar, AgentRevisions, AgentSettingsEditor, AgentToolsEditor, type AgentModelSource } from './agent-editor'
+import { AgentRevisions, AgentSettingsEditor, AgentToolsEditor, type AgentModelSource } from './agent-editor'
 import { McpCatalogEditor, useMcpCatalog } from './mcp-catalog-editor'
 import { AgentSkillCatalog } from './skill-catalog'
 import { useInterfaceLocale } from '../locale-provider'
@@ -21,7 +21,7 @@ export interface ProductionAgentsScreenProps {
   loadingAgents?: boolean
   agentsError?: string
   projectId?: string
-  inspectorHost?: HTMLElement | null
+  selection: [string | undefined, (id:string)=>void]
   onRefreshModels(): void
   onRefreshAgents?: () => void
   onStartChat?(revisionId: string): void
@@ -36,7 +36,7 @@ export function ProductionAgentsScreen(props: ProductionAgentsScreenProps) {
       agents={props.agents}
       editsState={props.editsState}
       projectId={props.projectId}
-      inspectorHost={props.inspectorHost}
+      selection={props.selection}
       catalogState={{ loading: props.loadingAgents, error: props.agentsError, onRefresh: props.onRefreshAgents }}
       modelSource={{ models: props.models, loading: props.loadingModels, error: props.modelsError, onRefresh: props.onRefreshModels }}
       commands={{
@@ -53,7 +53,7 @@ interface AgentCatalogProps {
   editsState?:EditsState
   agents: readonly AgentDefinition[]
   projectId?: string
-  inspectorHost?: HTMLElement | null
+  selection: [string | undefined, (id:string)=>void]
   catalogState: { loading?: boolean; error?: string; onRefresh?: () => void }
   modelSource: AgentModelSource
   commands: {
@@ -73,10 +73,10 @@ function commandError(error: unknown, fallback: string): string {
     : fallback
 }
 
-function AgentCatalog({ agents, projectId, inspectorHost, catalogState, modelSource, commands, editsState }: AgentCatalogProps) {
+function AgentCatalog({ agents, projectId, selection, catalogState, modelSource, commands, editsState }: AgentCatalogProps) {
   const { locale } = useInterfaceLocale()
   const text = agentCatalogText[locale]
-  const [selectedId, setSelectedId] = useState<string>()
+  const [selectedId, setSelectedId] = selection
   const localEdits=useState<AgentEdits>({})
   const [edits,setEdits]=editsState??localEdits
   const [nameError, setNameError] = useState(false)
@@ -170,14 +170,14 @@ function AgentCatalog({ agents, projectId, inspectorHost, catalogState, modelSou
     <AgentToolsEditor settings={settings} disabled={cannotEdit}
       mcpCatalog={mcpCatalog} onChange={edit} />
   )
-  const separateTools = inspectorHost !== undefined
   const noticeText = notice?.kind === 'saved' ? text.saved : notice && text[notice.kind](notice.number)
   return (
     <section className="agent-catalog" aria-labelledby="agents-title">
+      <div className="agent-shelf">
       <header className="agent-catalog-heading">
         <div>
-          <h1 id="agents-title">{text.title}</h1>
-          <p>{text.description}</p>
+          <h1 id="agents-title">{text.title} <small>{agents.length}</small></h1>
+          <p>{locale==='ru'?'Глобальные · для всех проектов':'Global · all projects'}</p>
         </div>
         <Button
           className="button button-primary"
@@ -198,15 +198,14 @@ function AgentCatalog({ agents, projectId, inspectorHost, catalogState, modelSou
           )}
         </div>
       )}
-      <div className="agent-catalog-main">
         <nav className="agent-list" aria-label={text.global}>
-          <h2>{text.global}</h2>
           {catalogState.loading && <p className="agent-context-note" role="status">{text.loadingCatalog}</p>}
           {agents.length === 0 && !catalogState.loading && !catalogState.error && (
             <p className="agent-context-note">{text.empty}</p>
           )}
           <ul>
             {agents.map((agent) => {
+              const draft=edits[agent.id]??agent.draft
               const published = agent.revisions.at(-1)
               return (
                 <li key={agent.id}>
@@ -217,8 +216,9 @@ function AgentCatalog({ agents, projectId, inspectorHost, catalogState, modelSou
                     onClick={() => chooseAgent(agent.id)}
                     disabled={pending !== undefined}
                   >
-                    <AgentAvatar avatar={agent.draft.avatar} tone={agent.draft.avatarTone} name={agent.name} size="small" />
-                    <span className="agent-list-title">{edits[agent.id]?.name || agent.name || text.unnamed}</span>
+                    <Mascot name={draft.name} avatar={draft.avatar} tone={draft.avatarTone} appearance={draft.appearance} active={false}/>
+                    <span className="agent-list-title"><strong>{draft.name || text.unnamed}</strong>
+                      <small>{draft.model==='default'?'Pi':modelSource.models.find(m=>m.id===draft.model)?.name??draft.model}</small></span>
                     <span className="agent-list-state">{published ? `v${published.number}` : text.draft}
                       {edits[agent.id]&&!equalSettings(edits[agent.id],agent.draft)&&' · '+text.unsaved}</span>
                   </button>
@@ -227,29 +227,29 @@ function AgentCatalog({ agents, projectId, inspectorHost, catalogState, modelSou
             })}
           </ul>
         </nav>
+      </div>
+      <div className="agent-catalog-main">
         {settings === undefined ? (
           <div className="agent-empty">
             {catalogState.loading ? text.loading : catalogState.error ? text.unavailable : text.createHint}
           </div>
         ) : (
-          <div className={separateTools ? 'agent-edit-area' : 'agent-edit-area agent-edit-area-with-tools'}>
-            <div className="agent-edit-card">
-              <header className="agent-editor-heading" data-chat-launch={latest && commands.startChat ? true : undefined}>
-                <AgentAvatar avatar={settings.avatar} tone={settings.avatarTone} name={settings.name} size="large" />
-                <div>
+          <div className="agent-edit-card">
+              <header className="agent-editor-heading">
+                <Mascot name={settings.name} avatar={settings.avatar} tone={settings.avatarTone} appearance={settings.appearance} active/>
+                <div className="agent-identity">
                   <h2>{settings.name.trim() || text.unnamed}</h2>
-                  <p className="agent-context-note">
-                    <span className="agent-state-chip">
-                      {latest === undefined ? text.draft : text.current(latest.number)}
-                    </span>
-                    {unpublished && <span className="agent-state-chip agent-state-chip-draft">{text.draft}</span>}
-                    {dirty && ` ${text.unsaved}`}
-                  </p>
+                  <p className="agent-context-note">{text.draft} v{selected?.draftVersion}{latest?' · '+text.current(latest.number):''}</p>
                 </div>
-                {latest && commands.startChat && <>
+                <div className="agent-editor-actions">
+                <p className="agent-editor-notice" role="status">
+                  {noticeText ?? (needsSave ? text.saveFirst : undefined)}
+                </p>
+                <div className="agent-action-buttons">
+                  {latest && commands.startChat && <>
                   <Button
                     type="button"
-                    className="button button-primary agent-start-chat"
+                    variant="default" className="button button-quiet agent-start-chat"
                     aria-label={text.newChat(latest.number)}
                     title={text.chatWith(latest.name, latest.number)}
                     aria-describedby={startHint ? 'agent-start-hint' : undefined}
@@ -258,27 +258,7 @@ function AgentCatalog({ agents, projectId, inspectorHost, catalogState, modelSou
                   >
                     {text.newChat(latest.number)}
                   </Button>
-                  {startHint && <p className="agent-context-note agent-start-hint" id="agent-start-hint">{startHint}</p>}
-                </>}
-              </header>
-              <AgentSettingsEditor
-                key={selected?.id}
-                settings={settings}
-                nameError={nameError ? text.nameRequired : null}
-                focusName={selected?.id === focusNameFor}
-                disabled={cannotEdit}
-                modelSource={modelSource}
-                onChange={edit}
-              />
-              <AgentSkillCatalog key={`${selected?.id}:${projectId ?? ''}`} projectId={projectId}
-                selected={settings.skillCandidateIds ?? []} disabled={cannotEdit}
-                onChange={ids => edit({ ...settings, skillCandidateIds: ids.length ? ids : undefined })} />
-              <McpCatalogEditor catalog={mcpCatalog} disabled={cannotEdit} />
-              <footer className="agent-editor-actions">
-                <p className="agent-editor-notice" role="status">
-                  {noticeText ?? (needsSave ? text.saveFirst : undefined)}
-                </p>
-                <div className="agent-action-buttons">
+                  </>}
                   <Button
                     className="button button-quiet"
                     variant="default"
@@ -295,16 +275,34 @@ function AgentCatalog({ agents, projectId, inspectorHost, catalogState, modelSou
                     {pending === 'publish' ? text.publishing : text.publish}
                   </Button>
                 </div>
-              </footer>
-              {selected && <AgentRevisions revisions={selected.revisions} modelSource={modelSource}
-                mcpGrants={mcpCatalog.tools}
-                skills={{ projectId }} />}
-            </div>
-            {!separateTools && tools}
+                </div>
+                {latest&&commands.startChat&&startHint&&<p className="agent-context-note agent-start-hint" id="agent-start-hint">{startHint}</p>}
+              </header>
+              <div className="agent-columns">
+                <div className="agent-forms">
+              <AgentSettingsEditor
+                key={selected?.id}
+                settings={settings}
+                nameError={nameError ? text.nameRequired : null}
+                focusName={selected?.id === focusNameFor}
+                disabled={cannotEdit}
+                modelSource={modelSource}
+                onChange={edit}
+              />
+                  {selected && <AgentRevisions revisions={selected.revisions} modelSource={modelSource}
+                    mcpGrants={mcpCatalog.tools} skills={{ projectId }} />}
+                </div>
+                <div className="agent-forms">
+                  {tools}
+              <AgentSkillCatalog key={`${selected?.id}:${projectId ?? ''}`} projectId={projectId}
+                selected={settings.skillCandidateIds ?? []} disabled={cannotEdit}
+                onChange={ids => edit({ ...settings, skillCandidateIds: ids.length ? ids : undefined })} />
+              <McpCatalogEditor catalog={mcpCatalog} disabled={cannotEdit} />
+                </div>
+              </div>
           </div>
         )}
       </div>
-      {inspectorHost != null && tools && createPortal(tools, inspectorHost)}
     </section>
   )
 }

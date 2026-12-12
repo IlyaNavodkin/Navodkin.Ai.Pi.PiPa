@@ -131,6 +131,8 @@ function serializeSettings(settings: AgentSettings, sortTools = false): string {
     description: settings.description,
     avatar: settings.avatar,
     avatarTone: settings.avatarTone,
+    ...(settings.appearance ? {appearance:{shape:settings.appearance.shape,color:settings.appearance.color,
+      eyes:settings.appearance.eyes,mouth:settings.appearance.mouth}} : {}),
     model: settings.model,
     thinking: settings.thinking,
     instructions: settings.instructions,

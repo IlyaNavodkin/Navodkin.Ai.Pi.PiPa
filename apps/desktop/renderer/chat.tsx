@@ -501,7 +501,7 @@ export function Chat(props: ChatProps) {
           </ol>
         ) : (
           <div className="empty-state">
-            <Mascot active name={recipient?.name ?? props.agentLabel} avatar={recipient?.avatar} tone={recipient?.avatarTone}/>
+            <Mascot active name={recipient?.name ?? props.agentLabel} avatar={recipient?.avatar} tone={recipient?.avatarTone} appearance={recipient?.appearance}/>
             {(props.loading||props.historyLoading) ? <h2 role="status">{labels.workspaceLoading}</h2>
               : !props.connected ? <h2>{labels.workspaceUnavailable}</h2>
               : subagentChat ? <h2>{labels.emptySubagentChat}</h2>

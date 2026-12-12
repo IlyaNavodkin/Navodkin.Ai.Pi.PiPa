@@ -1,4 +1,4 @@
-import { Button, localStorageColorSchemeManager, useComputedColorScheme, useMantineColorScheme } from '@mantine/core'
+import { localStorageColorSchemeManager, useComputedColorScheme, useMantineColorScheme } from '@mantine/core'
 import { useEffect } from 'react'
 import { Icon } from './ui/lucide'
 import { useInterfaceLocale } from './locale-provider'
@@ -12,32 +12,17 @@ export function setInitialColorScheme(): void {
 }
 
 export function ThemeSwitch() {
-  const { text: { theme: labels } } = useInterfaceLocale()
+  const { locale } = useInterfaceLocale()
   const colorScheme = useComputedColorScheme('light', { getInitialValueInEffect: false })
   useEffect(()=>{
     void window.piPa?.setTitlebarTheme?.(colorScheme).catch(()=>undefined)
   },[colorScheme])
   const { setColorScheme } = useMantineColorScheme({ keepTransitions: true })
-  return (
-    <div className="theme-switch" role="group" aria-label={labels.group}>
-      <Button
-        className="button button-small button-quiet theme-button"
-        variant="default"
-        aria-label={labels.light} title={labels.light}
-        aria-pressed={colorScheme === 'light'}
-        onClick={() => setColorScheme('light')}
-      >
-        <Icon name="sun" size={15}/>
-      </Button>
-      <Button
-        className="button button-small button-quiet theme-button"
-        variant="default"
-        aria-label={labels.dark} title={labels.dark}
-        aria-pressed={colorScheme === 'dark'}
-        onClick={() => setColorScheme('dark')}
-      >
-        <Icon name="moon" size={15}/>
-      </Button>
-    </div>
-  )
+  const light=colorScheme==='dark'
+  const label=locale==='ru' ? (light?'Включить светлую тему':'Включить тёмную тему')
+    : (light?'Switch to light theme':'Switch to dark theme')
+  return <button type="button" className="pp-option theme-button" aria-label={label} title={label}
+    onClick={()=>setColorScheme(light?'light':'dark')}>
+    <Icon name={light?'sun':'moon'} size={17}/>
+  </button>
 }

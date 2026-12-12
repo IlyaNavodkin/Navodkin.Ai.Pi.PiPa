@@ -1,10 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode, type RefCallback } from 'react'
-import { Button } from '@mantine/core'
+import { createContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode, type RefCallback } from 'react'
+
 import { BrandLogo } from './ui/brand'
 import { Icon } from './ui/lucide'
 import { ThemeSwitch } from './theme'
 import { useInterfaceLocale } from './locale-provider'
 
+export const CollapsedDock = createContext<null|(()=>void)>(null)
 type Dock = 'navigation' | 'context'
 type Side = 'left' | 'right'
 type Layout = { automatic?: boolean; left: 'navigation'; widths: Record<Dock, number>; hidden: Record<Dock, boolean> }
@@ -17,6 +18,7 @@ interface WorkspaceLayoutProps {
   contextTitle: string
   screenName: string
   settingsOpen: boolean
+  editingAgent: boolean
   onBack?: () => void
   onForward?: () => void
   session?: ReactNode
@@ -52,7 +54,7 @@ function readLayout(): Layout {
   }
 }
 
-export function WorkspaceLayout({ navigation, context, contextHost, contextOpenRequest, contextTitle, screenName, settingsOpen, onBack, onForward, session, projectName, warning, children }: WorkspaceLayoutProps) {
+export function WorkspaceLayout({ navigation, context, contextHost, contextOpenRequest, contextTitle, screenName, settingsOpen, editingAgent, onBack, onForward, session, projectName, warning, children }: WorkspaceLayoutProps) {
   const { locale, text: { layout: labels } } = useInterfaceLocale()
   const [layout, setLayout] = useState(readLayout)
   const [width, setWidth] = useState(() => window.innerWidth)
@@ -60,7 +62,7 @@ export function WorkspaceLayout({ navigation, context, contextHost, contextOpenR
   const [expanded,setExpanded]=useState<Dock|null>(null)
   const [resize, setResize] = useState<Dock | null>(null)
   const [storageFailed, setStorageFailed] = useState(false)
-  const dockToggle = useRef<Record<Dock, HTMLButtonElement | null>>({ navigation: null, context: null })
+  const [agentContext,setAgentContext]=useState(false)
   const openedContextRequest = useRef<number | undefined>(undefined)
 
   useLayoutEffect(() => {
@@ -83,8 +85,10 @@ export function WorkspaceLayout({ navigation, context, contextHost, contextOpenR
     if (compact) setDrawer('context')
     else setLayout(current => current.hidden.context ? { ...current, hidden: { ...current.hidden, context: false } } : current)
   }, [compact, contextOpenRequest])
-  const available = compact?width-10:width-STAGE_MIN
-  const shown = (dock: Dock) => expanded ? dock===expanded : compact ? drawer === dock : !layout.hidden[dock]
+  const rail = compact ? 40 : 56
+  const hidden = editingAgent ? {...layout.hidden,context:!agentContext} : layout.hidden
+  const available = compact?width-rail:width-STAGE_MIN
+  const shown = (dock: Dock) => expanded ? dock===expanded : compact ? drawer === dock : !hidden[dock]
   // Use proportional defaults up to full HD until the user sizes either panel.
   // Profiles written before automatic sizing already have explicit widths.
   const defaults = {
@@ -92,11 +96,11 @@ export function WorkspaceLayout({ navigation, context, contextHost, contextOpenR
     context: Math.max(DEFAULT.widths.context, Math.min(525, Math.round(width * .274))),
   }
   const widths = layout.automatic ? defaults : layout.widths
-  const clampedNavigation = clamp(widths.navigation, layout.hidden.context ? available : available - MIN)
-  const clampedContext = clamp(widths.context, layout.hidden.navigation ? available : available - clampedNavigation)
+  const clampedNavigation = clamp(widths.navigation, hidden.context ? available - rail : available - MIN)
+  const clampedContext = clamp(widths.context, hidden.navigation ? available - rail : available - clampedNavigation)
   const dockWidth = (dock: Dock) => expanded===dock?width:compact?clamp(widths[dock],available):
     dock === 'navigation' ? clampedNavigation : clampedContext
-  const maxWidth = (dock: Dock) => available - (shown(opposite(dock)) ? dockWidth(opposite(dock)) : 0)
+  const maxWidth = (dock: Dock) => compact ? available : available - (shown(opposite(dock)) ? dockWidth(opposite(dock)) : rail)
 
   function visit(action:()=>void) {
     setDrawer(null)
@@ -105,11 +109,9 @@ export function WorkspaceLayout({ navigation, context, contextHost, contextOpenR
   }
 
   function toggle(dock: Dock) {
-    if(expanded){
-      setExpanded(null)
-      if(expanded!==dock&&(!compact&&!layout.hidden[dock]||compact&&drawer===dock))return
-    }
+    setExpanded(null)
     if (compact) setDrawer(current => current === dock ? null : dock)
+    else if (editingAgent && dock==='context') setAgentContext(value=>!value)
     else setLayout(current => ({ ...current, hidden: { ...current.hidden, [dock]: !current.hidden[dock] } }))
   }
 
@@ -133,12 +135,13 @@ export function WorkspaceLayout({ navigation, context, contextHost, contextOpenR
   function panel(side: Side) {
     const dock = side === 'left' ? layout.left : opposite(layout.left)
     const open = shown(dock)
+    const toggleLabel=open?labels.collapsePanel(labels[dock]):labels[dock]
     const maximizeLabel=expanded===dock?(locale==='ru'?'Вернуть размер панели':'Restore panel size'):
       (locale==='ru'?'Развернуть панель':'Maximize panel')
     return (
-      <div key={dock} className="dock-slot" data-side={side} data-panel={dock} data-open={open}
+      <div key={dock} className="dock-slot" data-side={side} data-panel={dock} data-open={open} hidden={!!expanded&&!open}
         style={compact&&open?{width:dockWidth(dock)}:undefined}>
-          <section className="dock" hidden={!open} aria-label={labels.panel(dock)}>
+          <section className="dock" aria-label={labels.panel(dock)}>
             <header className="dock-head">
               <span className="dock-title">{dock === 'navigation' ? (settingsOpen?(locale==='ru'?'Настройки':'Settings'):(locale==='ru'?'Сессии':'Sessions')) : contextTitle}</span>
               <button type="button" className="dock-icon" title={maximizeLabel} aria-label={maximizeLabel+' · '+labels[dock]}
@@ -147,13 +150,15 @@ export function WorkspaceLayout({ navigation, context, contextHost, contextOpenR
                   <path d={expanded===dock?'M5 1v4H1m14 0h-4V1M1 11h4v4m6 0v-4h4':'M2 6V2h4m4 0h4v4M2 10v4h4m4 0h4v-4'}/>
                 </svg>
               </button>
-              <button type="button" className="dock-icon" title={labels.collapse} aria-label={labels.collapsePanel(labels[dock])} onClick={() => {
-                toggle(dock)
-                dockToggle.current[dock]?.focus()
-              }}>−</button>
+              <button type="button" className="dock-icon dock-toggle" title={toggleLabel} aria-label={toggleLabel}
+                aria-expanded={open} aria-pressed={open} onClick={()=>toggle(dock)}>
+                <Icon name={dock} size={16}/>
+              </button>
             </header>
             <div className="dock-body">
-              {dock === 'navigation' ? navigation : context ?? <div className="dock-host" ref={contextHost} />}
+              <CollapsedDock.Provider value={open?null:()=>toggle(dock)}>
+                {dock === 'navigation' ? navigation : context ?? <div className="dock-host" ref={contextHost} />}
+              </CollapsedDock.Provider>
             </div>
           </section>
         {open && !expanded && (
@@ -190,7 +195,7 @@ export function WorkspaceLayout({ navigation, context, contextHost, contextOpenR
     )
   }
 
-  const column = (dock: Dock) => shown(dock) && !compact ? `${dockWidth(dock)}px` : '0px'
+  const column = (dock:Dock) => expanded ? (expanded===dock?'100%':'0px') : (shown(dock)&&!compact?dockWidth(dock):rail)+'px'
   const sizing = { '--dock-left': column(layout.left), '--dock-right': column(opposite(layout.left)) } as CSSProperties
 
   return (
@@ -217,12 +222,10 @@ export function WorkspaceLayout({ navigation, context, contextHost, contextOpenR
                 <Icon name="chevron-right" size={16}/>
               </button>
             </div>
+            <span className="pp-island-rule" aria-hidden="true"/>
             {session??<span className="pp-island-screen workbench-crumb">{screenName}</span>}
+            <span className="pp-island-rule" aria-hidden="true"/>
             <ThemeSwitch />
-          </div>
-          <div className="dock-controls" role="group" aria-label={labels.panels}>
-            <Button ref={element => { dockToggle.current.navigation = element }} className="button button-small button-quiet" variant="default" aria-pressed={shown('navigation')} aria-label={labels.navigation} title={labels.navigation} onClick={() => toggle('navigation')}><Icon name="navigation" size={17}/></Button>
-            <Button ref={element => { dockToggle.current.context = element }} className="button button-small button-quiet" variant="default" aria-pressed={shown('context')} aria-label={labels.context} title={labels.context} onClick={() => toggle('context')}><Icon name="context" size={17}/></Button>
           </div>
         </div>
         {warning&&<div className="pp-system-notice">{warning}</div>}

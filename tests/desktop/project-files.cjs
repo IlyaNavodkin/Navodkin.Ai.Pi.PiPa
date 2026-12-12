@@ -7,7 +7,7 @@ const { _electron } = require('playwright-core');
 const repo = resolve(__dirname, '../..');
 
 async function openPanel(page, name) {
-  const toggle = page.getByRole('group', { name: 'Боковые панели' }).getByRole('button', { name, exact: true });
+  const toggle = require('./shell-actions.cjs').panel(page, name);
   if (await toggle.getAttribute('aria-pressed') !== 'true') await toggle.click();
 }
 

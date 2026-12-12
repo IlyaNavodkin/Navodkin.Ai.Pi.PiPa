@@ -1,3 +1,4 @@
+import { isAppearance, type AssistantAppearance } from './mascot';
 import type {FeedEntry} from './chat-feed';
 import {isShelfRequest,type ShelfRequest,type ShelfSnapshot} from './workspace-shelf';
 import { isChatRewindRequest, type ChatRewindEvent, type ChatRewindRequest, type ChatRewindPreview, type ChatRewindResult } from './chat-rewind';
@@ -9,7 +10,7 @@ import { isRecoveryInboxRequest, type RecoveryInbox, type RecoveryInboxRequest }
 import type { WorkspaceDiagnostics } from './diagnostics';
 import {isMemoryRequest,type MemoryRequest,type MemoryValue} from './chat-memory';
 import { isProfileBackupRequest, type ProfileBackupRequest, type ProfileSnapshot } from './profile-backup';
-import { isTerminalProjectRequest, type TerminalProjectRequest } from './terminal';
+import { isProjectRootRequest, type ProjectRootRequest } from './project-root';
 
 export type { ProfileBackupRequest, ProfileSnapshot } from './profile-backup';
 import { isProjectFileAttachment, isProjectFilesRequest, MAX_ATTACHED_FILES, type ProjectFileAttachment, type ProjectFilesRequest, type ProjectFilesResult } from './files';
@@ -111,6 +112,7 @@ export interface AgentSettings {
   readonly name: string;
   readonly description: string;
   readonly avatar: 'initials' | 'orbit' | 'grid' | 'beam';
+  readonly appearance?: AssistantAppearance;
   readonly avatarTone: 'fern' | 'dusk' | 'clay' | 'iris';
   readonly model: string;
   readonly thinking: string;
@@ -254,7 +256,7 @@ export type DesktopValue = MemoryValue | {kind:'chat_image';image:ChatImage} | i
 import {validMarkImage,type MarkImage} from './browser-picker';
 /** Only main can add the local PNG crops to a validated user command. */
 export interface MarkedSend {type:'browser.annotation.send';request:Extract<DesktopRequest,{type:'turn.send'}>;images:MarkImage[]}
-export type CoreRequest = MarkedSend | DesktopRequest | ProfileBackupRequest | ArtifactExportBytesRequest | TerminalProjectRequest | SkillRevealRequest | BrowserCaptureRead;
+export type CoreRequest = MarkedSend | DesktopRequest | ProfileBackupRequest | ArtifactExportBytesRequest | ProjectRootRequest | SkillRevealRequest | BrowserCaptureRead;
 export type CoreValue = DesktopValue | ProfileSnapshot | ArtifactExportContent | SkillRevealPath | BrowserCaptureContent;
 
 export interface DesktopBridge {
@@ -299,6 +301,7 @@ function isAgentSettings(value: unknown): value is AgentSettings {
   const fields = value as Record<string, unknown>;
   return text(fields.name, 80) && text(fields.description, 320) && text(fields.instructions, 8192) &&
     typeof fields.avatar === 'string' && ['initials', 'orbit', 'grid', 'beam'].includes(fields.avatar) &&
+    (fields.appearance===undefined || isAppearance(fields.appearance)) &&
     typeof fields.avatarTone === 'string' && ['fern', 'dusk', 'clay', 'iris'].includes(fields.avatarTone) &&
     nonempty(fields.model, 320) && nonempty(fields.thinking, 32) && toolList(fields.piTools) && toolList(fields.mcpTools) &&
     fields.skillSnapshotIds === undefined && (fields.skillCandidateIds === undefined || isSkillIdList(fields.skillCandidateIds));
@@ -418,5 +421,5 @@ export function isCoreRequest(value: unknown): value is CoreRequest {
     return 'request' in value&&isDesktopRequest(value.request)&&value.request.type==='turn.send'&&'images' in value&&
       Array.isArray(value.images)&&value.images.length>0&&value.images.length<=4&&value.images.every(validMarkImage)
   }
-  return isDesktopRequest(value) || isProfileBackupRequest(value) || isArtifactExportBytesRequest(value) || isTerminalProjectRequest(value) || isSkillRevealRequest(value) || isBrowserCaptureRead(value);
+  return isDesktopRequest(value) || isProfileBackupRequest(value) || isArtifactExportBytesRequest(value) || isProjectRootRequest(value) || isSkillRevealRequest(value) || isBrowserCaptureRead(value);
 }

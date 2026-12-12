@@ -108,7 +108,7 @@ async function createAgentChat(page, endpoint) {
   const [grant] = tools;
   const [revision] = agents.find(agent => agent.name === agentName).revisions;
   assert.deepEqual(revision.settings.mcpTools, [grant.id]);
-  await page.getByRole('button', { name: 'Чат с агентом', exact: true }).click();
+  await require('./shell-actions.cjs').startAgentChat(page);
   const dialog = page.getByRole('dialog', { name: 'Новый чат с агентом', exact: true });
   await dialog.getByLabel('Ревизия для чата').selectOption({ label: `${agentName} · v1` });
   await dialog.getByRole('button', { name: 'Создать чат', exact: true }).click();

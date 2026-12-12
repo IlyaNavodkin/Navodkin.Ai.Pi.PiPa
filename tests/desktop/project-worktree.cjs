@@ -58,7 +58,7 @@ async function inspectSource(root, git) {
 }
 
 async function openPanel(page, name) {
-  const toggle = page.getByRole('group', { name: 'Боковые панели' }).getByRole('button', { name, exact: true });
+  const toggle = require('./shell-actions.cjs').panel(page, name);
   if (await toggle.getAttribute('aria-pressed') !== 'true') await toggle.click();
 }
 

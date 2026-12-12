@@ -25,9 +25,11 @@ async function exerciseAgents(page, live) {
   const write = page.getByRole('checkbox', { name: /^write\b/ });
   assert.equal(await write.isEnabled(), true);
   assert.equal(await write.isChecked(), false);
+  await page.getByRole('group', {name:'Форма'}).getByRole('button', {name:'Звезда'}).click();
+  await page.getByRole('group', {name:'Глаза'}).getByRole('button', {name:'Зрачки'}).click();
   await saveAndPublish(page, 1);
 
-  await page.getByRole('button', { name: 'Чат с агентом', exact: true }).click();
+  await require('./shell-actions.cjs').startAgentChat(page);
   const picker = page.getByRole('dialog', { name: 'Новый чат с агентом' });
   await picker.getByLabel('Ревизия для чата').selectOption({ label: `${name} · v1` });
   await picker.getByRole('button', { name: 'Создать чат', exact: true }).click();
@@ -35,6 +37,7 @@ async function exerciseAgents(page, live) {
 
   await catalog(page).click();
   await instructions.fill(`For any request asking for a verification code, reply with only ${laterMarker}. No tools and no other text.`);
+  await page.getByRole('group', {name:'Форма'}).getByRole('button', {name:'Боб'}).click();
   await saveAndPublish(page, 2);
   await page.getByRole('button', { name: 'Чат 2', exact: true }).click();
   await page.locator('[aria-label="Ревизия агента чата"]').getByText(`${name} · v1`, { exact: true }).waitFor();
@@ -55,9 +58,11 @@ async function verifySavedAgents(page, live) {
   await page.locator('[aria-label="Ревизия агента чата"]').getByText(`${name} · v1`, { exact: true }).waitFor();
   if (live) assert.equal((await page.locator('[data-status=succeeded] .message-agent .message-body').textContent()).trim(), marker);
   await catalog(page).click();
-  await page.getByText('Опубликована v2', { exact: true }).waitFor();
+  await page.locator('.agent-context-note').filter({hasText:'Опубликована v2'}).waitFor();
   const { agents } = await page.evaluate(() => window.piPa.request({ type: 'agent.list' }));
   assert.equal(agents.length, 1);
+  assert.deepEqual(agents[0].revisions.map(r => r.settings.appearance.shape), ['star', 'bean']);
+  assert.ok(agents[0].revisions.every(r => r.settings.appearance.eyes === 'pupil'));
   assert.deepEqual(agents[0].revisions.map(revision => revision.number), [1, 2]);
 }
 

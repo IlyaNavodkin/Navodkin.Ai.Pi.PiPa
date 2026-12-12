@@ -16,7 +16,7 @@ import { configurationNeedsChoice, AGENT_PI_TOOLS, AGENT_PROJECT_TOOLS, ASK_HUMA
 import type { BrowserInputOutcome, BrowserInputRequest, BrowserInputScope } from '../contracts/browser';
 import type { ArtifactExportBytesRequest, ArtifactExportContent } from '../contracts/artifacts';
 import type { RecoveryInbox } from '../contracts/recovery-inbox';
-import type { TerminalProjectRequest } from '../contracts/terminal';
+import type { ProjectRootRequest } from '../contracts/project-root';
 import type { ProjectWorktree, ProjectWorktreeCreate, ProjectWorktreePreview, ProjectWorktreeRejection, ProjectWorktreeResult } from '../contracts/project-worktree';
 import type { WorkflowCheckPreview } from '../contracts/workflow-run';
 import { isSkillIdList, isSkillName } from '../contracts/skills';
@@ -211,7 +211,7 @@ export class Core {
   handle(request: ArtifactExportBytesRequest): Promise<ArtifactExportContent>;
   handle(request:BrowserCaptureRead):Promise<BrowserCaptureContent>;
   handle(request:SkillRevealRequest):Promise<SkillRevealPath>;
-  handle(request: TerminalProjectRequest): Promise<import('../contracts').Project>;
+  handle(request: ProjectRootRequest): Promise<import('../contracts').Project>;
   handle(request: CoreRequest): Promise<CoreValue>;
   async handle(request: CoreRequest): Promise<CoreValue> {
     try{return await this.dispatch(request);}
@@ -226,7 +226,7 @@ export class Core {
   private async dispatch(request:CoreRequest,images:import('../contracts/browser-picker').MarkImage[]=[]):Promise<CoreValue>{
     if(request.type==='browser.annotation.send')return this.dispatch(request.request,request.images);
     if (this.stopping) throw new RequestError('Рабочее пространство закрывается.');
-    if (request.type === 'terminal.resolveProject') {
+    if (request.type === 'project.resolveRoot') {
       const project = this.store.getProject(request.projectId);
       if (relative(project.root, this.projectDirectory(project.root)) !== '') throw new RequestError('Расположение папки проекта изменилось.');
       return project;
@@ -723,6 +723,7 @@ export class Core {
     this.mcp.definitions(mcpTools, 'read-write');
     return {
       name: name.trim(), description: description.trim(), avatar, avatarTone, model, thinking, instructions,
+      ...(settings.appearance ? { appearance: settings.appearance } : {}),
       piTools: supportedTools.filter(tool => piTools.includes(tool)), mcpTools: [...mcpTools],
       ...(skillCandidateIds?.length ? { skillCandidateIds: [...skillCandidateIds] } : {}),
     };

@@ -12,7 +12,7 @@ async function panels(app,page){
   const dock=side=>page.locator('.dock-slot[data-side="'+side+'"]')
   const width=async side=>Math.round((await dock(side).boundingBox()).width)
   const screen=()=>page.evaluate(()=>innerWidth)
-  const controls=page.getByRole('group',{name:'Боковые панели'})
+  const controls=page.locator('.dock-head')
   for(const [side,label] of [['left','Навигация'],['right','Контекст']]){
     const handle=dock(side).getByRole('separator')
     const other=side==='left'?'right':'left'
@@ -44,7 +44,7 @@ async function panels(app,page){
     await controls.getByRole('button',{name,exact:true}).click()
     const handle=dock(side).getByRole('separator')
     await handle.press('End')
-    assert.equal(await width(side),await screen()-10)
+    assert.equal(await width(side),await screen()-40)
     await handle.press('Enter')
   }
   await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setContentSize(1360,820))

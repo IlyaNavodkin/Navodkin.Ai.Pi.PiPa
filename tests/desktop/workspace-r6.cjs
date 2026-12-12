@@ -9,11 +9,11 @@ const {_electron}=require('playwright-core');
 const {createPiFixture}=require('../../spikes/pi/r04.cjs');
 const repo=resolve(__dirname,'../..');
 const request=(page,input)=>page.evaluate(input=>window.piPa.request(input),input);
-const theme=(page,name)=>page.getByRole('group',{name:'Тема оформления'}).getByRole('button',{name,exact:true}).click();
+const theme=(page,name)=>require('./shell-actions.cjs').theme(page,name==='Светлая'?'light':'dark');
 const left=page=>page.locator('[data-panel=navigation][data-side=left]');
 const right=page=>page.locator('[data-panel=context][data-side=right]');
 const sessions=page=>left(page).getByRole('tablist',{name:'Сессии по проектам'});
-const shortcuts=page=>page.getByRole('group',{name:'Боковые панели'});
+const shortcuts=page=>page.locator('.dock-head');
 async function capture(page,name){
   const dir=process.env.PIPA_R6_SCREENSHOTS;
   if(!dir)return;

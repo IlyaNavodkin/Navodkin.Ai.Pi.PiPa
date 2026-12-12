@@ -26,7 +26,7 @@ async function createChat(page) {
   await page.getByText('Черновик сохранён.', { exact: true }).waitFor();
   await page.getByRole('button', { name: 'Опубликовать ревизию', exact: true }).click();
   await page.getByText('Ревизия v1 опубликована.', { exact: true }).waitFor();
-  await page.getByRole('button', { name: 'Чат с агентом', exact: true }).click();
+  await require('./shell-actions.cjs').startAgentChat(page);
   const picker = page.getByRole('dialog', { name: 'Новый чат с агентом', exact: true });
   await picker.getByLabel('Ревизия для чата').selectOption({ label: `${agentName} · v1` });
   await picker.getByRole('button', { name: 'Создать чат', exact: true }).click();
@@ -163,7 +163,7 @@ async function main() {
     // Omit two files in a disposable copy. Never edit the distribution under test.
     const broken = join(root, 'missing components');
     const sdk = join('resources', 'app', 'node_modules', '@earendil-works', 'pi-coding-agent', 'dist', 'index.js');
-    const runner = join('resources', 'app', 'dist', 'packages', 'core', 'native', 'terminal-runner.exe');
+    const runner = join('resources', 'app', 'dist', 'packages', 'core', 'native', 'rewind-runner.exe');
     await cp(distribution, broken, { recursive: true, force: false, errorOnExist: true,
       filter: file => ![sdk, runner].includes(relative(distribution, file)) });
     const degraded = await launch(broken);
@@ -171,17 +171,17 @@ async function main() {
     await completed(degraded, nextPrompt, nextReply);
     await degraded.getByRole('button', { name: 'Компоненты приложения · Pi SDK не найден' }).click();
     const panel = degraded.locator('.component-report');
-    await panel.getByText('Нет помощника терминала', { exact: true }).waitFor();
+    await panel.getByText('Нет помощника отката файлов', { exact: true }).waitFor();
     await panel.getByText('Git не найден', { exact: true }).waitFor();
     assert.match(await panel.innerText(), /Распакуйте полный архив/);
-    assert.doesNotMatch(await panel.innerText(), /npm ci|build:terminal/);
+    assert.doesNotMatch(await panel.innerText(), /npm ci|build:rewind/);
     await degraded.screenshot({path:join(repo,'artifacts','ui','07-components.png'),animations:'disabled'});
     for (const file of [sdk, runner]) await copyFile(join(distribution, file), join(broken, file));
     await panel.getByRole('button', { name: 'Проверить снова' }).click();
     await panel.getByText(/Доступно моделей Pi · [1-9]/).waitFor({timeout:30000});
     assert.deepEqual(await panel.locator('strong').allTextContents(), ['Git не найден']);
     assert.equal(fixture.count, 4, 'Dependency checks must not prompt the model.');
-    console.log('Missing SDK and terminal helper reported, history preserved and local catalogue recovered without a model prompt.');
+    console.log('Missing SDK and rewind helper reported, history preserved and local catalogue recovered without a model prompt.');
   } catch (error) {
     failure = error;
   } finally {

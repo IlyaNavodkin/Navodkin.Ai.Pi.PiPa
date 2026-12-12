@@ -123,7 +123,7 @@ async function main() {
     await app.close()
     app = undefined
     await launch()
-    await button('Тёмная').click()
+    await require('./shell-actions.cjs').theme(page,'dark')
     await nav('Схемы')
     await button('Открыть ревизию v1').click()
     await button('Вернуться к черновику').waitFor()
@@ -279,7 +279,7 @@ async function main() {
     assert.equal(fixture.count,8)
     await page.locator('.workflow-runs-grid .wf-library-entry[aria-current=true]').getByText('Исход неизвестен').waitFor()
     await shot('interrupted')
-    await button('Светлая').click()
+    await require('./shell-actions.cjs').theme(page,'light')
     await button('Сверить файлы').click()
     const comparison = page.getByRole('dialog',{name:'Сверить файлы'})
     for (const [status,path] of [['modified','review.txt'],['added','renamed.txt'],['deleted','verified.txt']]) {

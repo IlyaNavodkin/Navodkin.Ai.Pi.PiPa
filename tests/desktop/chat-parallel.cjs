@@ -78,7 +78,7 @@ async function createChats(page) {
   await page.getByText('Ревизия v1 опубликована.', { exact: true }).waitFor();
 
   for (const chat of [first, second]) {
-    await page.getByRole('button', { name: 'Чат с агентом', exact: true }).click();
+    await require('./shell-actions.cjs').startAgentChat(page);
     const picker = page.getByRole('dialog', { name: 'Новый чат с агентом' });
     await picker.getByLabel('Ревизия для чата').selectOption({ label: `${agentName} · v1` });
     await picker.getByRole('button', { name: 'Создать чат', exact: true }).click();
@@ -226,6 +226,7 @@ async function main() {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] });
     }, project);
     await page.getByRole('button', { name: 'Открыть папку' }).click();
+    await page.getByRole('button', {name:'Новый чат', exact:true}).waitFor();
     await createChats(page);
     await configureSecondChat(page);
 

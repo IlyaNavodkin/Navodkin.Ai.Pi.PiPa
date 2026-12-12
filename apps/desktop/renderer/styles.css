@@ -187,18 +187,13 @@ button:disabled { cursor: default; opacity: .48; }
   border-top: 1px solid var(--border);
 }
 
-.message {
-  padding: .875rem 1rem;
-  border: 1px solid var(--border);
-  border-radius: .625rem;
-  background: var(--surface);
-}
+.message { min-width:0; }
 
 .message-user {
   max-width:88%; min-width:0; justify-self:end; width:fit-content;
   border:0; border-radius:17px 17px 5px 17px; background:var(--pp-fill); padding:10px 16px 13px;
 }
-.message-agent { background:transparent; }
+.message-agent { background:transparent; border:0; padding:0; }
 .message h2 { margin: 0 0 .4rem; color: var(--accent); font-size: .8rem; font-weight: 650; }
 .message-user h2 { color: var(--muted); }
 .message-body { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; line-height: 1.55; }

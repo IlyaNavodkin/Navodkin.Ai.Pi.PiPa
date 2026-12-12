@@ -1,4 +1,4 @@
-// Requires built Electron and, on Windows, npm run build:terminal. Uses a loopback model fixture, not a real provider.
+// Requires built Electron and, on Windows, npm run build:rewind. Uses a loopback model fixture, not a real provider.
 const assert=require('node:assert/strict');
 const {mkdtemp,mkdir,readFile,rm,writeFile}=require('node:fs/promises');
 const {tmpdir}=require('node:os');

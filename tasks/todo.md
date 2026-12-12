@@ -45,9 +45,9 @@
 
 | Задача | Зависит от | Приёмка | Основные файлы | Проверка |
 |---|---|---|---|---|
-| 07 · Чёлка · M | Принятие 06 | Переключение между рабочими и ожидающими сессиями по ID. Пауза и уменьшение движения. Автопоказ не меняет открытый чат | `workspace-layout.tsx`, `app.tsx`, `ui/status-badge.tsx` | `test:chat-parallel`, `test:workflow-run`, новый тест ручного выбора и паузы |
+| 07 · Готово · Чёлка · M | Принятие 06 | Переключение между рабочими и ожидающими сессиями по ID. Пауза и уменьшение движения. Автопоказ не меняет открытый чат | `workspace-layout.tsx`, `app.tsx`, `ui/status-badge.tsx` | `test:chat-parallel`, `test:workflow-run`, новый тест ручного выбора и паузы |
 | 08 · Готово · Назад и вперёд · S | Согласовано 12.12.2026 отдельно от автосмены в 07 | Единый заголовок с кнопками ОС. Стрелки в чёлке сохраняют черновик и позицию, пропускают архив и не повторяют команды. Расход, журнал и архив в настройках | `workspace-history.ts`, `app.tsx`, `workspace-layout.tsx`, `sidebar.tsx` | `test:chat-workspace`, `test:workspace`, `test:search`, `test:browser-workspace` |
-| 09 · Свёрнутые панели · M | 06, согласование режима | Узкие полосы, полное скрытие и разворот независимы. Старое состояние восстанавливается после рестарта | `workspace-layout.tsx`, `workspace.css`, `sidebar.tsx`, `workspace-preview.tsx` | `test:panels`, `test:browser-headless`, клавиатура и перезапуск |
+| 09 · Готово · Свёрнутые панели · M | Согласовано | Обе панели сворачиваются независимо в полосы иконок. Разворот на всю ширину сохранён. Старое состояние восстанавливается после рестарта | `workspace-layout.tsx`, `workspace.css`, `sidebar.tsx`, `workspace-preview.tsx` | `test:panels`, `test:browser-headless`, клавиатура и перезапуск |
 
 **Сверка после 09.** Проверить перекрытие меню поверх нативного браузера, ввод мышью, потерю фокуса и отсутствие автоматического перехода при новых событиях.
 
@@ -66,7 +66,7 @@
 |---|---|---|---|---|
 | 13 · Браузер · M | 06, 09 при изменении панелей | Общая вкладка доступна человеку и Pi одновременно. Работают история, вкладки, формы, диагностика и фоновые снимки | `project-browser.tsx`, `browser-tools.tsx`, `workspace-preview.tsx` | `test:browser-navigation`, `test:browser-forms`, `test:browser-diagnostics`, `test:browser-headless` |
 | 14 · Аннотации · M | 13 | Четыре выделения, изменение комментария, выбор передачи PNG, удаление и возврат из истории сохраняются | `browser-selection.tsx`, `ui/annotation-editor.ts`, `browser-selection.css`, `chat.tsx` | `test:browser-annotations`, `test:browser-vision` |
-| 15 · Просмотр · M | 06 | Файл, артефакт и снимок различимы. Просмотр рядом с деревом и возврат в узком окне. Git и терминал доступны | `project-files.tsx`, `artifact-panel.tsx`, `workspace-preview.tsx`, `workspace.css` | `test:project-files`, `test:artifacts`, `test:project-diff`, `test:project-revert`, `test:terminal` |
+| 15 · Просмотр · M | 06 | Файл, артефакт и снимок различимы. Просмотр рядом с деревом и возврат в узком окне. Git доступен | `project-files.tsx`, `artifact-panel.tsx`, `workspace-preview.tsx`, `workspace.css` | `test:project-files`, `test:artifacts`, `test:project-diff`, `test:project-revert` |
 
 **Сверка после 15.** Сопоставить путь из сообщения к источнику и обратно для обычного файла, артефакта, живой вкладки и сохранённого снимка.
 

@@ -39,6 +39,10 @@ export function equalAgentFields(left: AgentSettings, right: AgentSettings): boo
     && left.description === right.description
     && left.avatar === right.avatar
     && left.avatarTone === right.avatarTone
+    && left.appearance?.color === right.appearance?.color
+    && left.appearance?.shape === right.appearance?.shape
+    && left.appearance?.eyes === right.appearance?.eyes
+    && left.appearance?.mouth === right.appearance?.mouth
     && left.model === right.model
     && left.thinking === right.thinking
     && left.instructions === right.instructions

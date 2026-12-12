@@ -10,29 +10,11 @@ import { useInterfaceLocale } from '../locale-provider'
 import { agentEditorText, agentToolText } from './agent-messages'
 import { SkillRevisionList } from './skill-catalog'
 import { skillMessages } from './skill-messages'
-import type { AgentRevision, AgentSettings, AvatarKind, AvatarTone } from './agent-config'
+import type { AgentRevision, AgentSettings } from './agent-config'
+
+import { MascotEditor } from './mascot-editor'
 
 const fieldClassNames = { input: 'agent-input', label: 'agent-input-label', error: 'agent-input-error' }
-
-export function AgentAvatar({
-  avatar,
-  tone,
-  name,
-  size,
-}: {
-  avatar: AvatarKind
-  tone: AvatarTone
-  name: string
-  size?: 'small' | 'large'
-}) {
-  const { locale } = useInterfaceLocale()
-  const initials = Array.from(name.trim()).slice(0, 2).join('').toLocaleUpperCase(locale) || agentEditorText[locale].initial
-  return (
-    <span className="agent-avatar" data-avatar={avatar} data-tone={tone} data-size={size} aria-hidden="true">
-      {avatar === 'initials' ? initials : <span className="agent-avatar-shape" />}
-    </span>
-  )
-}
 
 interface AgentEditorProps {
   settings: AgentSettings
@@ -70,8 +52,6 @@ function modelChoices(model: string, modelSource: AgentModelSource, text: typeof
 export function AgentSettingsEditor({ settings, nameError, focusName, disabled, modelSource, onChange }: AgentEditorProps) {
   const { locale } = useInterfaceLocale()
   const text = agentEditorText[locale]
-  const avatarOptions = Object.keys(text.avatars) as AvatarKind[]
-  const avatarTones = Object.keys(text.tones) as AvatarTone[]
   const defaultThinking = { value: 'default', label: text.levels.default }
   const thinkingOptions = [defaultThinking, ...PI_THINKING_LEVELS.map(value => ({ value, label: text.levels[value] }))]
   const canThink = supportsThinking(settings.model, modelSource)
@@ -87,35 +67,7 @@ export function AgentSettingsEditor({ settings, nameError, focusName, disabled, 
     <fieldset className="agent-settings" disabled={disabled}>
       <section className="agent-editor-section" aria-labelledby="agent-main-heading">
         <h3 id="agent-main-heading">{text.main}</h3>
-        <div className="agent-avatar-picker" role="group" aria-label={text.avatar}>
-          {avatarOptions.map(value => (
-            <button
-              type="button"
-              key={value}
-              className="agent-avatar-choice"
-              aria-label={text.avatars[value]}
-              aria-pressed={settings.avatar === value}
-              title={text.avatars[value]}
-              onClick={() => onChange({ ...settings, avatar: value })}
-            >
-              <AgentAvatar avatar={value} tone={settings.avatarTone} name={settings.name} />
-            </button>
-          ))}
-        </div>
-        <div className="agent-avatar-palette" role="group" aria-label={text.tone}>
-          {avatarTones.map(value => (
-            <button
-              type="button"
-              key={value}
-              className="agent-avatar-tone"
-              data-tone={value}
-              aria-label={text.tones[value]}
-              aria-pressed={settings.avatarTone === value}
-              title={text.tones[value]}
-              onClick={() => onChange({ ...settings, avatarTone: value })}
-            />
-          ))}
-        </div>
+        <div className="agent-model-fields">
         <TextInput spellCheck={true}
           label={text.name}
           placeholder={text.nameHint}
@@ -136,6 +88,7 @@ export function AgentSettingsEditor({ settings, nameError, focusName, disabled, 
           classNames={fieldClassNames}
           onChange={(event) => onChange({ ...settings, description: event.currentTarget.value })}
         />
+        </div>
       </section>
       <section className="agent-editor-section" aria-labelledby="agent-model-heading">
         <div className="agent-editor-section-heading">
@@ -191,6 +144,7 @@ export function AgentSettingsEditor({ settings, nameError, focusName, disabled, 
           onChange={(event) => onChange({ ...settings, instructions: event.currentTarget.value })}
         />
       </section>
+      <MascotEditor settings={settings} onChange={onChange}/>
     </fieldset>
   )
 }

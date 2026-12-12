@@ -29,9 +29,9 @@ async function assertSettings(page, locale) {
   const labels = words[locale];
   await page.getByRole('heading', { name: labels.settings, exact: true }).waitFor();
   await page.getByRole('heading', { name: labels.diagnostics, exact: true }).waitFor();
-  await page.getByRole('group', { name: labels.panels }).getByRole('button', { name: labels.navigation }).waitFor();
+  await page.locator('[data-panel=navigation] .dock-toggle').waitFor();
   assert.equal(await preference(page, locale).inputValue(), locale);
-  assert.equal(await page.locator('.workbench-crumb').textContent(), labels.settings);
+  assert.equal(await page.locator('[data-panel=navigation] .dock-title').textContent(), labels.settings);
   assert.equal(await page.title(), 'Pi Pa');
 }
 
@@ -41,11 +41,10 @@ async function enterSettings(page, locale) {
 }
 
 async function chooseTheme(page, locale, scheme, change = true) {
-  const button = page.getByRole('group', { name: words[locale].theme })
-    .getByRole('button', { name: words[locale][scheme], exact: true });
-  if (change) await button.press('Enter');
-  await page.locator(`html[data-mantine-color-scheme=${scheme}]`).waitFor();
-  assert.equal(await button.getAttribute('aria-pressed'), 'true');
+  if (change) await require('./shell-actions.cjs').theme(page,scheme)
+  await page.locator('html[data-mantine-color-scheme='+scheme+']').waitFor()
+  const label=await page.locator('.theme-button').getAttribute('aria-label')
+  assert.match(label,locale==='en'?/Switch to/:/Включить/)
   return page.locator('body').evaluate(body => getComputedStyle(body).backgroundColor);
 }
 
@@ -95,7 +94,7 @@ async function main() {
     await initial.getByRole('heading',{name:'Chat storage',exact:true}).waitFor();
     await initial.getByText('Profile on disk',{exact:true}).waitFor();
     await initial.getByRole('button',{name:'Back to workspace',exact:true}).click();
-    await initial.locator('.workbench-crumb', { hasText: words.en.chats }).waitFor();
+    await initial.getByRole('tab',{name:words.en.chats,exact:true}).waitFor();
     await initial.locator('.titlebar').getByText('Pi Pa', { exact: true }).waitFor();
     await app.evaluate(({ dialog }, folder) => {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] });

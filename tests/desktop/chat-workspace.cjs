@@ -13,8 +13,8 @@ async function checkTitlebar(page){
     const bounds=selector=>bar.querySelector(selector).getBoundingClientRect()
     const area=navigator.windowControlsOverlay?.getTitlebarAreaRect()
     function clear(left,right){
-      const logo=bounds('.brand-logo'),island=bounds('.pp-island'),docks=bounds('.dock-controls')
-      return logo.left>=left-1&&logo.right<=island.left&&island.right<=docks.left&&docks.right<=right+1
+      const logo=bounds('.brand-logo'),island=bounds('.pp-island'),theme=bounds('.theme-button')
+      return logo.left>=left-1&&logo.right<=island.left&&theme.left>=island.left&&theme.right<=island.right&&island.right<=right+1
     }
     const island=bounds('.pp-island')
     const result={
@@ -55,7 +55,7 @@ async function test(){
     page.on('pageerror',e=>errors.push(e.message))
     page.setDefaultTimeout(10000)
     await app.evaluate(({dialog},folder)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[folder]})},project)
-    await button('Светлая').click()
+    await require('./shell-actions.cjs').theme(page,'light')
     await page.locator('.brand-logo').waitFor()
     const back=button('Назад по разделам'),forward=button('Вперёд по разделам')
     assert.ok(await back.isDisabled()&&await forward.isDisabled())
@@ -112,9 +112,12 @@ async function test(){
     const noOverflow=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
     await noOverflow()
     await shot('light')
-    await button('Тёмная').click()
+    await require('./shell-actions.cjs').theme(page,'dark')
     await page.locator('html[data-mantine-color-scheme=dark]').waitFor()
     await shot('dark')
+    assert.equal(await page.locator('.pp-island-rule').count(),2)
+    assert.equal(await page.locator('.message-agent').first().evaluate(el=>getComputedStyle(el).borderTopWidth),'0px')
+    assert.equal(await button('Терминал').count(),0)
     await checkTitlebar(page)
     await page.locator('.pp-thinking button').click()
     await page.locator('.pp-thinking-text').waitFor()

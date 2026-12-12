@@ -615,7 +615,7 @@ async function exerciseVisibility(app, page, fixture, site, browser, address, se
   const previous = await snapshot(chat);
   const priorRef = element(previous, fieldLabel);
   const before = await chat.tool('browser_tabs', {});
-  const context = page.getByRole('group', { name: 'Боковые панели', exact: true }).getByRole('button', { name: 'Контекст', exact: true });
+  const context = require('./shell-actions.cjs').panel(page, 'Контекст');
   const revoked = await chat.tool('browser_navigate', { ...scoped(before), url: site.origin + '/hidden-cancel' }, async () => {
     await site.waitForHeldRequest('/hidden-cancel');
     await context.click();

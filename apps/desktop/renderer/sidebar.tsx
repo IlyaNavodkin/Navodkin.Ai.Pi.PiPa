@@ -1,4 +1,5 @@
-import {useEffect,useMemo,useRef,useState} from 'react'
+import {CollapsedDock} from './workspace-layout'
+import {useContext,useEffect,useMemo,useRef,useState} from 'react'
 import {Menu,Modal,TextInput} from '@mantine/core'
 import {validFolderName,validWorkspaceTitle} from '../../../packages/contracts'
 import type {Conversation,Project,Turn} from '../../../packages/contracts'
@@ -51,7 +52,6 @@ interface SidebarProps {
   onSelectProject(id:string): void
   onCreateWorktree?(): void
   onNewChat(): void
-  onNewAgentChat(): void
   onSelectChat(projectId:string,id:string,turnId?:string): void
   onSelectRun(run:WorkflowRunSummary):void
   onChange(request:Change):Promise<void>
@@ -236,6 +236,29 @@ export function Sidebar(props:SidebarProps){
     </>
   }
 
+  const expand=useContext(CollapsedDock)
+  if(expand) {
+    const quick=props.projects.flatMap(p=>projectChatRows(activeChats,p.id,props.shelf,props.selectedConversationId))
+    const title=locale==='ru'?'Быстрый доступ к сессиям':'Quick sessions'
+    return <aside className="dock-rail" aria-label={labels.projectsAndChats}>
+      <Menu withinPortal position="right-start" width="min(290px,80vw)" returnFocus>
+        <Menu.Target><button type="button" aria-label={title} title={title}><Icon name="chat"/></button></Menu.Target>
+        <Menu.Dropdown className="pipa-menu-surface pp-session-menu">
+          <Menu.Label>{title}</Menu.Label>
+          {quick.map(c=><Menu.Item key={c.id} disabled={props.navigationDisabled} onClick={()=>props.onSelectChat(c.projectId,c.id)}>
+            <bdi>{c.title}</bdi><small>{props.projects.find(p=>p.id===c.projectId)?.title}</small>
+          </Menu.Item>)}
+          <Menu.Item onClick={expand}>{labels.projectsAndChats}</Menu.Item>
+        </Menu.Dropdown>
+      </Menu>
+      {props.selectedProjectId&&<button type="button" aria-label={labels.newChat} title={labels.newChat} disabled={props.navigationDisabled} onClick={props.onNewChat}><Icon name="write"/></button>}
+      <nav aria-label={labels.sections}>
+        {(['runs','requests','agents','workflows','settings'] as const).map(screen=><button type="button" key={screen}
+          title={labels.screens[screen]} aria-label={labels.screens[screen]} aria-current={props.screen===screen?'page':undefined}
+          onClick={()=>{props.onSelectScreen(screen);if(screen==='settings')expand()}}><Icon name={icons[screen]}/></button>)}
+      </nav>
+    </aside>
+  }
   if(inSettings(props.screen))return <aside className="sidebar pp-settings-sidebar" aria-label={labels.screens.settings}>
     <nav aria-label={labels.screens.settings}>
       <button type="button" aria-current={props.screen==='settings'&&!props.memoryOpen?'page':undefined} className="pipa-quiet-action" onClick={()=>props.onSelectScreen('settings')}>
@@ -296,8 +319,6 @@ export function Sidebar(props:SidebarProps){
       {props.selectedProjectId&&<div className="pipa-secondary-actions">
         {props.tab==='chats'?<>
           <button type="button" className="pipa-quiet-action" disabled={props.navigationDisabled} onClick={props.onNewChat}><Icon name="write" size={15}/>{labels.newChat}</button>
-          <button type="button" className="pipa-quiet-action pipa-action-icon" disabled={props.navigationDisabled}
-            aria-label={labels.agentChat} title={labels.agentChat} onClick={props.onNewAgentChat}><Icon name="agent" size={15}/></button>
         </>:<button type="button" className="pipa-quiet-action" disabled={props.navigationDisabled} onClick={()=>props.onSelectScreen('runs')}>{t.newRun}</button>}
         {props.onCreateWorktree&&<button type="button" className="pipa-quiet-action pipa-action-icon project-worktree-create" disabled={props.navigationDisabled}
           aria-label={t.worktree} title={t.worktree} onClick={props.onCreateWorktree}><Icon name="flow" size={15}/></button>}

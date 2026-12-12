@@ -129,7 +129,7 @@ async function publishAgent(page, endpoint) {
 }
 
 async function openAgentChat(page, revision) {
-  await page.getByRole('button', { name: 'Чат с агентом', exact: true }).click();
+  await require('./shell-actions.cjs').startAgentChat(page);
   const picker = page.getByRole('dialog', { name: 'Новый чат с агентом', exact: true });
   await picker.getByLabel('Ревизия для чата').selectOption({ label: `${agentName} · v${revision.number}` });
   await picker.getByRole('button', { name: 'Создать чат', exact: true }).click();

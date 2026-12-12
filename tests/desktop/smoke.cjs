@@ -16,11 +16,13 @@ const browser = process.argv.includes('--browser');
 const providerMarker = 'PIPA_DESKTOP_OK';
 
 async function theme(page, name, scheme) {
-  const button = page.getByRole('group', { name: 'Тема оформления' }).getByRole('button', { name });
+  const button = page.locator('.theme-button');
+  await button.waitFor();
+  if (await page.locator('html').getAttribute('data-mantine-color-scheme') === scheme) await button.press('Enter');
   await button.focus();
   await button.press('Enter');
   await page.locator(`html[data-mantine-color-scheme="${scheme}"]`).waitFor();
-  assert.equal(await button.getAttribute('aria-pressed'), 'true');
+  assert.ok((await button.getAttribute('aria-label')).includes(scheme==='dark'?'светлую':'тёмную'));
   assert.equal(await button.evaluate(element => {
     const style = getComputedStyle(element);
     return element.matches(':focus-visible') && style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0;
@@ -50,7 +52,7 @@ async function main() {
       if (message.type() === 'error') rendererErrors.push(message.text());
     });
     await (workspace
-      ? page.getByRole('group', { name: 'Боковые панели' })
+      ? page.locator('.pp-island')
       : page.getByRole('button', { name: 'Открыть папку' })).waitFor({ timeout: 10_000 });
     return page;
   }

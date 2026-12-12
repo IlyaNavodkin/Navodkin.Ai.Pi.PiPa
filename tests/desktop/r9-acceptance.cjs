@@ -51,7 +51,7 @@ async function main(){
     await page.getByRole('heading',{name:'Чат 1',exact:true}).waitFor()
     const chat=(await ask(page,{type:'snapshot',view:'shell'})).conversations[0]
     const composer=page.locator('.pipa-composer-box')
-    await button(page,'Тёмная').click()
+    await require('./shell-actions.cjs').theme(page,'dark')
     await button(composer,'Модель и рассуждение').click()
     const search=textbox(page,'Поиск моделей')
     await search.fill('r04-fixture-reasoning')
@@ -132,7 +132,7 @@ async function main(){
     await page.locator('.pp-table tbody').last().getByText('Без агента',{exact:true}).waitFor()
     const usage=await ask(page,{type:'usage.report',interval:'week',group:'model',days:7})
     assert.equal(usage.total.input,220);assert.equal(usage.total.output,19)
-    await button(page,'Светлая').click();await shot(page,'04-usage')
+    await require('./shell-actions.cjs').theme(page,'light');await shot(page,'04-usage')
     await button(settings,'Журнал').click()
     await page.getByRole('heading',{name:'Ошибки и диагностика'}).waitFor()
     await button(page,'Выйти из настроек').click()

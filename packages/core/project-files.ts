@@ -2,6 +2,7 @@ import { constants, type BigIntStats, type Dirent } from 'node:fs';
 import { lstat, open, opendir, realpath } from 'node:fs/promises';
 import { isAbsolute, join, relative } from 'node:path';
 import {
+  projectMediaType, MAX_MEDIA_BYTES, type ProjectMediaResult,
   isProjectFileSegment, isProjectPathShape, MAX_PROJECT_DIRECTORY_ENTRIES, MAX_PROJECT_PREVIEW_BYTES,
   type FileSuggestions, type ProjectDirectoryResult, type ProjectFileEntry, type ProjectFileIssue, type ProjectFileResult,
 } from '../contracts/files';
@@ -206,4 +207,13 @@ export async function readProjectBytes(root: string, segments: string[], limit: 
 export async function readProjectFile(root: string, segments: string[]): Promise<ProjectFileResult> {
   const result = await readProjectBytes(root, segments, MAX_PROJECT_PREVIEW_BYTES);
   return result.status === 'ok' ? textPreview(result.bytes) : { kind: 'file', status: result.status };
+}
+
+export async function readProjectMedia(root: string, segments: string[]): Promise<ProjectMediaResult> {
+  const mime = projectMediaType(segments.at(-1) ?? '')
+  if (!mime) return {kind:'media',status:'invalid_path'}
+  const result = await readProjectBytes(root, segments, MAX_MEDIA_BYTES)
+  return result.status === 'ok'
+    ? {kind:'media',status:'ok',mime,base64:Buffer.from(result.bytes).toString('base64')}
+    : {kind:'media',status:result.status}
 }

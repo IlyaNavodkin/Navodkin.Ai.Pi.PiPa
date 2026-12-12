@@ -44,7 +44,7 @@ const unavailable = async () => { throw new Error('В деморежиме де�
 const subscribe = () => () => {}
 const noop = async () => {}
 
-async function request({type, conversationId, segments, mode, id, settings, expectedVersion, agentRevisionId}) {
+async function request({type, selection, token, conversationId, segments, mode, id, settings, expectedVersion, agentRevisionId}) {
   switch (type) {
     case 'snapshot': return {projects:[project], conversations:chats.slice(), turns, watermark:turns.length}
     case 'chat.history.page': return {kind:'chat_history_page', conversationId,
@@ -52,7 +52,8 @@ async function request({type, conversationId, segments, mode, id, settings, expe
     case 'conversation.mode': {
       const chat = chats.find(c => c.id === conversationId)
       if (!chat) return unavailable()
-      return {...chat, mode, modeVersion:chat.modeVersion+1}
+      Object.assign(chat,{mode,modeVersion:chat.modeVersion+1})
+      return {...chat}
     }
     case 'agent.list': return {agents:agents.slice()}
     case 'agent.save':
@@ -83,6 +84,18 @@ async function request({type, conversationId, segments, mode, id, settings, expe
     case 'skill.list': return {kind:'skill_catalog',candidates:[],diagnostics:[],snapshots:[]}
     case 'mcp.list': return {kind:'mcp_catalog',tools:[]}
     case 'pi.models.list': return {models:[{id:'demo/preview', name:'Демо · UI', thinking:true}]}
+    case 'memory.preview': {
+      if(selection.mode!=='delete-chat')return unavailable()
+      const id=selection.chatIds[0]
+      return {kind:'memory.plan',token:id,count:1,bytes:0,rows:[{id,count:1,bytes:0}]}
+    }
+    case 'memory.clear': {
+      const index=chats.findIndex(c=>c.id===token)
+      if(selection.mode!=='delete-chat'||selection.chatIds[0]!==token||index<0)return unavailable()
+      chats.splice(index,1)
+      for(let i=turns.length-1;i>=0;i--)if(turns[i].conversationId===token)turns.splice(i,1)
+      return {kind:'memory.result',outcome:'applied',bytes:0,rows:[{id:token,bytes:0}]}
+    }
     case 'workspace.shelf.list': return {kind:'workspace_shelf', entries:[]}
     case 'workflow.run.list': return {runs}
     case 'workflow.list': return {workflows:[]}
@@ -91,7 +104,17 @@ async function request({type, conversationId, segments, mode, id, settings, expe
     case 'artifact.list': return {kind:'artifact_page', artifacts:[]}
     case 'project.diff.read': return {kind:'git_diff', status:'ok', text:'', truncated:false}
     case 'project.files.list': return {kind:'directory', status:'ok', truncated:false,
-      entries:segments.length ? [{name:'search.js', type:'file'}] : [{name:'src', type:'directory'}, {name:'README.md', type:'file'}]}
+      entries:segments.length ? [{name:'search.js', type:'file'}] : [{name:'src', type:'directory'}, {name:'README.md', type:'file'}, {name:'atlas.svg', type:'file'}, {name:'signal.wav',type:'file'}]}
+    case 'project.files.media': {
+      if(segments[0]==='atlas.svg')return {kind:'media',status:'ok',mime:'image/svg+xml',base64:btoa(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 180"><rect width="360" height="180" rx="18" fill="#26272d"/><circle cx="180" cy="82" r="52" fill="#bce868"/><path stroke="#26272d" d="M167 72v9m26-9v9m-19 11q6 6 12 0" fill="none" stroke-width="5" stroke-linecap="round"/><text x="180" y="160" fill="white" text-anchor="middle" font-family="sans-serif">Studio Atlas</text></svg>')}
+      const buf=new ArrayBuffer(4044), view=new DataView(buf)
+      for(const [offset,label] of [[0,'RIFF'],[8,'WAVEfmt '],[36,'data']]) Array.from(label,(v,i)=>view.setUint8(offset+i,v.charCodeAt(0)))
+      for(const [offset,value] of [[4,4036],[16,16],[24,8000],[28,8000],[40,4000]])view.setUint32(offset,value,true)
+      for(const [offset,value] of [[20,1],[22,1],[32,1],[34,8]])view.setUint16(offset,value,true)
+      for(let i=0;i<4000;i++)view.setUint8(i+44,128+28*Math.sin(i*Math.PI*.11)*(1-i/4000))
+      return {kind:'media',status:'ok',mime:'audio/wav',base64:btoa(String.fromCharCode(...new Uint8Array(buf)))}
+    }
     case 'project.files.read': {
       const text = files.get(segments.join('/'))
       return text ? {kind:'file', status:'ok', text, sizeBytes:new Blob([text]).size} : {kind:'file', status:'not_found'}
@@ -104,7 +127,7 @@ async function request({type, conversationId, segments, mode, id, settings, expe
 
 if (!window.piPa) {
   window.piPa = {
-    platform:'web', request, components:async () => ({pi:true, mcp:true, git:true, packaged:false}),
+    platform:'web', region:__PIPA_PREVIEW_REGION__, request, components:async () => ({pi:true, mcp:true, git:true, packaged:false}),
     onEvent:subscribe, onFailure:subscribe, onNotice:subscribe, onBrowserState:subscribe,
     onBrowserShortcut:subscribe, onRevealBrowser:subscribe,
     setTitlebarTheme:noop, setInterfaceLocale:noop, setNoticePrefs:noop, setBrowserOwner:noop,

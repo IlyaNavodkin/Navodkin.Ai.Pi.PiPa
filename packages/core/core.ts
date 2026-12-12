@@ -30,7 +30,7 @@ import { ActiveHumanQuestions } from './human-questions';
 import { createMcpPipe, type McpPipeLease } from './mcp-pipe';
 import { McpRuntime } from './mcp-runtime';
 import { SkillCatalog } from './skill-catalog';
-import { listProjectFiles, readProjectFile, suggestProjectFiles } from './project-files';
+import { listProjectFiles, readProjectFile, suggestProjectFiles, readProjectMedia } from './project-files';
 import { readProjectDiff } from './project-diff';
 import { materializeProjectWorktree, previewProjectWorktreeHead, ProjectWorktreeGitError } from './project-worktree-git';
 import { snapshotProfile, validateBackupStage } from './profile-snapshot';
@@ -77,7 +77,7 @@ const MAX_WORKTREE_PREVIEWS = 32;
 const BACKUP_READS: ReadonlySet<CoreRequest['type']> = new Set([
   'usage.report','logs.read','snapshot','chat.history.page','chat.history.search', 'workspace.shelf.list', 'workspace.diagnostics', 'agent.list', 'mcp.list', 'skill.list', 'skill.preview', 'chat.group.list', 'workflow.list', 'workflow.revision.get', 'workflow.run.list', 'workflow.run.get', 'workflow.attempt.input', 'workflow.attempt.files', 'workflow.approval.list',
   'workflow.comments.list', 'workflow.check.output', 'recovery.list', 'human.questions.list',
-  'project.files.list', 'project.files.read', 'project.files.suggest', 'project.diff.read', 'project.worktree.list',
+  'project.files.list', 'project.files.read', 'project.files.media', 'project.files.suggest', 'project.diff.read', 'project.worktree.list',
   'artifact.list', 'artifact.read',
 ]);
 
@@ -315,6 +315,8 @@ export class Core {
         return suggestProjectFiles(this.store.getProject(request.projectId).root, request.query);
       case 'project.files.list':
         return listProjectFiles(this.store.getProject(request.projectId).root, request.segments);
+      case 'project.files.media':
+        return readProjectMedia(this.store.getProject(request.projectId).root, request.segments);
       case 'project.files.read':
         return readProjectFile(this.store.getProject(request.projectId).root, request.segments);
       case 'artifact.capture.preview':

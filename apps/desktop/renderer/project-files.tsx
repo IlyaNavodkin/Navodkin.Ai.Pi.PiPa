@@ -1,3 +1,6 @@
+import { ProjectMedia, projectDrag } from './project-media'
+import { MarkdownMessage } from './ui/markdown-message'
+import { projectMediaType } from '../../../packages/contracts/files'
 import {Icon} from './ui/lucide'
 import {CopyText} from './ui/copy-text'
 import {matchFile} from './ui/chat-state'
@@ -26,7 +29,7 @@ function useProjectFileRequest(request: ProjectFilesRequest | null, refresh: num
   useEffect(() => {
     if (!request) return
     let active = true
-    const kind = request.type === 'project.files.list' ? 'directory' : 'file'
+    const kind = request.type === 'project.files.list' ? 'directory' : request.type==='project.files.media'?'media':'file'
     function finish(result: ProjectFilesResult) {
       if (active && request) setState({ request, refresh, result })
     }
@@ -46,7 +49,9 @@ export function ProjectFilesPane({ project, openFile, lastChange, hidden, onAtta
   const { locale } = useInterfaceLocale()
   const labels = projectMessages[locale].files
   const treeCopy = fileTreeCopy[locale]
-  const [tree,setTree] = useState(false)
+  const [tree,setTree] = useState(true)
+  const [raw,setRaw] = useState(false)
+  const [large,enlarge] = useState(false)
   const [find,filter]=useState('')
   const [wrap,toggleWrap]=useState(false)
   const list=useRef<HTMLDivElement>(null)
@@ -60,7 +65,7 @@ export function ProjectFilesPane({ project, openFile, lastChange, hidden, onAtta
   const [manualRefresh, setRefresh] = useState(0)
   useLayoutEffect(() => {
     if (!openFile?.length) return
-    setTree(false)
+    setBranches(new Set(openFile.slice(0,-1).map((_,i)=>openFile.slice(0,i+1).join('/'))))
     filter('')
     setSegments(openFile.slice(0,-1))
     setSelectedFile(openFile.at(-1) ?? null)
@@ -72,9 +77,11 @@ export function ProjectFilesPane({ project, openFile, lastChange, hidden, onAtta
     type: 'project.files.list', projectId: project.id, segments,
   }), [project.id, segments])
   const readRequest = useMemo<ProjectFilesRequest | null>(() => selectedFile ? ({
-    type: 'project.files.read', projectId: project.id, segments: [...segments, selectedFile],
+    type: projectMediaType(selectedFile)?'project.files.media':'project.files.read', projectId: project.id, segments: [...segments, selectedFile],
   }) : null, [project.id, segments, selectedFile])
   const directory = useProjectFileRequest(tree || hidden ? null : listRequest, refresh)
+  const markdown = /\.(md|markdown|mdown)$/i.test(selectedFile??'')
+  useEffect(()=>{setRaw(false);if(!selectedFile)enlarge(false)},[selectedFile])
   const preview = useProjectFileRequest(hidden?null:readRequest, refresh)
   const items=directory?.kind==='directory'&&directory.status==='ok'?directory.entries.filter(e=>matchFile(e.name,segments.join('/'),find)):[]
   const folder = segments.at(-1) ?? project.title
@@ -92,7 +99,7 @@ export function ProjectFilesPane({ project, openFile, lastChange, hidden, onAtta
   }
 
   return (
-    <section className="context-section project-files" data-view={tree?'tree':'folder'} aria-label={labels.region} hidden={hidden}>
+    <section className="context-section project-files" data-large={large&&!!selectedFile} data-view={tree?'tree':'folder'} aria-label={labels.region} hidden={hidden}>
       <header className="project-files-heading">
         <nav className="project-files-path" aria-label={labels.path}>
           {[project.title, ...segments].map((name, index) => (
@@ -106,7 +113,7 @@ export function ProjectFilesPane({ project, openFile, lastChange, hidden, onAtta
         </nav>
         <div className="project-files-actions pipa-files-controls">
           <Button type="button" variant="default" className="button button-small button-quiet" aria-pressed={tree}
-            onClick={() => setTree(!tree)}>{treeCopy.tree}</Button>
+            onClick={() => {setTree(!tree);filter('')}}>{treeCopy.tree}</Button>
           <Button type="button" variant="default" className="button button-small button-quiet"
             aria-label={labels.parent} title={labels.parent} disabled={!segments.length}
             onClick={() => navigate(segments.slice(0, -1))}><Icon name="arrow-up" size={15}/></Button>
@@ -161,7 +168,7 @@ export function ProjectFilesPane({ project, openFile, lastChange, hidden, onAtta
                     </span>
                   ) : (
                     <Button type="button" variant="subtle" className="button button-small button-quiet project-files-entry"
-                      title={entry.name}
+                      {...projectDrag(project.id,[...segments,entry.name],entry.type==='directory')} title={entry.name}
                       aria-current={selectedFile === entry.name ? 'true' : undefined}
                       onClick={() => entry.type === 'directory' ? navigate([...segments, entry.name]) : setSelectedFile(entry.name)}>
                       <span className="project-files-entry-icon" aria-hidden="true"><Icon name={entry.type==='directory'?'folder':'file'} size={15}/></span>
@@ -181,10 +188,14 @@ export function ProjectFilesPane({ project, openFile, lastChange, hidden, onAtta
         <figure className="project-file-preview" data-wrap={wrap} aria-label={labels.preview}>
           <figcaption>
             <bdi>{selectedFile}</bdi>
+            <button type="button" className="pipa-quiet-action" aria-pressed={large} onClick={()=>enlarge(!large)}>
+              {large?(ru?'К дереву':'Show tree'):(ru?'Развернуть':'Expand')}
+            </button>
             <button className="pipa-quiet-action" type="button" aria-label={ru?'Закрыть предпросмотр':'Close preview'}
               onClick={()=>{setSelectedFile(null);field.current?.focus()}}><Icon name="close" size={15}/></button>
             {preview?.kind === 'file' && preview.status === 'ok' && <div className="project-files-actions">
               <small>{preview.sizeBytes.toLocaleString(locale)} B</small>
+              {markdown&&<button type="button" className="pipa-quiet-action" onClick={()=>setRaw(!raw)}>{raw?(ru?'Чтение':'Read'):(ru?'Исходник':'Source')}</button>}
               <CopyText text={preview.text}/>
               <button className="pipa-quiet-action" aria-pressed={wrap} type="button" onClick={()=>toggleWrap(!wrap)}>{ru?'Перенос':'Wrap'}</button>
               {onAttach && <Button
@@ -197,8 +208,10 @@ export function ProjectFilesPane({ project, openFile, lastChange, hidden, onAtta
                 onApplied={() => setRefresh(count => count + 1)} />
             </div>}
           </figcaption>
-          {preview?.kind === 'file' ? preview.status === 'ok' ? (
-            preview.text ? <pre tabIndex={0}>{preview.text}</pre> : <p className="project-files-notice">{labels.emptyFile}</p>
+          {preview?.kind==='media'?<ProjectMedia key={readRequest.segments.join('/')} name={selectedFile} result={preview}/>:
+          preview?.kind === 'file' ? preview.status === 'ok' ? (
+            preview.text ? markdown&&!raw?<div className="pp-markdown-preview" tabIndex={0}><MarkdownMessage text={preview.text}
+              limitedLabel={ru?'Упрощённое отображение':'Simplified view'} onOpenLink={href=>void window.piPa.openMessageLink(href,locale)}/></div> : <pre tabIndex={0}>{preview.text}</pre> : <p className="project-files-notice">{labels.emptyFile}</p>
           ) : <p className="project-files-notice" role="status">{labels.issues[preview.status]}</p> :
             <p className="project-files-notice" role="status">{labels.reading}</p>}
           <ProjectArtifactCapture key={readRequest.segments.join('/')} projectId={project.id} segments={readRequest.segments} />
@@ -236,7 +249,7 @@ function ProjectTreeFolder(props: TreeProps) {
         if(!expanded&&!matchFile(entry.name,directoryKey,props.query))return null
         return <li key={entry.name}>
           {allowed?<Button type="button" variant="subtle" className="button button-small button-quiet project-files-entry"
-            title={entry.name} aria-expanded={folder?expanded:undefined} aria-current={current===key?'true':undefined}
+            {...projectDrag(projectId,path,folder)} title={entry.name} aria-expanded={folder?expanded:undefined} aria-current={current===key?'true':undefined}
             onClick={()=>folder?onToggle(key):onSelect(path)}>
             <span className="project-files-entry-icon" aria-hidden="true">{folder?<><Icon name={expanded?'chevron-down':'chevron-right'} size={12}/><Icon name="folder" size={14}/></>:<Icon name="file" size={15}/>}</span><bdi>{entry.name}</bdi>
           </Button>:<span className="project-files-entry-blocked"><bdi>{entry.name}</bdi><small>{entry.type==='blocked'?labels.blocked:fileTreeCopy[locale].tooDeep}</small></span>}

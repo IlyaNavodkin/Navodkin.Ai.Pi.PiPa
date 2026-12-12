@@ -8,6 +8,7 @@ const MAX_RELATIVE_LENGTH = 4096;
 
 export type ProjectFilesRequest =
   | { type: 'project.files.list'; projectId: string; segments: string[] }
+  | { type: 'project.files.media'; projectId:string; segments:string[] }
   | { type: 'project.files.read'; projectId: string; segments: string[] };
 
 export interface ProjectFileEntry {
@@ -27,7 +28,17 @@ export type ProjectDirectoryResult = { kind: 'directory' } & (
 export type ProjectFileResult = { kind: 'file' } & (
   { status: 'ok'; text: string; sizeBytes: number } | FailedAccess
 );
-export type ProjectFilesResult = ProjectDirectoryResult | ProjectFileResult;
+export const MAX_MEDIA_BYTES = 16 * 1024 * 1024
+export function projectMediaType(name:string) {
+  const types:Record<string,string> = {
+    png:'image/png', jpg:'image/jpeg', jpeg:'image/jpeg', gif:'image/gif', webp:'image/webp', avif:'image/avif', bmp:'image/bmp', svg:'image/svg+xml',
+    mp3:'audio/mpeg', wav:'audio/wav', ogg:'audio/ogg', oga:'audio/ogg', m4a:'audio/mp4', aac:'audio/aac', flac:'audio/flac', opus:'audio/ogg'
+  }
+  const extension = /\.([a-z0-9]+)$/i.exec(name)?.[1].toLowerCase()
+  return extension && Object.hasOwn(types,extension) ? types[extension] : undefined
+}
+export type ProjectMediaResult = {kind:'media'} & ({status:'ok'; mime:string; base64:string} | FailedAccess)
+export type ProjectFilesResult = ProjectDirectoryResult | ProjectFileResult | ProjectMediaResult;
 
 export interface ProjectFileAttachment { projectId: string; segments: string[]; text: string }
 
@@ -53,7 +64,7 @@ export function isProjectFileSegment(name: string): boolean {
 export function isProjectFilesRequest(value: unknown): value is ProjectFilesRequest {
   if (!value || typeof value !== 'object') return false;
   const { type, projectId, segments } = value as Record<string, unknown>;
-  return (type === 'project.files.list' || type === 'project.files.read') &&
+  return (type === 'project.files.list' || type === 'project.files.media' || type === 'project.files.read') &&
     typeof projectId === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(projectId) &&
     isProjectPathShape(segments);
 }

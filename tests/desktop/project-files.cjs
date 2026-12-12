@@ -81,8 +81,12 @@ async function main() {
   let app;
   try {
     await Promise.all([mkdir(source, { recursive: true }), mkdir(beta)]);
+    const sound=Buffer.alloc(8044,128);
+    Buffer.from('52494646641f000057415645666d74201000000001000100401f0000401f00000100080064617461401f0000','hex').copy(sound);
     await Promise.all([
-      writeFile(join(source, 'readme.md'), 'Пример текста UTF-8\n'),
+      writeFile(join(alpha, 'sound.wav'), sound),
+      writeFile(join(alpha, 'photo.png'), Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64')),
+      writeFile(join(source, 'readme.md'), '## Пример текста UTF-8\n'),
       writeFile(join(source, 'invalid.txt'), Uint8Array.from([0x41, 0xc3, 0x28])),
       writeFile(join(source, 'slow.txt'), 'ALPHA_DELAYED_READ'),
       writeFile(join(beta, 'readme.md'), 'BETA_ONLY_PREVIEW'),
@@ -103,9 +107,27 @@ async function main() {
     const pane = await openProject(app, page, alpha);
     const entries = pane.getByRole('list', { name: 'Файлы и папки' });
     const preview = pane.getByRole('figure', { name: 'Предпросмотр файла' });
-    await entries.getByRole('button', { name: 'src', exact: true }).click();
+    assert.equal(await pane.getAttribute('data-view'), 'tree');
+    await entries.getByRole('button', {name:'sound.wav'}).click();
+    await page.waitForFunction(()=>document.querySelector('.pp-media-preview audio')?.duration===1);
+    await entries.getByRole('button', {name:'photo.png'}).click();
+    await page.waitForFunction(()=>document.querySelector('.pp-media-preview img')?.naturalWidth===1);
+    await pane.getByRole('button',{name:'Закрыть предпросмотр'}).click();
+    const src = entries.getByRole('button', { name: 'src', exact: true });
+    const input=page.getByRole('textbox',{name:'Сообщение для Pi', exact:true});
+    await entries.getByRole('button', {name:'photo.png'}).dragTo(input);
+    await page.locator('.pp-chat-image img').waitFor();
+    await page.locator('.pp-chat-image button').click();
+    await src.dragTo(input);
+    assert.equal(await input.inputValue(), '@src/ ');
+    await src.click();
+    await entries.getByRole('button',{name:'readme.md'}).dragTo(input);
+    await page.locator('.chat-file-content').waitFor({state:'attached'});
     await entries.getByRole('button', { name: 'readme.md', exact: true }).click();
-    await preview.getByText('Пример текста UTF-8').waitFor();
+    await preview.locator('.pp-markdown-preview').getByText('Пример текста UTF-8').waitFor();
+    await preview.getByRole('button',{name:'Исходник'}).click();
+    await preview.locator('pre').getByText('## Пример текста UTF-8').waitFor();
+    await preview.getByRole('button',{name:'Чтение'}).click();
     await entries.getByRole('button', { name: 'invalid.txt', exact: true }).click();
     await preview.getByText('Файл не удалось прочитать как UTF-8.').waitFor();
 
@@ -120,6 +142,7 @@ async function main() {
     assert.equal(await page.getByText('ALPHA_DELAYED_READ').count(), 0);
 
     await pane.getByRole('button', { name: 'К родительской папке' }).click();
+    await pane.locator('.pipa-files-controls [aria-pressed=true]').click();
     await entries.getByRole('button', { name: 'src', exact: true }).click();
     assert.equal(await preview.count(), 0);
 

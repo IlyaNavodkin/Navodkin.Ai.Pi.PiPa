@@ -328,6 +328,7 @@ export function isDesktopRequest(value: unknown): value is DesktopRequest {
       return 'projectId' in value && nonempty(value.projectId,128) && 'query' in value &&
         typeof value.query === 'string' && value.query.length <= 4096 && !/[\x00-\x1f]/.test(value.query);
     case 'project.files.list':
+    case 'project.files.media':
     case 'project.files.read':
       return isProjectFilesRequest(value);
     case 'project.diff.read':

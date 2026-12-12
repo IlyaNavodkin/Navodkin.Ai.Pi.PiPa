@@ -71,6 +71,8 @@
 .pp-pal:nth-child(2n) {animation-direction:reverse;animation-duration:3.3s}
 .pp-pal i {color:var(--pp-blue);font:11px system-ui;animation:pp-bounce 1.4s ease infinite}
 .pp-pal:nth-child(3n+2) i {color:var(--pp-wait)}
+.pp-pal .pp-flag {border-inline-start:1px solid var(--muted);height:15px;transform:rotate(8deg);margin:0 2px 3px -3px}
+.pp-flag img {display:block;width:13px;border-radius:1px}
 .pp-pal:nth-child(3n) i {color:#dc75a4}
 .pp-pocket .pp-mascot,.pp-session-menu .pp-mascot {width:26px}
 .pp-session-title[data-paused=true] * {animation-play-state:paused}
@@ -290,4 +292,22 @@
   .dock-slot[data-open=true] { position: absolute; z-index: 5; inset-block: 0; box-shadow: 0 0 1.5rem #0005; }
   .dock-slot[data-side=left][data-open=true] { inset-inline-start: 0; }
   .dock-slot[data-side=right][data-open=true] { inset-inline-end: 0; }
+}
+.project-files .project-files-entry[draggable=true] {cursor:grab}
+.project-files .project-files-entry[aria-current=true] {background:var(--pp-tint);color:var(--pp-blue)}
+.project-files[data-large=true]>:not(.project-file-preview) {display:none}
+.project-files[data-large=true] .project-file-preview {flex:1;max-height:none;margin:0}
+.project-files .project-file-preview {background:var(--surface);border:0;border-radius:12px;flex:1 1 54%}
+.project-files:not([data-large=true]) .project-files-directory:has(+.project-file-preview) {flex:1 1 36%;min-height:60px}
+.project-files .project-file-preview figcaption {background:var(--pp-fill);padding:8px 10px;border:0}
+.pp-media-preview,.pp-markdown-preview {min-height:0;flex:1;overflow:auto;padding:14px;overflow-wrap:anywhere}
+.pp-markdown-preview {font-size:14px;line-height:1.55}
+.pp-media-preview {display:grid;place-items:center}
+.pp-media-preview img,.pp-media-preview audio {max-width:100%;max-height:100%;min-width:0;object-fit:contain}
+.pp-media-preview audio {width:100%}
+.main[data-file-over] .pipa-composer-box {outline:2px solid var(--pp-blue);background:var(--pp-tint)}
+@container pp-context (min-width:680px) {
+  .context-section.project-files[data-large=false]:not([hidden]):has(.project-file-preview) {display:grid;grid-template-columns:32% minmax(0,1fr);grid-template-rows:auto auto 1fr;gap:6px}
+  .project-files[data-large=false] .project-file-preview {grid-area:1/2/4/3;max-height:none;margin:0}
+  .project-files[data-large=false] .project-files-directory:has(+.project-file-preview) {max-height:none}
 }

@@ -38,6 +38,9 @@ export function useImagePaste(scope:string|undefined, image:ChatImage|undefined,
     const files=[...event.clipboardData.files].filter(item=>item.type.startsWith('image/'))
     if(!files.length)return
     event.preventDefault()
+    addFiles(files)
+  }
+  function addFiles(files:File[]) {
     if(!attach||busy)return
     if(image||files.length!==1){
       setError(locale==='ru'?'Можно приложить одно изображение к сообщению.':'Attach one image per message.')
@@ -52,7 +55,7 @@ export function useImagePaste(scope:string|undefined, image:ChatImage|undefined,
         'Could not paste this image. Use PNG, JPEG or WebP up to 16 MiB.')
     }).finally(()=>{if(request===epoch.current)setBusy(false)})
   }
-  return {paste,busy,error}
+  return {paste,addFiles,busy,error}
 }
 
 function Preview({image}:{image:ChatImage}) {

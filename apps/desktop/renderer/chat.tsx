@@ -1,3 +1,4 @@
+import { useProjectDrop } from './project-media'
 import { WorkflowSteer } from './workflows/workflow-steer'
 import { Mascot, ReplyAuthor } from './ui/mascot'
 import {RemovedImage,MemoryWarning} from './memory-warning'
@@ -154,6 +155,8 @@ export function Chat(props: ChatProps) {
   const compactRequest = useRef(false)
   const conversationId = props.conversation?.id
   const paste = useImagePaste(conversationId??props.project?.id,props.image,props.onImage)
+  const drop=useProjectDrop({conversationId,projectId:props.project?.id,draft:props.draft,files:props.files,
+    onDraftChange:props.onDraftChange,onAttachFile:props.onAttachFile,addImage:props.onImage?paste.addFiles:undefined})
   const revisionSettings = useMemo(() => new Map(props.agents?.flatMap(agent =>
     agent.revisions.map(revision => [revision.id, revision.settings] as const))), [props.agents])
   const recipient = props.conversation?.agentRevisionId ? revisionSettings.get(props.conversation.agentRevisionId) : undefined
@@ -202,7 +205,7 @@ export function Chat(props: ChatProps) {
   const pickedModel=props.conversation?.appliedConfig?.model??props.conversation?.config?.model??latestUsage?.lastInput?.modelId??props.settings?.inherited?.model
   const model=props.settings?.models.find(value=>value.id===pickedModel)
   const textOnly=hasImages&&phase==='confirmed'&&model?.vision===false
-  const canSend = !textOnly && !paste.busy && !mention.reading && !changingBinding&&!rewindBusy && !changingMode && !configPaused && props.connected && !interrupted && !props.submitting && !managed && !forkLocksSource && props.draft.trim().length > 0
+  const canSend = !textOnly && !paste.busy && !drop.reading && !mention.reading && !changingBinding&&!rewindBusy && !changingMode && !configPaused && props.connected && !interrupted && !props.submitting && !managed && !forkLocksSource && props.draft.trim().length > 0
   const level=props.conversation?.appliedConfig?.thinking??props.conversation?.config?.thinking??props.settings?.inherited?.thinking??'default'
   const observedInput=latestUsage?.lastInput?.modelId===model?.id?latestUsage?.lastInput?.tokens:undefined
   const occupancy=observedInput!==undefined&&model?.contextWindow?Math.min(100,100*observedInput/model.contextWindow):undefined
@@ -391,7 +394,7 @@ export function Chat(props: ChatProps) {
   }
 
   return (
-    <main className="main">
+    <main className="main" {...drop.handlers}>
       <header className="chat-heading">
         <div>
           {props.project && <p className="project-path" title={props.project.root}>
@@ -557,6 +560,8 @@ export function Chat(props: ChatProps) {
               <button type="button" className="pipa-text-button" onClick={() => setDraftRestore(undefined)}>{words.cancel}</button>
             </div>}
             <FileAttachments files={props.files} onOpen={props.onOpenAttachment} onRemove={props.onRemoveFile} />
+            {drop.issue&&<p role="alert" className="error-text">{drop.issue}</p>}
+            {drop.reading&&<p role="status">{locale==='ru'?'Чтение файла…':'Reading file…'}</p>}
             {paste.busy&&<p role="status">{locale==='ru'?'Подготовка изображения…':'Preparing image…'}</p>}
             {paste.error&&<p role="alert" className="error-text">{paste.error}</p>}
             {props.image&&<DraftImage image={props.image} remove={props.onImage?()=>props.onImage?.(undefined):undefined} textOnly={textOnly}/>}

@@ -67,7 +67,7 @@ async function main(){
   assert.ok((await tool('browser_snapshot',target)).error,'Old document identity is rejected.');
   if(extended){
     const clip={x:40,y:1900,width:100,height:80};
-    let sharedCapture;
+    let sharedCapture,full;
     for(const background of [false,true]){
       const {tabId,documentId}=background?await tool('browser_headless',{url,viewportWidth:1440,viewportHeight:900}):nav.nextTarget;
       const scope={tabId,documentId};
@@ -92,7 +92,7 @@ async function main(){
       }
       const view=await shot({},'Видимая область');
       assert.equal(view.clip.y,0);
-      const full=await shot({mode:'full'},'Вся страница');
+      full=await shot({mode:'full'},'Вся страница');
       assert.equal(full.clip.height,2200);
       assert.equal(full.height,1200);
       const region=await shot({mode:'region',clip},'Область');
@@ -150,6 +150,20 @@ async function main(){
     call.reply('Capture checks done');
     await page.getByText('Capture checks done',{exact:true}).waitFor();
     await page.getByText(/Лимит снимков за ход исчерпан/).waitFor({state:'hidden'});
+    const thumbnail=page.locator('figure[data-browser-capture="'+full.captureId+'"]');
+    const collapse=page.getByRole('button',{name:'Свернуть панель «Контекст»'});
+    if(await collapse.isVisible())await collapse.click();
+    await thumbnail.getByRole('button',{name:'Открыть снимок'}).click();
+    const viewer=page.locator('.workspace-context').getByRole('region',{name:'Снимок браузера'});
+    const preview=viewer.locator('img');
+    await preview.waitFor();
+    await preview.evaluate(img=>img.decode());
+    assert.equal(await preview.evaluate(img=>img.naturalHeight),full.height);
+    assert.equal(await thumbnail.locator('img').count(),1);
+    await viewer.getByRole('button',{name:'100%'}).click();
+    await viewer.getByRole('button',{name:'Вписать'}).waitFor();
+    await viewer.getByRole('button',{name:'Закрыть снимок'}).click();
+    await viewer.waitFor({state:'hidden'});
     const log=await ask(page,{type:'logs.read'})
     const rows=log.entries.filter(item=>item.tool==='browser_screenshot')
     assert.ok(rows.some(item=>item.code==='BRW-322'),JSON.stringify(log))

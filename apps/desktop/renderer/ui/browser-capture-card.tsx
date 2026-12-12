@@ -1,4 +1,6 @@
-import {useEffect,useRef,useState} from 'react'
+import {Button} from '@mantine/core'
+import {Icon} from './lucide'
+import {createContext,useContext,useEffect,useRef,useState} from 'react'
 import {isBrowserCapture,MAX_BROWSER_CAPTURE_BYTES,type BrowserCapture,type BrowserCaptureView} from '../../../../packages/contracts/browser-capture'
 import {useInterfaceLocale} from '../locale-provider'
 
@@ -23,8 +25,7 @@ export function BrowserCaptureCard({capture,delivery,view}:{capture:BrowserCaptu
   const {locale}=useInterfaceLocale(),ru=locale==='ru'
   const host=useRef<HTMLElement>(null)
   const [ready,preview]=useState(false)
-  const [large,open]=useState(false)
-  const [state,display]=useState<{id:string;url?:string;failed?:true}>()
+  const open=useContext(OpenCapture)
   useEffect(()=>{
     const element=host.current
     if(!element)return
@@ -35,6 +36,31 @@ export function BrowserCaptureCard({capture,delivery,view}:{capture:BrowserCaptu
     observer.observe(element)
     return()=>observer.disconnect()
   },[capture.id])
+  const observed=useCapture(capture,ready)
+  const title=ru?'Снимок браузера':'Browser screenshot'
+  const mode=view?.mode
+  const area=mode&&(ru?{viewport:'Видимая область',full:'Вся страница',element:'Элемент',region:'Область'}:
+    {viewport:'Viewport',full:'Full page',element:'Element',region:'Region'})[mode]
+  const source=view?.background===false?(ru?'Общая вкладка':'Shared tab'):(ru?'Фоновый браузер':'Background browser')
+  return <figure className="pipa-browser-capture" ref={host} data-browser-capture={capture.id} data-region={view?true:undefined}>
+    <figcaption><strong>{view||delivery?source:title}{area&&' · '+area}</strong>
+      {!view&&<span>{capture.width} × {capture.height} · PNG</span>}
+      {delivery&&<small> · {delivery==='image'?(ru?'С изображением для модели':'Image included for model'):
+        delivery==='text'?(ru?'Модели только текст':'Text only for model'):(ru?'Локальное превью':'Local preview')}</small>}
+    </figcaption>
+    {view&&<CaptureLocation view={view} ru={ru}/>}
+    <button className="pipa-capture-open" type="button" disabled={observed?.failed || !open} onClick={()=>open?.(capture)}
+      aria-label={ru?'Открыть снимок':'Open screenshot'}>
+      {observed?.url?<img src={observed.url} alt={title} width={Math.min(capture.width,view?520:320)} />:
+        <span>{observed?.failed?(ru?'Снимок недоступен':'Screenshot unavailable'):(ru?'Просмотр снимка':'Screenshot preview')}</span>}
+    </button>
+  </figure>
+}
+
+export const OpenCapture=createContext<((capture:BrowserCapture)=>void)|undefined>(undefined)
+
+function useCapture(capture:BrowserCapture,ready:boolean){
+  const [state,display]=useState<{id:string;url?:string;failed?:true}>()
   useEffect(()=>{
     if(!ready)return
     let active=true,url:string|undefined
@@ -52,26 +78,28 @@ export function BrowserCaptureCard({capture,delivery,view}:{capture:BrowserCaptu
     return()=>{active=false;if(url)URL.revokeObjectURL(url)}
   },[ready,capture.id,capture.projectId,capture.conversationId,capture.turnId,capture.sizeBytes])
   const observed=state?.id===capture.id?state:undefined
+  return observed
+}
+
+export function CaptureViewer({capture,close}:{capture:BrowserCapture;close:()=>void}){
+  const ru=useInterfaceLocale().locale==='ru'
   const title=ru?'Снимок браузера':'Browser screenshot'
-  const mode=view?.mode
-  const area=mode&&(ru?{viewport:'Видимая область',full:'Вся страница',element:'Элемент',region:'Область'}:
-    {viewport:'Viewport',full:'Full page',element:'Element',region:'Region'})[mode]
-  const source=view?.background===false?(ru?'Общая вкладка':'Shared tab'):(ru?'Фоновый браузер':'Background browser')
-  return <figure className="pipa-browser-capture" ref={host} data-browser-capture={capture.id} data-region={view?true:undefined}>
-    <figcaption><strong>{view||delivery?source:title}{area&&' · '+area}</strong>
-      {!view&&<span>{capture.width} × {capture.height} · PNG</span>}
-      {delivery&&<small> · {delivery==='image'?(ru?'С изображением для модели':'Image included for model'):
-        delivery==='text'?(ru?'Модели только текст':'Text only for model'):(ru?'Локальное превью':'Local preview')}</small>}
-    </figcaption>
-    {view&&<CaptureLocation view={view} ru={ru}/>}
-    <button className="pipa-capture-open" type="button" disabled={observed?.failed} onClick={()=>{preview(true);open(value=>!value)}} aria-expanded={large}
-      aria-label={ru?(large?'Свернуть снимок':'Открыть снимок'):(large?'Collapse screenshot':'Open screenshot')}>
-      {observed?.url?<img src={observed.url} alt={title} width={Math.min(capture.width,view?520:320)} />:
-        <span>{observed?.failed?(ru?'Снимок недоступен':'Screenshot unavailable'):(ru?'Просмотр снимка':'Screenshot preview')}</span>}
-    </button>
-    {large&&<section className="pipa-capture-expanded" aria-label={title}>
-      {observed?.url?<img className="pipa-capture-full" src={observed.url} alt={title}/>:
-        <p role="status">{observed?.failed?(ru?'Снимок недоступен':'Screenshot unavailable'):(ru?'Чтение из профиля…':'Loading from this profile…')}</p>}
-    </section>}
-  </figure>
+  const image=useCapture(capture,true)
+  const [original,setOriginal]=useState(false)
+  const [broken,setBroken]=useState(false)
+  return <section className="pp-capture-viewer" aria-label={title} onKeyDown={event=>{
+    if(event.key==='Escape'){event.stopPropagation();close()}
+  }}>
+    <header>
+      <span>{capture.width} × {capture.height} · PNG</span>
+      <Button variant="default" size="compact-xs" disabled={!image?.url} aria-pressed={original}
+        onClick={()=>setOriginal(!original)}>{original?(ru?'Вписать':'Fit'):'100%'}</Button>
+      <button type="button" className="dock-icon" onClick={close} aria-label={ru?'Закрыть снимок':'Close screenshot'}><Icon name="close"/></button>
+    </header>
+    <div key={String(original)} className="pp-media-preview" data-original={original} tabIndex={0}>
+      {broken||image?.failed?<p role="status">{ru?'Снимок недоступен':'Screenshot unavailable'}</p>:
+        image?.url?<img alt={title} src={image.url} onError={()=>setBroken(true)}/>:
+          <p role="status">{ru?'Чтение из профиля…':'Loading from this profile…'}</p>}
+    </div>
+  </section>
 }

@@ -1,3 +1,5 @@
+import {OpenCapture} from './ui/browser-capture-card'
+import type {BrowserCapture} from '../../../packages/contracts/browser-capture'
 import {forgetMark} from './browser-selection'
 import {inSettings,useWorkspaceHistory} from './workspace-history'
 import {useProjectList} from './use-project-list'
@@ -151,7 +153,7 @@ export function App() {
   const [fileChanges, setFileChanges] = useState<Record<string, number>>({})
   const projectList = useProjectList(workspace.snapshot.projects)
   const [historyTarget, setHistoryTarget] = useState<{ turnId: string; key: number }>()
-  const [fileOpenRequest,setFileOpenRequest]=useState<{projectId:string;sequence:number;segments?:string[]}>()
+  const [fileOpenRequest,setFileOpenRequest]=useState<{projectId:string;sequence:number;segments?:string[];capture?:BrowserCapture}>()
   const [browserRequest, setBrowserRequest] = useState<{ conversationId: string; sequence: number;source?:BrowserAnnotation }>()
   const [phase, setPhase] = useState<'loading' | 'ready' | 'unavailable'>('loading')
   const [reload, setReload] = useState(0)
@@ -587,7 +589,8 @@ export function App() {
 
   const fileRequest=screen==='chats'&&fileOpenRequest?.projectId===project?.id?fileOpenRequest?.sequence:undefined
   const lastChange = projectChats.reduce((latest, chat) => Math.max(latest, fileChanges[chat.id] ?? 0), 0)
-  const context = <ContextPreview project={project} lastChange={lastChange} fileOpenRequest={fileRequest}
+  const capture=fileRequest?fileOpenRequest?.capture:undefined
+  const context = <ContextPreview capture={capture?.conversationId===conversationId?capture:undefined} closeCapture={()=>setFileOpenRequest(undefined)} project={project} lastChange={lastChange} fileOpenRequest={fileRequest}
         fileSegments={fileRequest ? fileOpenRequest?.segments : undefined}
         browserOpenRequest={browserOpenRequest}
         onAttachFile={canAttachFile ? attachFile : undefined} attachmentsFull={chatFiles.length >= MAX_ATTACHED_FILES} browser={
@@ -730,6 +733,10 @@ export function App() {
         onChanged={()=>{setHistoryTarget(undefined);setReload(n=>n+1);sessions.refresh()}}/>:
         <WorkspaceSettings connected={connected} components={components.panel} onMemory={()=>showStorage()}/>)}
       {screen === 'chats' && (
+        <OpenCapture.Provider value={capture=>{
+          if(capture.projectId===project?.id && capture.conversationId===conversationId)
+            setFileOpenRequest({projectId:project.id,sequence:++browserRequestSequence.current,capture})
+        }}>
         <Chat
           key={historyTarget ? `history-${historyTarget.key}` : 'chat'}
           project={project}
@@ -837,6 +844,7 @@ export function App() {
           onFork={conversation ? () => { void forkConversation(conversation) } : undefined}
           onReload={phase === 'unavailable' && !lostConnection ? retry : undefined}
         />
+        </OpenCapture.Provider>
       )}
       <NoticeCenter open={n=>{
         setAgentPicker(undefined)

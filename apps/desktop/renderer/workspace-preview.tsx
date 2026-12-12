@@ -1,3 +1,5 @@
+import {CaptureViewer} from './ui/browser-capture-card'
+import type {BrowserCapture} from '../../../packages/contracts/browser-capture'
 import { CollapsedDock } from './workspace-layout'
 import { useContext, useEffect, useState } from 'react'
 import {Icon} from './ui/lucide'
@@ -15,7 +17,8 @@ import { projectMessages } from './project-messages'
 type ContextTab = 'files' | 'artifacts' | 'browser' | 'diff'
 const tabs: ContextTab[] = ['browser', 'files', 'artifacts', 'diff']
 const icons = {browser:'globe',files:'folder',artifacts:'file',diff:'branch'} as const
-export function ContextPreview({ browser, browserOpenRequest,fileOpenRequest,fileSegments, project, lastChange, onAttachFile, attachmentsFull }: {
+export function ContextPreview({ capture, closeCapture, browser, browserOpenRequest,fileOpenRequest,fileSegments, project, lastChange, onAttachFile, attachmentsFull }: {
+  capture?:BrowserCapture; closeCapture?:()=>void
   browser?: ProjectBrowserProps; browserOpenRequest?: number; fileOpenRequest?:number; fileSegments?:string[]; project?: Pick<Project, 'id' | 'title'>;
   lastChange?: number; onAttachFile?(file: ProjectFileAttachment): void; attachmentsFull?: boolean
 }) {
@@ -36,7 +39,8 @@ export function ContextPreview({ browser, browserOpenRequest,fileOpenRequest,fil
           <Icon name={icons[tab]} size={14}/><span className="pp-context-label">{labels[tab]}</span>
         </Button>)}
     </div>
-    <ProjectFilesPane key={project.id} project={project} openFile={fileSegments} lastChange={lastChange} hidden={active!=='files'} onAttach={onAttachFile} attachmentsFull={attachmentsFull}/>
+    <ProjectFilesPane key={project.id} project={project} openFile={fileSegments} lastChange={lastChange} hidden={active!=='files'||!!capture} onAttach={onAttachFile} attachmentsFull={attachmentsFull}/>
+    {active==='files'&&capture&&closeCapture&&<CaptureViewer key={capture.id} capture={capture} close={closeCapture}/>}
     {active==='browser'&&browser?<ProjectBrowser key={browser.projectId+':'+browser.conversationId} {...browser}/>:
       active==='diff'?<ProjectDiffPane key={project.id} projectId={project.id}/>:
       active==='artifacts'?<ArtifactHistoryPane key={project.id} projectId={project.id} className="context-section"/>:

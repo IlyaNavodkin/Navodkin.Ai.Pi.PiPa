@@ -9,6 +9,10 @@ const paths={
   'copy':<><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></>,
   'check':<path d="M20 6 9 17l-5-5"/>,
   // Pi Pa's own small line symbols share the Lucide size, stroke and accessible wrapper.
+  sun:<><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></>,
+  moon:<path d="M20.7 14a9 9 0 0 1-10.8-11 9.1 9.1 0 1 0 10.8 11Z"/>,
+  navigation:<><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></>,
+  context:<><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M15 4v16"/></>,
   pin:<path d="M14 3l7 7-4 1-5 5-1 5-8-8 5-1 5-5Z M7 17l-5 5"/>,
   more:<><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></>,
   search:<><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></>,

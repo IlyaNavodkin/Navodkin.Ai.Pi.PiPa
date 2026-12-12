@@ -1,0 +1,380 @@
+.stage {
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  position: relative;
+  display: grid;
+  width: 100%;
+  aspect-ratio: 6 / 5;
+  place-items: center;
+  pointer-events: none;
+}
+
+.figure {
+  display: block;
+  width: 100%;
+  overflow: visible;
+  transform-origin: 50% 78%;
+  transition: transform 240ms var(--ease-standard);
+}
+
+button:active .stage .figure {
+  transform: scale(0.92, 0.95);
+  transition-duration: 100ms;
+}
+
+button:not(:active):is(:hover, :focus-visible) .stage .figure {
+  transform: translateY(-3px) scale(1.055);
+}
+
+.gesture,
+.idle,
+.pose,
+.speech {
+  transform-box: view-box;
+  transform-origin: 50% 78%;
+}
+
+.idle {
+  animation: idle 4.5s ease-in-out infinite;
+}
+
+.pose {
+  transition: transform 340ms cubic-bezier(0.28, 0.08, 0.28, 1);
+}
+
+.stage[data-phase="thinking"] .pose {
+  transform: translateY(-3px) rotate(-4deg) scale(1.012, 0.99);
+}
+
+.stage[data-phase="answering"] .pose {
+  transform: translateY(-1px) rotate(1deg) scale(0.997, 1.013);
+}
+
+.stage[data-awake="false"]:not([data-motion="reacting"]) .pose {
+  transform: translateY(2px) scale(1.025, 0.96);
+}
+
+.gaze {
+  translate: var(--gaze-x, 0) var(--gaze-y, 0);
+  transition:
+    translate 140ms var(--ease-standard),
+    opacity 210ms ease;
+}
+
+.eyeLine {
+  transition: transform 280ms var(--ease-standard);
+}
+
+.stage[data-phase="thinking"] .eyeLine {
+  transform: translateY(-4px);
+}
+
+.eyes,
+.rightEye,
+.sleepMouth,
+.voiceMouth,
+.popMouth {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.eyes {
+  animation: blink 6.6s 1.05s ease-in-out infinite;
+}
+
+.sleepFace,
+.mouth,
+.thinkMouth,
+.voiceMouth,
+.popMouth {
+  transition: opacity 210ms ease;
+}
+
+.sleepFace,
+.sleepMark,
+.thinkMouth,
+.voiceMouth,
+.popMouth,
+.cheeks,
+.sparkle {
+  opacity: 0;
+}
+
+.sleepMark,
+.sleepMouth {
+  animation-play-state: paused;
+}
+
+.stage[data-awake="false"]:not([data-motion="reacting"]) :is(.gaze, .cheeks) {
+  opacity: 0;
+}
+
+.stage[data-awake="false"]:not([data-motion="reacting"]) :is(.sleepFace, .sleepMark) {
+  opacity: 0.9;
+}
+
+.stage[data-awake="false"]:not([data-motion="reacting"]) .eyes {
+  animation-play-state: paused;
+}
+
+.stage[data-awake="false"]:not([data-motion="reacting"]) .sleepMouth {
+  animation: breathe-mouth 4.5s ease-in-out infinite;
+}
+
+.stage[data-awake="false"]:not([data-motion="reacting"]) .sleepMark {
+  animation: sleep-mark 4.5s ease-in-out infinite;
+}
+
+.stage:is([data-phase="thinking"], [data-phase="answering"], [data-reaction="pop"]) .mouth {
+  opacity: 0;
+}
+
+.voiceMouth {
+  animation: speak 660ms ease-in-out infinite paused;
+}
+
+.stage[data-phase="thinking"] .thinkMouth,
+.stage[data-phase="answering"] .voiceMouth,
+.stage[data-reaction="pop"] .popMouth {
+  opacity: 1;
+}
+
+.stage[data-phase="answering"] .voiceMouth {
+  animation-play-state: running;
+}
+
+.cheeks {
+  transition: opacity 210ms ease;
+}
+
+.stage[data-motion="reacting"] .cheeks,
+button:is(:hover, :focus-visible) .stage[data-awake="true"] .cheeks {
+  opacity: 0.69;
+}
+
+.stage[data-reaction="pop"] .gesture {
+  animation: pop 670ms cubic-bezier(0.21, 0.69, 0.34, 1);
+}
+
+.stage[data-reaction="sway"] .gesture {
+  animation: sway 670ms ease-in-out;
+}
+
+.stage[data-reaction="squash"] .gesture {
+  animation: squash 670ms cubic-bezier(0.21, 0.69, 0.34, 1);
+}
+
+.stage[data-reaction="twirl"] .gesture {
+  animation: twirl 670ms cubic-bezier(0.21, 0.69, 0.34, 1);
+}
+
+.stage[data-reaction="jitter"] .gesture {
+  animation: jitter 670ms ease-in-out;
+}
+
+.stage[data-reaction="wink"] .rightEye {
+  animation: wink 670ms ease-in-out;
+}
+
+.stage[data-reaction="wink"] .gesture {
+  animation: sway 670ms ease-in-out;
+}
+
+.sparkle:first-child {
+  --sparkle-x: -30px;
+  --sparkle-y: -30px;
+}
+
+.sparkle:nth-child(2) {
+  --sparkle-x: 29px;
+  --sparkle-y: -46px;
+}
+
+.sparkle:nth-child(3) {
+  --sparkle-x: 43px;
+  --sparkle-y: -17px;
+}
+
+.stage[data-motion="reacting"] .sparkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sparkle 580ms ease-out 60ms both;
+}
+
+.stage[data-motion="reacting"] .sparkle:nth-child(2) {
+  animation-delay: 84ms;
+}
+
+.stage[data-motion="reacting"] .sparkle:nth-child(3) {
+  animation-delay: 108ms;
+}
+
+.stage[data-motion-paused="true"] :is(.idle, .eyes, .sleepMouth, .sleepMark, .voiceMouth) {
+  animation-play-state: paused;
+}
+
+@keyframes idle {
+  0%,
+  100% {
+    transform: rotate(-1.2deg) scale(1.01, 0.99);
+  }
+
+  50% {
+    transform: translateY(-4px) rotate(1.3deg) scale(0.99, 1.01);
+  }
+}
+
+@keyframes breathe-mouth {
+  50% {
+    transform: scale(1.12, 1.24);
+  }
+}
+
+@keyframes sleep-mark {
+  0%,
+  100% {
+    opacity: 0.72;
+  }
+
+  55% {
+    transform: translate(4px, -9px);
+    opacity: 0.35;
+  }
+}
+
+@keyframes speak {
+  0%,
+  100% {
+    transform: scale(0.86, 0.48);
+  }
+
+  37% {
+    transform: scale(1.03, 1.02);
+  }
+
+  72% {
+    transform: scale(0.95, 0.71);
+  }
+}
+
+@keyframes blink {
+  0%,
+  44%,
+  49%,
+  78%,
+  83%,
+  100% {
+    transform: scaleY(1);
+  }
+
+  46%,
+  81% {
+    transform: scaleY(0.12);
+  }
+}
+
+@keyframes pop {
+  0% {
+    transform: scale(1.12, 0.88);
+  }
+
+  36% {
+    transform: translateY(-20px) scale(0.93, 1.12);
+  }
+
+  68% {
+    transform: translateY(3px) scale(1.07, 0.95);
+  }
+}
+
+@keyframes sway {
+  26% {
+    transform: translateY(-3px) rotate(-8deg);
+  }
+
+  63% {
+    transform: translateY(-1px) rotate(6deg);
+  }
+}
+
+@keyframes squash {
+  24% {
+    transform: translateY(6px) scale(1.13, 0.86);
+  }
+
+  58% {
+    transform: translateY(-7px) scale(0.94, 1.12);
+  }
+}
+
+@keyframes twirl {
+  24% {
+    transform: translateY(-3px) rotate(-12deg);
+  }
+
+  58% {
+    transform: translateY(-7px) rotate(14deg);
+  }
+}
+
+@keyframes jitter {
+  20%,
+  60% {
+    transform: translate(-4px, -4px) rotate(-3deg);
+  }
+
+  40%,
+  80% {
+    transform: translate(4px, -2px) rotate(3deg);
+  }
+}
+
+@keyframes wink {
+  18%,
+  57% {
+    transform: scaleY(0.14);
+  }
+}
+
+@keyframes sparkle {
+  0% {
+    transform: translate(-3px, 4px) scale(0.3);
+  }
+
+  34% {
+    transform: translate(calc(var(--sparkle-x) * 0.4), calc(var(--sparkle-y) * 0.4)) scale(1);
+    opacity: 0.94;
+  }
+
+  100% {
+    transform: translate(var(--sparkle-x), var(--sparkle-y)) rotate(36deg) scale(0.45);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button:is(:hover, :focus-visible, :active) .stage .figure,
+  .stage .gaze {
+    transform: none;
+    translate: none;
+  }
+
+  .stage
+    :is(
+      .figure,
+      .pose,
+      .gaze,
+      .eyeLine,
+      .mouth,
+      .thinkMouth,
+      .voiceMouth,
+      .popMouth,
+      .sleepFace,
+      .cheeks
+    ) {
+    transition: none;
+  }
+
+  .stage[data-motion]
+    :is(.idle, .eyes, .sleepMouth, .sleepMark, .gesture, .rightEye, .sparkle, .voiceMouth) {
+    animation: none;
+  }
+}

@@ -5,11 +5,14 @@
   --pipa-radius-xs:calc(var(--pipa-radius) * .4);
   --pipa-radius-sm:calc(var(--pipa-radius) * .6);
   --pipa-radius-md:calc(var(--pipa-radius) * .8);
-  --pipa-spacing:6px; --pipa-row:26px; --pipa-tab:32px; --pipa-caption:.8125rem;
+  --pipa-spacing:6px; --pipa-row:30px; --pipa-tab:36px; --pipa-caption:12px;
+  --pp-control-shadow:0 1px 3px #11182710;
+  --pp-fill:#27292f; --pp-selected:#34363d; --pp-island:#252830;
+  --pp-composer:#20232b; --pp-shadow:0 9px 24px #0004,0 1px 5px #0002;
   --pipa-mono:ui-monospace,'Cascadia Code',Menlo,Consolas,monospace;
-  --background:#171717; --sidebar:#171717; --surface:#212121; --surface-raised:#262626;
-  --text:#f0f0f0; --muted:#acacac; --border:rgb(255 255 255 / .07);
-  --pipa-popover:#171717; --pipa-popover-border:rgb(255 255 255 / .14);
+  --background:#1a1b1e; --sidebar:#1a1b1e; --surface:#202126; --surface-raised:#282a31;
+  --text:#f3f3f5; --muted:#b1b2b9; --border:#303238;
+  --pipa-popover:#202126; --pipa-popover-border:rgb(255 255 255 / .14);
   --pipa-input:rgb(255 255 255 / .15); --focus-border:#a1a1aa;
   --pipa-row-hover:color-mix(in srgb,var(--text) 5.5%,transparent);
   --pipa-row-active:color-mix(in srgb,var(--text) 9%,transparent);
@@ -17,11 +20,13 @@
   --pipa-unread:#60a5fa; --pipa-active:#facc15; --pipa-waiting:#fdba74; --pipa-done:#a3a3a3;
   --error:#fca5a5; --error-border:#7f3434; --error-surface:#2e1d1d;
   --pipa-divider:#71717a;
-  font-family:system-ui,'Segoe UI',sans-serif;
+  font-family:"Segoe UI Variable","Segoe UI",system-ui,sans-serif;
 }
 :root[data-mantine-color-scheme=light] {
-  --background:#fff; --sidebar:#fafafa; --surface:#fafafa; --surface-raised:#f5f5f5;
-  --text:#0a0a0a; --muted:#696969; --border:#e5e5e5;
+  --background:#fff; --sidebar:#fff; --surface:#f7f7f8; --surface-raised:#f0f0f2;
+  --pp-fill:#f0f0f2; --pp-selected:#fff; --pp-island:#e6e8ed;
+  --pp-composer:#fff; --pp-shadow:0 9px 26px #17294b12,0 1px 6px #17294b09;
+  --text:#151619; --muted:#646770; --border:#e4e4e6;
   --pipa-popover:#fff; --pipa-popover-border:#d4d4d8; --pipa-input:#e5e5e5; --focus-border:#71717a;
   --pipa-row-hover:color-mix(in srgb,var(--text) 4.5%,transparent);
   --pipa-row-active:color-mix(in srgb,var(--text) 7.5%,transparent);

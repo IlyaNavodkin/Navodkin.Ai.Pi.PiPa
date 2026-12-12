@@ -68,7 +68,8 @@ function assertMainFrame(event: IpcMainInvokeEvent): BrowserWindow {
 async function openWindow(): Promise<void> {
   Menu.setApplicationMenu(null)
   const window = new BrowserWindow({
-    title: 'pi-pa',
+    title: 'Pi Pa',
+    icon: join(__dirname, '../renderer/pi-pa.png'),
     width: 1340,
     height: 820,
     minWidth: 480,
@@ -402,7 +403,7 @@ if (app.requestSingleInstanceLock()) {
   })
   app.on('window-all-closed', () => app.quit())
   void app.whenReady().then(openWindow).catch(async () => {
-    dialog.showErrorBox('pi-pa', 'Не удалось открыть приложение.')
+    dialog.showErrorBox('Pi Pa', 'Не удалось открыть приложение.')
     await Promise.allSettled([core?.close(), terminal?.close()])
     app.exit(1)
   })

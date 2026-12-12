@@ -1,4 +1,5 @@
 import { Button, localStorageColorSchemeManager, useComputedColorScheme, useMantineColorScheme } from '@mantine/core'
+import { Icon } from './ui/lucide'
 import { useInterfaceLocale } from './locale-provider'
 
 export const colorSchemeManager = localStorageColorSchemeManager({ key: 'pipa-color-scheme' })
@@ -18,18 +19,20 @@ export function ThemeSwitch() {
       <Button
         className="button button-small button-quiet theme-button"
         variant="default"
+        aria-label={labels.light} title={labels.light}
         aria-pressed={colorScheme === 'light'}
         onClick={() => setColorScheme('light')}
       >
-        {labels.light}
+        <Icon name="sun" size={15}/>
       </Button>
       <Button
         className="button button-small button-quiet theme-button"
         variant="default"
+        aria-label={labels.dark} title={labels.dark}
         aria-pressed={colorScheme === 'dark'}
         onClick={() => setColorScheme('dark')}
       >
-        {labels.dark}
+        <Icon name="moon" size={15}/>
       </Button>
     </div>
   )

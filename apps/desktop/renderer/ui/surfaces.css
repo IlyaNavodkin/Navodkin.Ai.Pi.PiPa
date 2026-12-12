@@ -1,5 +1,5 @@
 .pp-surface {overflow:auto;container:pp-page / inline-size;scrollbar-gutter:stable;background:var(--background);color:var(--text);font-size:.87rem;line-height:1.5}
-.pp-canvas {padding:clamp(14px,4cqi,42px);margin:auto;display:grid;max-width:1170px;gap:22px;grid-template-columns:minmax(0,1fr)}
+.pp-canvas {padding:clamp(16px,4cqi,36px);margin:auto;display:grid;max-width:1170px;gap:22px;grid-template-columns:minmax(0,1fr)}
 .pp-heading {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .pp-heading :is(h1,h2) {margin:0;color:var(--text);letter-spacing:-.028em}
 .pp-heading h1 {font-size:clamp(1.55rem,5cqi,2rem);font-weight:620}
@@ -7,15 +7,15 @@
 .pp-heading small,.pp-note {font-size:.79rem;color:var(--muted);margin:0;line-height:1.55}
 .pp-heading small {font-weight:550}
 .pp-toolbar,.pp-segment,.pp-button {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
-.pp-segment {border-radius:var(--pipa-radius-md);border:1px solid var(--border);background:var(--surface);gap:2px;padding:3px;max-width:100%}
-.pp-button,.pp-segment button,.pp-toolbar select {height:auto;min-height:30px;padding:5px 10px;font:inherit;font-size:.81rem;color:var(--text);background:var(--surface);border:1px solid var(--pipa-popover-border);border-radius:var(--pipa-radius-sm);cursor:pointer;max-width:100%}
+.pp-segment {border-radius:var(--pipa-radius-md);background:var(--pipa-row-hover);gap:2px;padding:3px;max-width:100%}
+.pp-button,.pp-segment button,.pp-toolbar select {height:auto;min-height:30px;padding:5px 10px;font:inherit;font-size:.81rem;color:var(--text);border:0;background:var(--pipa-row-active);border-radius:var(--pipa-radius-sm);cursor:pointer;max-width:100%}
 .pp-segment button {background:transparent;border:1px solid transparent;color:var(--muted);min-height:26px;padding:2px 9px}
-.pp-segment button[aria-pressed=true] {color:var(--text);background:var(--pipa-row-active);font-weight:550}
+.pp-segment button[aria-pressed=true] {color:var(--text);background:var(--background);font-weight:650}
 .pp-toolbar select {min-width:0;max-width:min(320px,100%)}
 :is(.pp-button,.pp-segment button):not(:disabled):hover {background:var(--pipa-row-hover);color:var(--text)}
 .pp-button:disabled {opacity:.48;cursor:default}
 .pp-surface :is(button,select,summary,[tabindex]):focus-visible {outline:2px solid var(--pipa-unread);outline-offset:2px}
-.pp-panel {display:grid;gap:16px;min-width:0;grid-template-columns:minmax(0,1fr);border:1px solid var(--pipa-popover-border);border-radius:12px;padding:clamp(12px,2.7cqi,24px)}
+.pp-panel {display:grid;gap:16px;min-width:0;grid-template-columns:minmax(0,1fr);background:var(--surface);border-radius:14px;padding:clamp(12px,2.7cqi,24px)}
 .pp-table-scroll {max-width:100%;overflow:auto;max-height:min(540px,60vh);scrollbar-gutter:stable}
 .pp-table {width:100%;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums;font-size:.82rem;text-align:left}
 .pp-table :is(th,td) {padding:9px 10px;border-bottom:1px solid var(--border);text-align:right;white-space:nowrap}

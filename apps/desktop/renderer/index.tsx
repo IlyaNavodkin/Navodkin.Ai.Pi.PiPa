@@ -12,6 +12,7 @@ import './theme-tokens.css'
 import './sessions.css'
 import './composer.css'
 import './ui/activity.css'
+import './ui/preferences.css'
 
 const root = document.getElementById('root')
 if (root === null) throw new Error('Renderer root is missing')

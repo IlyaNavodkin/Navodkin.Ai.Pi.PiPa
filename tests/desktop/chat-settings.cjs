@@ -124,6 +124,8 @@ async function main() {
     await prompt(page, fixture, 1, firstChat, fixtureModels.model, undefined);
 
     const form = await openSettings(page);
+    await form.getByPlaceholder('Название модели или провайдер').waitFor();
+    assert.equal(await form.locator('.pp-depth-head > svg, .pp-depth-head .dock-icon').count(),0);
     await form.locator('[data-model-id='+JSON.stringify(alternate)+']').click();
     const depth = form.getByRole('slider', { name: 'Глубина рассуждения чата' });
     const track = await depth.boundingBox();
@@ -139,9 +141,8 @@ async function main() {
     assert.ok(await stars.count() < peak);
     await depth.press('End');
     assert.equal(await depth.getAttribute('data-level'),'high');
-    await form.locator('.pp-depth-head button.dock-icon').click();
-    assert.equal(await depth.getAttribute('data-level'),'default');
     await depth.press('Home');
+    assert.equal(await depth.getAttribute('data-level'),'default');
     for(let step=0;step<3;step++) await depth.press('ArrowRight');
     assert.equal(await depth.getAttribute('data-level'),'low');
     await form.getByRole('button', { name: 'Сохранить настройки чата', exact: true }).click();

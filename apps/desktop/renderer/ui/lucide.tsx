@@ -4,8 +4,6 @@ const paths={
   'arrow-left':<path d="M12 19 5 12l7-7m7 7H5"/>,
   'arrow-right':<path d="m12 5 7 7-7 7M5 12h14"/>,
   'rotate-cw':<path d="M21 12a9 9 0 1 1-2.64-6.36L21 8M21 3v5h-5"/>,
-  'zap':<path d="M13 2 3 14h8l-1 8 11-13h-9l1-7Z"/>,
-  'rotate-ccw':<path d="M3 12a9 9 0 1 0 2.64-6.36L3 8M3 3v5h5"/>,
   'arrow-up':<><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></>,
   'chevron-down':<path d="m6 9 6 6 6-6"/>,
   'chevron-right':<path d="m9 18 6-6-6-6"/>,

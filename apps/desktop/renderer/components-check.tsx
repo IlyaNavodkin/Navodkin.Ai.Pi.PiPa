@@ -65,10 +65,10 @@ export function useComponentCheck(connected: boolean, catalog: Catalog, open: ()
   const panel = <article aria-label={title} className="component-report">
     <header className="workspace-diagnostics-heading">
       <h2>{title}</h2>
-      <Button variant="default" size="compact-sm" disabled={pending} onClick={() => {
+      <button type="button" className="pp-button" disabled={pending} onClick={() => {
         setReport(undefined)
         retry(n => n + 1)
-      }}>{ru ? 'Проверить снова' : 'Check again'}</Button>
+      }}>{ru ? 'Проверить снова' : 'Check again'}</button>
     </header>
     <div aria-live="polite">
       {issues.map(([name, detail]) => <p key={name}><strong>{name}</strong> · {detail}</p>)}
@@ -77,7 +77,7 @@ export function useComponentCheck(connected: boolean, catalog: Catalog, open: ()
       {report?.pi && !pending && connected && !modelsError && <p>{ru ? 'Доступно моделей Pi' : 'Available Pi models'} · {models.length}</p>}
     </div>
     {report && <small>{ru ? 'Pi SDK входит в приложение. Отдельная установка Pi CLI не требуется.' : 'Pi SDK is bundled. Pi CLI is optional.'}
-      {!report.windows && (ru ? ' Исполняемые проверки workflow доступны на Windows.' : 'Executable workflow checks require Windows.')}
+      {!report.windows && (ru ? ' Исполняемые проверки workflow доступны на Windows.' : ' Executable workflow checks require Windows.')}
       {report.windows && !report.packaged && (!report.checks || !report.rewind) && (ru ? ' Для сборки помощников нужны MSVC и Windows SDK.' : 'Building helpers requires MSVC and the Windows SDK.')}</small>}
   </article>
   return { notice, panel }

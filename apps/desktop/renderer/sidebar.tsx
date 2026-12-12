@@ -292,7 +292,7 @@ export function Sidebar(props:SidebarProps){
     <button type="button" className="pipa-quiet-action settings-back" onClick={props.onExitSettings}>
       <Icon name="chevron-right" size={15}/>{locale==='ru'?'Выйти из настроек':'Back to workspace'}
     </button>
-    {showHidden&&<Modal opened centered title={actions.removed} onClose={()=>{if(!busy)setShowHidden(false)}} withCloseButton={!busy}>
+    {showHidden&&<Modal opened centered classNames={{content:'pp-hidden-projects'}} title={actions.removed} onClose={()=>{if(!busy)setShowHidden(false)}} withCloseButton={!busy}>
       <div className="pipa-shelf-dialog">
         {!props.hiddenProjects.length&&<p>{actions.none}</p>}
         {props.hiddenProjects.length>0&&<>

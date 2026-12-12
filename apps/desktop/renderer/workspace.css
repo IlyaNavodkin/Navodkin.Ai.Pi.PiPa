@@ -237,7 +237,7 @@
 .workspace-diagnostics-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .45rem; }
 .workspace-diagnostics-heading h2, .workspace-diagnostic-group h3 { margin: 0; }
 .workspace-diagnostics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr)); gap: .65rem; }
-.workspace-diagnostic-group { padding: .8rem; border: 1px solid var(--border); border-radius: .45rem; }
+.workspace-diagnostic-group { min-width:0; padding: .9rem; background:var(--pipa-row-hover); border-radius: var(--pipa-radius-md); }
 .workspace-diagnostic-group h3 { font-size: .9rem; }
 .workspace-diagnostic-group dl { display: grid; gap: .35rem; margin-block: .55rem 0; }
 .workspace-diagnostic-group dl > div { display: flex; justify-content: space-between; gap: .45rem; }

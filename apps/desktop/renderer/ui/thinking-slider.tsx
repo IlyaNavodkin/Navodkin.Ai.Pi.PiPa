@@ -32,15 +32,12 @@ export function ThinkingSlider({inputRef,levels,value,labels,modelName,expanded,
 
   return <div className="pp-depth" style={style}>
     <div className="pp-depth-head">
-      <Icon name="zap" size={17}/>
       <div>
         <strong>{label}</strong>
         <button type="button" className="pp-depth-model" aria-expanded={expanded} onClick={onToggle}>
           <bdi>{modelName}</bdi><Icon name={expanded?'chevron-down':'chevron-right'} size={13}/>
         </button>
       </div>
-      <button type="button" className="dock-icon" aria-label={labels.levels.default} title={labels.levels.default}
-        disabled={disabled||value==='default'} onClick={()=>onChange('default')}><Icon name="rotate-ccw"/></button>
     </div>
     <div className="pp-depth-track" data-disabled={disabled||!max}>
       <div className="pp-depth-fill" aria-hidden="true">

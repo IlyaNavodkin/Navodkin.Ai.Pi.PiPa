@@ -22,7 +22,7 @@ const words = {
 
 const screen = (page, locale, name) => page.getByRole('navigation', { name: words[locale].nav })
   .getByRole('button', { name: words[locale][name], exact: true });
-const preference = (page, locale) => page.getByRole('combobox', { name: words[locale].language, exact: true });
+const preference = (page, locale) => page.getByRole('group', { name: words[locale].language, exact: true });
 
 async function assertSettings(page, locale) {
   await page.locator(`html[lang=${locale}]`).waitFor();
@@ -30,7 +30,7 @@ async function assertSettings(page, locale) {
   await page.getByRole('heading', { name: labels.settings, exact: true }).waitFor();
   await page.getByRole('heading', { name: labels.diagnostics, exact: true }).waitFor();
   await page.locator('[data-panel=navigation] .dock-toggle').waitFor();
-  assert.equal(await preference(page, locale).inputValue(), locale);
+  assert.equal(await preference(page, locale).locator('[aria-pressed=true]').textContent(), locale === 'ru' ? 'Русский' : 'English');
   assert.equal(await page.locator('[data-panel=navigation] .dock-title').textContent(), labels.settings);
   assert.equal(await page.title(), 'Pi Pa');
 }
@@ -86,7 +86,7 @@ async function main() {
     const initial = await launch(firstProfile);
     await enterSettings(initial, 'ru');
     const lightSurface = await chooseTheme(initial, 'ru', 'light');
-    await preference(initial, 'ru').selectOption('en');
+    await preference(initial, 'ru').getByRole('button', { name: 'English' }).click();
     await assertSettings(initial, 'en');
     const darkSurface = await chooseTheme(initial, 'en', 'dark');
     assert.notEqual(lightSurface, darkSurface);
@@ -140,7 +140,7 @@ async function main() {
     assert.deepEqual(await app.evaluate(() => globalThis.testLocaleSaveDialog), { title: 'Save agent revision', buttonLabel: 'Save' });
 
     await enterSettings(initial, 'en');
-    await preference(initial, 'en').selectOption('ru');
+    await preference(initial, 'en').getByRole('button', { name: 'Русский' }).click();
     await assertSettings(initial, 'ru');
     await initial.getByRole('button',{name:'Выйти из настроек',exact:true}).click();
     await initial.getByRole('button',{name:chatTitle,exact:true}).click();
@@ -148,7 +148,7 @@ async function main() {
     assert.equal(await russianDraft.inputValue(), draft);
     assert.equal(await initial.getByRole('main').getByRole('heading', { level: 1 }).textContent(), chatTitle);
     await enterSettings(initial, 'ru');
-    await preference(initial, 'ru').selectOption('en');
+    await preference(initial, 'ru').getByRole('button', { name: 'English' }).click();
     await assertSettings(initial, 'en');
     await close();
 
@@ -159,7 +159,7 @@ async function main() {
     const reopened = await launch(firstProfile);
     await enterSettings(reopened, 'en');
     await chooseTheme(reopened, 'en', 'dark', false);
-    await preference(reopened, 'en').selectOption('ru');
+    await preference(reopened, 'en').getByRole('button', { name: 'Русский' }).click();
     await assertSettings(reopened, 'ru');
     await chooseTheme(reopened, 'ru', 'light');
     await close();

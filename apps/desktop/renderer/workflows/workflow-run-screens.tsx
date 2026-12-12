@@ -591,8 +591,9 @@ export function WorkflowApprovals({ projects, onOpenProject, onOpenRun, onOpenCh
   const [refresh, reload] = useState(0)
   const command = useMemo((): DesktopRequest => ({ type: 'workflow.approval.list' }), [])
   const inbox = useWorkflowQuery<{ approvals: WorkflowApproval[] }>(command, refresh, true)
-  return <main className="simple-screen workflow-runs-screen">
-    <header><h1>{labels.title}</h1></header>
+  return <main className="simple-screen workflow-runs-screen pp-surface pp-requests">
+    <div className="pp-canvas">
+    <header className="pp-heading"><h1>{labels.title}</h1></header>
     {inbox.loading && <p role="status">{labels.loading}</p>}
     {inbox.error && <p role="alert" className="error-text">{inbox.error}</p>}
     {inbox.value?.approvals.length === 0 && <p>{labels.empty}</p>}
@@ -600,5 +601,6 @@ export function WorkflowApprovals({ projects, onOpenProject, onOpenRun, onOpenCh
       project={projects.find(project => project.id === approval.projectId)} onDecided={() => reload(value => value + 1)} />)}
     <HumanQuestionsPane projects={projects} onOpenChat={onOpenChat} />
     <RecoveryInbox projects={projects} onOpenProject={onOpenProject} onOpenRun={onOpenRun} onOpenChat={onOpenChat} />
+    </div>
   </main>
 }

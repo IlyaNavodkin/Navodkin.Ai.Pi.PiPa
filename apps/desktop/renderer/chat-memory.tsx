@@ -227,11 +227,11 @@ function Inventory({ report, initialId, open, preview }: {
       {scope === 'capture' && <p>{t('Выбраны только снимки. Чтобы увидеть все вложения, нажмите «Все чаты».',
         'Only screenshots are eligible. Choose All chats to include other attachments.')}</p>}
       <div className="cm-line cm-options">
-        <Button.Group>
-          <Button size="xs" aria-pressed={!history} variant={!history ? 'filled' : 'default'} onClick={() => setHistory(false)}>{t('Вложения', 'Attachments')}</Button>
-          <Button size="xs" aria-pressed={history} variant={history ? 'filled' : 'default'} disabled={scope === 'capture'}
-            onClick={() => setHistory(true)}>{t('Вся история', 'Full history')}</Button>
-        </Button.Group>
+        <div className="pp-segment" role="group" aria-label={t('Что очистить', 'What to clear')}>
+          <button type="button" aria-pressed={!history} onClick={() => setHistory(false)}>{t('Вложения', 'Attachments')}</button>
+          <button type="button" aria-pressed={history} disabled={scope === 'capture'}
+            onClick={() => setHistory(true)}>{t('Вся история', 'Full history')}</button>
+        </div>
         {!history && <div className="cm-dates">
           <TextInput size="xs" type="date" label={t('С', 'From')} value={start} onChange={e => setStart(e.currentTarget.value)} />
           <TextInput size="xs" type="date" label={t('По', 'To')} value={end} onChange={e => setEnd(e.currentTarget.value)} />

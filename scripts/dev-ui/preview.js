@@ -91,6 +91,24 @@ async function request({type, selection, token, conversationId, segments, mode, 
     case 'mcp.list': return {kind:'mcp_catalog',tools:[]}
     case 'pi.models.list': return {models:[{id:'demo/preview', name:'Демо · UI', thinking:true, thinkingLevels:['off','minimal','low','medium','high','xhigh','max']},
       {id:'demo/quick', name:'Демо · Flash', thinking:false, thinkingLevels:['off']}]}
+    case 'recovery.list': return {kind:'recovery_inbox',items:[]}
+    case 'workspace.diagnostics': return {
+      schemaVersion:0, projectCount:1, conversationCount:chats.length,
+      pi:{active:0,idle:0,retiring:0},workflowCounts:{running:runs.length,paused:0,waitingApproval:0},
+      turnCounts:{queuedOrdinary:turns.filter(t=>t.status==='queued').length,queuedSupplemental:0,running:turns.filter(t=>t.status==='running').length,interrupted:0},
+    }
+    case 'memory.report': {
+      const time = new Date().toISOString()
+      return {kind:'memory.report',time,profileBytes:8192,freeBytes:2**34,diskBytes:2**36,
+        dbBytes:8192,walBytes:0,reusableBytes:0,cacheBytes:0,ramBytes:0,processes:0,warnings:[],
+        quota:{bytes:0,maxBytes:2**28,count:0,maxCount:500,maxPerTurn:10},
+        chats:chats.map(({id,title})=>{
+          const rows=turns.filter(t=>t.conversationId===id)
+          const bytes=new Blob(rows.map(t=>t.message+t.text)).size
+          return {id,title,projectId:project.id,project:project.title,updated:time,bytes,messageBytes:bytes,
+            messages:rows.length,objects:[],busy:rows.some(t=>t.status==='running'),compact:false,turnCaptures:0}
+        })}
+    }
     case 'memory.preview': {
       if(selection.mode!=='delete-chat')return unavailable()
       const id=selection.chatIds[0]

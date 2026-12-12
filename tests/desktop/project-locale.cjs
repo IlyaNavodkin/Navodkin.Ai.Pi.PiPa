@@ -136,7 +136,7 @@ async function main() {
     const revision = await seedAgent(page);
     await scopeRuntime(app, project);
     await page.getByRole('navigation', { name: 'Разделы приложения' }).getByRole('button', { name: 'Настройки', exact: true }).click();
-    await page.getByRole('combobox', { name: 'Язык интерфейса', exact: true }).selectOption('en');
+    await page.getByRole('group', { name: 'Язык интерфейса', exact: true }).getByRole('button', { name: 'English' }).click();
     await page.locator('html[lang=en]').waitFor();
     await openPanel(page, 'Navigation');
     await page.getByRole('button', { name: 'Back to workspace', exact: true }).click();

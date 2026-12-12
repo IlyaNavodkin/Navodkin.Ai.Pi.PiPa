@@ -1,0 +1,70 @@
+/* Align the settings and inbox content with the usage and log screens. */
+:is(.workspace-settings,.pp-requests) .pp-canvas {
+  max-width: 960px;
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+.simple-screen.pp-surface .pp-heading h1 { font-size:clamp(1.55rem,5cqi,2rem); }
+.simple-screen.pp-surface .pp-canvas > :is(article,.workspace-diagnostics,.workflow-recovery) {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:10px;
+  margin:0;
+  max-width:none;
+  min-width:0;
+  border:0;
+  background:var(--surface);
+  padding:clamp(15px,3cqi,24px);
+  border-radius:14px;
+}
+.workspace-settings .pp-canvas h2 { margin:0; font-size:1.04rem; letter-spacing:-.02em; }
+.workspace-settings .pp-canvas p, .pp-requests .pp-canvas > p { margin:0; }
+.workspace-settings .pp-canvas p:not(.error-text), .pp-requests p:not(.error-text) { color:var(--muted); }
+.pp-requests .workflow-recovery article { margin:0; max-width:none; border:0; background:var(--pipa-row-hover); }
+.workspace-settings article > .pp-button { justify-self:start; }
+.pp-language { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; font-weight:550; }
+.workspace-settings .pp-notice-settings label { clear:both; }
+.pp-hidden-projects.mantine-Modal-content, .pp-hidden-projects .mantine-Modal-header {
+  background:var(--surface);
+  color:var(--text);
+  border-radius:14px;
+}
+.pp-hidden-projects .mantine-Modal-title { font-weight:650; }
+.pp-hidden-projects .pipa-shelf-dialog > p { margin:0; padding-block:8px; color:var(--muted); }
+.pp-hidden-projects .pipa-hidden-list li { padding:10px; border-radius:10px; background:var(--pipa-row-hover); flex-wrap:wrap; }
+.pp-hidden-projects .pipa-hidden-list li div { min-width:0; overflow-wrap:anywhere; flex:1 1 160px; }
+:is(.chat-memory,.pp-requests,.cm-dialog) .mantine-Button-root[data-variant=default] {
+  background:var(--pipa-row-active);
+  border:none;
+  color:var(--text);
+  font-size:.81rem;
+  font-weight:550;
+  border-radius:var(--pipa-radius-sm);
+  padding:5px 10px;
+  height:auto;
+  min-height:30px;
+  max-width:100%;
+}
+:is(.chat-memory,.pp-requests,.cm-dialog) .mantine-Button-root[data-variant=default]:enabled:hover { background:var(--pipa-row-hover); }
+:is(.chat-memory,.pp-requests,.cm-dialog) .mantine-Button-label { white-space:normal; overflow-wrap:anywhere; }
+.chat-memory .cm-content { overflow-wrap:anywhere; }
+.chat-memory .cm-content .cm-dates > * { min-width:0; max-width:100%; flex-wrap:wrap; }
+@container pp-page (max-width:440px) {
+  .pp-toolbar .pp-segment { flex:1 1 100%; }
+  .pp-toolbar .pp-segment button { flex:1 1 auto; }
+  .workspace-settings .workspace-diagnostics-heading { align-items:flex-start; }
+}
+.chat-memory.simple-screen > header {
+  margin-inline:auto;
+  width:min(100%,66rem);
+  border:0;
+  padding:clamp(16px,4cqi,36px);
+  padding-block-end:14px;
+}
+.chat-memory.simple-screen h1 { font-size:clamp(1.25rem,4cqi,2rem); letter-spacing:-.03em; }
+.chat-memory .cm-content { padding-block-start:6px; }
+.cm-inventory .cm-line select { background:var(--pipa-row-active); border:0; font-size:.81rem; min-height:30px; }
+.cm-options .pp-segment button:disabled { opacity:.5; cursor:default; }
+:is(.pp-panel,.cm-stats > div,.cm-limits,.simple-screen.pp-surface .pp-canvas > :is(article,.workspace-diagnostics,.workflow-recovery)) {
+  background:light-dark(#f7f7f8,var(--surface));
+}

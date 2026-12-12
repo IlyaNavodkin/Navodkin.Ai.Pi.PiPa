@@ -105,7 +105,7 @@ async function main() {
     const page = await require('./workflow-window.cjs')(app);
     page.setDefaultTimeout(10_000);
     await goto(page, 'Настройки', 'ru');
-    await page.getByRole('combobox', { name: 'Язык интерфейса', exact: true }).selectOption('en');
+    await page.getByRole('group', { name: 'Язык интерфейса', exact: true }).getByRole('button', { name: 'English' }).click();
     await page.locator('html[lang=en]').waitFor();
     await page.getByRole('button', { name: 'Back to workspace', exact: true }).click();
     await app.evaluate(({ dialog }, folder) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] }); }, project);
@@ -121,7 +121,7 @@ async function main() {
     await page.getByRole('region', { name: 'Pi questions', exact: true }).waitFor();
     await page.getByRole('region', { name: 'Recovery', exact: true }).waitFor();
     await goto(page, 'Settings');
-    await page.getByRole('combobox', { name: 'Interface language', exact: true }).selectOption('ru');
+    await page.getByRole('group', { name: 'Interface language', exact: true }).getByRole('button', { name: 'Русский' }).click();
     await page.getByRole('button', { name: 'Выйти из настроек', exact: true }).click();
     await goto(page, 'Запуски', 'ru');
     const progress = page.getByRole('region', { name: 'Ход выполнения', exact: true });

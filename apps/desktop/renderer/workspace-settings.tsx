@@ -1,9 +1,9 @@
 import {NoticeSettings} from './notifications'
 import { useEffect, useRef, useState } from 'react'
-import { Button, NativeSelect } from '@mantine/core'
+import { Icon } from './ui/lucide'
 import type { WorkspaceDiagnostics } from '../../../packages/contracts/diagnostics'
 import type { ProfileBackupActionResult } from '../preload/profile-backup'
-import { isInterfaceLocale } from './locale'
+import { Segment } from './ui/surfaces'
 import { useInterfaceLocale } from './locale-provider'
 
 export function WorkspaceSettings({ connected,onMemory,components }: { connected: boolean;onMemory?:()=>void;components?:import('react').ReactNode }) {
@@ -32,32 +32,30 @@ export function WorkspaceSettings({ connected,onMemory,components }: { connected
     return () => { active = false; clearInterval(timer) }
   }, [connected, refresh])
 
-  return <main className="simple-screen workspace-settings">
-    <header><h1>{labels.title}</h1></header>
+  return <main className="simple-screen workspace-settings pp-surface">
+    <div className="pp-canvas">
+    <header className="pp-heading"><h1>{labels.title}</h1></header>
     {components}
     <article>
       <h2>{labels.profile}</h2>
       <p>{labels.preferences}</p>
-      <NativeSelect label={labels.language} value={locale} w={240} maw="100%" onChange={event => {
-        const next = event.currentTarget.value
-        if (isInterfaceLocale(next)) setLocale(next)
-      }}>
-        <option value="ru" lang="ru">Русский</option>
-        <option value="en" lang="en">English</option>
-      </NativeSelect>
+      <div className="pp-language">
+        <span>{labels.language}</span>
+        <Segment label={labels.language} value={locale} onChange={setLocale} choices={[['ru','Русский'],['en','English']]} />
+      </div>
       {storageFailed && <p role="alert" className="error-text">{labels.saveLanguageFailed}</p>}
     </article>
     {onMemory&&<article>
       <h2>{locale==='ru'?'Память чатов':'Chat storage'}</h2>
       <p>{locale==='ru'?'Размер истории и вложений, свободное место и очистка по чатам.':'Review history, attachments and free space by chat.'}</p>
-      <Button variant="default" disabled={!connected} onClick={onMemory}>{locale==='ru'?'Управление памятью':'Manage storage'}</Button>
+      <button type="button" className="pp-button" disabled={!connected} onClick={onMemory}>{locale==='ru'?'Управление памятью':'Manage storage'}<Icon name="chevron-right" size={14}/></button>
     </article>}
     <NoticeSettings/>
     <ProfileBackupActions connected={connected} />
     <section aria-label={labels.workspaceDiagnostics} className="workspace-diagnostics">
       <header className="workspace-diagnostics-heading">
         <h2>{labels.diagnostics}</h2>
-        <Button className="button button-small" variant="default" disabled={!connected} onClick={() => reload(value => value + 1)}>{labels.refresh}</Button>
+        <button type="button" className="pp-button" disabled={!connected} onClick={() => reload(value => value + 1)}>{labels.refresh}</button>
       </header>
       {!connected && <p role="status">{labels.coreUnavailable}</p>}
       {connected && error && <p role="alert" className="error-text">{error.message || labels.readFailed}</p>}
@@ -79,6 +77,7 @@ export function WorkspaceSettings({ connected,onMemory,components }: { connected
         ]} />
       </div>}
     </section>
+    </div>
   </main>
 }
 
@@ -114,9 +113,9 @@ export function ProfileBackupActions({ connected,backupOnly=false }: { connected
   return <section className="workspace-diagnostics" aria-label={labels.region}>
     <header className="workspace-diagnostics-heading"><h2>{labels.heading}</h2></header>
     <p>{labels.description}</p>
-    <div className="workspace-diagnostics-heading">
-      <Button className="button" variant="default" disabled={!connected || busy} onClick={() => { void perform('backup') }}>{labels.create}</Button>
-      {!backupOnly&&<Button className="button" variant="default" disabled={!connected || busy} onClick={() => { void perform('restore') }}>{labels.restore}</Button>}
+    <div className="pp-toolbar">
+      <button type="button" className="pp-button" disabled={!connected || busy} onClick={() => { void perform('backup') }}>{labels.create}</button>
+      {!backupOnly&&<button type="button" className="pp-button" disabled={!connected || busy} onClick={() => { void perform('restore') }}>{labels.restore}</button>}
     </div>
     {busy && <p role="status">{labels.performing}</p>}
     {error && <p role="alert" className="error-text">{error}</p>}
@@ -124,8 +123,8 @@ export function ProfileBackupActions({ connected,backupOnly=false }: { connected
     {(result?.status === 'created' || result?.status === 'restored') && <div className="workspace-profile-result" role="status">
       <p>{result.status === 'created' ? labels.created : labels.restored}</p>
       <code>{result.path}</code>
-      {result.status === 'restored' && <Button className="button button-small" variant="default" disabled={busy}
-        onClick={() => { void openRestored() }}>{labels.openRestored}</Button>}
+      {result.status === 'restored' && <button type="button" className="pp-button" disabled={busy}
+        onClick={() => { void openRestored() }}>{labels.openRestored}</button>}
     </div>}
   </section>
 }

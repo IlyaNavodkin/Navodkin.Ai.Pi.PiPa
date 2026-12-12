@@ -135,6 +135,7 @@ export function ChatSettings({ conversation, source, connected, busy }: ChatSett
       </p> : pending && <p className="chat-settings-status" role="status">{labels.pending}</p>}
       {catalogOpen&&<div className="pp-model-picker">
       <TextInput size="xs" maxLength={100} spellCheck={false} label={locale==='ru'?'Поиск моделей':'Search models'}
+        placeholder={ru?'Название модели или провайдер':'Model name or provider'}
         ref={search} autoFocus value={query} onChange={event=>{setQuery(event.currentTarget.value);setKeyboard(0);show(40)}}
         onKeyDown={event=>{
           if(event.nativeEvent.isComposing)return

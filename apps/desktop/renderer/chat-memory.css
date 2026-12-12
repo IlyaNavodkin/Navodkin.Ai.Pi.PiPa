@@ -17,7 +17,7 @@
 .cm-content {
   width: min(100%, 66rem);
   margin-inline: auto;
-  padding: 1rem 1.25rem 0;
+  padding: clamp(16px,4cqi,36px);
 }
 .cm-content fieldset { padding: 0; margin: 0; min-width: 0; border: 0; }
 .cm-content :is(p, dl, dd), .cm-dialog p { margin: 0; }
@@ -44,6 +44,7 @@
   grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
   margin-block: .9rem;
 }
+.cm-stats > div { background:var(--surface); border-radius:12px; padding:12px 14px; overflow-wrap:anywhere; }
 .cm-stats dt { color: var(--muted); font-size: .85rem; }
 .cm-stats dd { font-weight: 600; font-size: 1.45rem; letter-spacing: -.025em; }
 .cm-system { color: var(--muted); }
@@ -53,8 +54,9 @@
 .cm-system dd { color: var(--text); }
 .cm-limits {
   margin-block: .45rem 1.2rem;
-  padding-block: .9rem;
-  border-block: 1px solid var(--border);
+  padding: 1rem;
+  border-radius: 14px;
+  background: var(--surface);
 }
 .cm-meters { grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr)); }
 .cm-quota { font-size: .85rem; }
@@ -131,7 +133,7 @@
 .cm-dialog summary { font-weight: 500; }
 .cm-actions { flex-wrap: wrap; justify-content: flex-end; }
 @container storage (max-width: 35rem) {
-  .cm-content { padding-inline: .75rem; }
+
   .cm-details { padding-inline: .6rem; }
   .cm-content .cm-stats { gap: .5rem; grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr)); }
   .cm-stats dd { font-size: 1.1rem; }

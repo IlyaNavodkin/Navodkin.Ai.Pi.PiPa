@@ -1,6 +1,6 @@
 .pp-notice-settings>div {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:14px}
-.pp-notice-settings fieldset {min-width:0;border:1px solid var(--border);border-radius:var(--pipa-radius-md);margin:0;padding:10px 14px}
-.pp-notice-settings legend {font-size:.78rem;color:var(--muted)}
+.pp-notice-settings fieldset {min-width:0;border:0;background:var(--pipa-row-hover);border-radius:var(--pipa-radius-md);margin:0;padding:10px 14px}
+.pp-notice-settings legend {float:left;width:100%;margin-bottom:5px;font-size:.78rem;color:var(--muted)}
 .pp-notice-settings label {display:flex;align-items:center;gap:8px;min-height:34px;cursor:pointer}
 .pp-notice-settings input {width:16px;height:16px;accent-color:var(--pipa-unread)}
 .pp-notices {position:fixed;z-index:50;top:54px;left:50%;transform:translateX(-50%);display:grid;gap:8px;pointer-events:none;max-height:70vh;max-width:calc(100vw - 32px)}

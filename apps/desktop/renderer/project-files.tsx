@@ -217,8 +217,57 @@ export function ProjectFilesPane({ project, openFile, lastChange, hidden, onAtta
           <ProjectArtifactCapture key={readRequest.segments.join('/')} projectId={project.id} segments={readRequest.segments} />
         </figure>
       )}
+      {readRequest&&selectedFile&&<FileTreeDivider ru={ru}/>}
     </section>
   )
+}
+
+const treeWidthKey='pipa.ui.tree-width.v1'
+function FileTreeDivider({ru}:{ru:boolean}){
+  const divider=useRef<HTMLDivElement>(null)
+  const drag=useRef<{id:number;x:number;width:number}|null>(null)
+  const [available,measure]=useState(0)
+  const [preferred,setWidth]=useState(()=>{
+    try{return Number(localStorage.getItem(treeWidthKey))||0}catch{return 0}
+  })
+  const min=210,max=Math.max(min,available-250)
+  const clamp=(n:number)=>Math.round(Math.min(max,Math.max(min,n)))
+  const width=clamp(preferred||available*.32)
+  useLayoutEffect(()=>{
+    const panel=divider.current!.parentElement!
+    const observer=new ResizeObserver(([entry])=>measure(entry.contentRect.width))
+    observer.observe(panel)
+    return ()=>observer.disconnect()
+  },[])
+  useLayoutEffect(()=>{
+    const panel=divider.current!.parentElement!
+    panel.style.setProperty('--tree-width',width+'px')
+    return ()=>{panel.style.removeProperty('--tree-width')}
+  },[width])
+  useEffect(()=>{
+    const timer=setTimeout(()=>{try{localStorage.setItem(treeWidthKey,String(preferred))}catch{/* session only */}},150)
+    return ()=>clearTimeout(timer)
+  },[preferred])
+  const label=ru?'Ширина дерева файлов':'File tree width'
+  return <div ref={divider} className="pp-files-divider" role="separator" aria-orientation="vertical"
+    tabIndex={0} aria-label={label} aria-valuenow={width} aria-valuemin={min} aria-valuemax={max}
+    title={ru?'Потяните для изменения ширины. Двойной щелчок для сброса.':'Drag to resize. Double-click to reset.'}
+    onDoubleClick={()=>setWidth(0)}
+    onPointerDown={e=>{
+      if(e.button!==0||!e.isPrimary)return
+      e.currentTarget.setPointerCapture(e.pointerId)
+      drag.current={id:e.pointerId,x:e.clientX,width}
+    }}
+    onPointerMove={e=>{
+      const start=drag.current
+      if(start?.id===e.pointerId)setWidth(clamp(start.width+e.clientX-start.x))
+    }}
+    onLostPointerCapture={()=>{drag.current=null}}
+    onKeyDown={e=>{
+      const step=e.shiftKey?48:12
+      const next=({ArrowLeft:clamp(width-step),ArrowRight:clamp(width+step),Home:min,End:max,Enter:0} as Record<string,number>)[e.key]
+      if(typeof next==='number'){e.preventDefault();e.stopPropagation();setWidth(next)}
+    }}/>
 }
 
 const emptyTreePath: string[] = []

@@ -3,7 +3,7 @@ import {Icon} from './ui/lucide'
 import {BrowserSelection} from './browser-selection'
 import {samePick,type PickFrame,type PickScope} from '../../../packages/contracts/browser-picker'
 import { useLayoutEffect, useRef, useState } from 'react'
-import { Button, Textarea, TextInput } from '@mantine/core'
+import { Button, Textarea, TextInput, Tooltip } from '@mantine/core'
 import { MAX_ANNOTATION_NOTE, type BrowserAnnotation, type BrowserBounds, type BrowserCommand, type BrowserState } from '../../../packages/contracts/browser'
 import { useInterfaceLocale } from './locale-provider'
 import { projectMessages } from './project-messages'
@@ -214,10 +214,13 @@ export function ProjectBrowser({ projectId, conversationId, canBrowse, canContro
       <div inert={!!picker} className="browser-tabs" aria-label={labels.tabs}>
         {(current?.tabs ?? []).map(item => (
           <div className="browser-tab" key={item.id} data-active={item.id === tab?.id || undefined}>
-            <Button className="button button-small button-quiet" variant="default" aria-pressed={item.id === tab?.id} title={item.title || item.url}
+            <Tooltip label={item.title||item.url||labels.tab} multiline position="top" openDelay={280} withArrow
+              events={{hover:true,focus:true,touch:false}} maw="min(420px, 85vw)" style={{overflowWrap:'anywhere'}}>
+            <Button className="button button-small button-quiet" variant="default" aria-pressed={item.id === tab?.id}
               onClick={() => { setAddress(null); void command({ type: 'tab.select', projectId, tabId: item.id }) }}>
               {item.title || labels.tab}
             </Button>
+            </Tooltip>
             <button type="button" className="dock-icon" aria-label={labels.closeTab(item.title || labels.tab)}
               onClick={() => { setAddress(null); void command({ type: 'tab.close', projectId, tabId: item.id }) }}><Icon name="close" size={14}/></button>
           </div>

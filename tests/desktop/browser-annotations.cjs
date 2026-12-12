@@ -230,6 +230,7 @@ async function main(images){
       })
       assert.ok(nativeSize>512*1024,`Expected a detailed frame above 512 KiB, got ${nativeSize} bytes`)
     }
+    const startRequests=requests.length
     const inspect=button(browser(),'Выбрать элемент')
     const popup=browser().locator('.pp-element-note')
     async function select(index,checkHover=false){
@@ -238,10 +239,19 @@ async function main(images){
         const view=BrowserWindow.getAllWindows()[0].contentView.children.find(v=>v.webContents?.getTitle()==='Review page')
         const wc=view.webContents
         for(let i=0;i<80&&!wc.debugger.isAttached();i++)await new Promise(r=>setTimeout(r,25))
-        await new Promise(r=>setTimeout(r,120))
+        if(!wc.debugger.isAttached())throw Error('Inspector did not attach')
         const point=await wc.executeJavaScript('(()=>{window.scrollTo(0,90);const b=document.querySelectorAll("main div")['+index+'].getBoundingClientRect();return {x:Math.round(b.left+30),y:Math.round(b.top+16)}})()')
-        wc.sendInputEvent({type:'mouseMove',...point})
-        await new Promise(r=>setTimeout(r,180))
+        // Attaching the debugger precedes Overlay.setInspectMode. Wait for actual
+        // highlight paint before clicking the link, including after cancelling with Esc.
+        const until=Date.now()+3000
+        for(let i=0;;i++){
+          wc.sendInputEvent({type:'mouseMove',...point,x:point.x+i%2})
+          await new Promise(r=>setTimeout(r,50))
+          const sample=await wc.capturePage({x:point.x+60,y:point.y,width:3,height:3})
+          // Chromium blends blue over the fixture's #098 or #456.
+          if(sample.toBitmap({scaleFactor:1})[0]>160)break
+          if(Date.now()>until)throw Error('No visible overlay on the target')
+        }
         let result
         if(checkHover){
           // Sample the rendered Chromium layer, not just the configuration sent to CDP.
@@ -259,6 +269,7 @@ async function main(images){
       },{index,checkHover,save:!!process.env.PIPA_ANNOTATION_SHOTS})
       if(hover?.png)await writeFile(join(repo,'.npm-cache','browser-inspector.png'),Buffer.from(hover.png))
       await popup.waitFor()
+      assert.ok(!requests.slice(startRequests).includes('/other'),'Inspector followed the link')
       assert.equal(await popup.locator('code').textContent(),'body > main > div:nth-of-type('+(index+1)+')')
       const rect=await browser().locator('.pp-element-mark').boundingBox()
       assert.ok(Math.abs(rect.height-(index?40:55))<2)
@@ -284,6 +295,11 @@ async function main(images){
     await shot('element')
     await page.keyboard.press('Escape')
     await popup.waitFor({state:'detached'})
+    for(let i=0;i<(process.env.PIPA_INSPECT_STRESS?20:2);i++){
+      await select(0)
+      await page.keyboard.press('Escape')
+      await popup.waitFor({state:'detached'})
+    }
     for(const i of [0,1]){
       await select(i)
       if(!i)await popup.locator('textarea').fill('Change color')

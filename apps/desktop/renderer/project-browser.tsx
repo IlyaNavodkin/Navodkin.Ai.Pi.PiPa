@@ -212,11 +212,11 @@ export function ProjectBrowser({ projectId, conversationId, canBrowse, canContro
               {item.title || labels.tab}
             </Button>
             <button type="button" className="dock-icon" aria-label={labels.closeTab(item.title || labels.tab)}
-              onClick={() => { setAddress(null); void command({ type: 'tab.close', projectId, tabId: item.id }) }}>×</button>
+              onClick={() => { setAddress(null); void command({ type: 'tab.close', projectId, tabId: item.id }) }}><Icon name="close" size={14}/></button>
           </div>
         ))}
         <button type="button" className="dock-icon" aria-label={labels.newTab} title={labels.newTab}
-          onClick={() => tools.shortcut('new')}>＋</button>
+          onClick={() => tools.shortcut('new')}><Icon name="plus"/></button>
       </div>
       <form inert={!!picker} className="browser-address" onSubmit={event => {
         event.preventDefault()
@@ -225,16 +225,16 @@ export function ProjectBrowser({ projectId, conversationId, canBrowse, canContro
         void command({ type: 'navigate', projectId, url }).then(accepted => { if (accepted) setAddress(null) })
       }}>
         <button type="button" className="dock-icon" aria-label={labels.back} title={labels.back} disabled={!tab?.canGoBack}
-          onClick={() => { setAddress(null); void command({ type: 'back', projectId }) }}>←</button>
+          onClick={() => { setAddress(null); void command({ type: 'back', projectId }) }}><Icon name="arrow-left"/></button>
         <button type="button" className="dock-icon" aria-label={labels.forward} title={labels.forward} disabled={!tab?.canGoForward}
-          onClick={() => { setAddress(null); void command({ type: 'forward', projectId }) }}>→</button>
-        <button type="button" className="dock-icon" aria-label={tab?.loading ? labels.stop : labels.reload} disabled={!tab}
-          onClick={() => { setAddress(null); void command({ type: tab?.loading ? 'stop' : 'reload', projectId }) }}>{tab?.loading ? '×' : '↻'}</button>
+          onClick={() => { setAddress(null); void command({ type: 'forward', projectId }) }}><Icon name="arrow-right"/></button>
+        <button type="button" className="dock-icon" title={tab?.loading ? labels.stop : labels.reload} aria-label={tab?.loading ? labels.stop : labels.reload} disabled={!tab}
+          onClick={() => { setAddress(null); void command({ type: tab?.loading ? 'stop' : 'reload', projectId }) }}><Icon name={tab?.loading ? 'close' : 'rotate-cw'}/></button>
         <TextInput ref={tools.location} onFocus={event=>event.currentTarget.select()} spellCheck={false} className="browser-location" size="xs" aria-label={labels.address}
           placeholder={locale==='ru'?'Адрес или поиск Google':'Address or Google search'}
           value={address ?? (tab?.url === 'about:blank' ? '' : tab?.url) ?? ''} maxLength={2048}
           onChange={event => setAddress(event.currentTarget.value)} />
-        <Button className="button button-small" variant="default" type="submit">{labels.open}</Button>
+        <button className="dock-icon" type="submit" title={labels.open} aria-label={labels.open}><Icon name="arrow-right"/></button>
         {tools.buttons}
       </form>
       {tools.controls}

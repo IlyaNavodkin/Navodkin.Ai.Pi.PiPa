@@ -13,3 +13,7 @@ R9 also adapts the Electron-independent attempt/stale-answer state transitions i
 R10 ports and modifies OpenCode's [capture.ts](https://github.com/anomalyco/opencode/blob/d98c6c183c72d0f9aa66108721b2a27c04936df2/packages/gui-plugins/src/browser/capture.ts) frame lease/deadline, scale, crop, PNG and visibility helpers in `apps/desktop/main/opencode-capture.ts`. It adapts the adjacent Chromium integration, page-input ownership, picker lifetime and GUI note subject/comment contract. MIT, copyright (c) 2025 opencode. The [license](third-party/opencode-MIT.txt) and [implementation map with deviations](docs/23-r10-browser-and-feed.md#перенос-из-opencode) accompany these sources. The portable component QA file includes Pi Pa's local CSS and the same Orca-derived tokens as the main UI; the Orca notice above applies.
 
 **flag-icons** 7.8.0 provides the local SVG flags. Copyright (c) 2013 Panayiotis Lipiridis. [MIT license](third-party/flag-icons-MIT.txt).
+
+## Manrope
+
+Manrope Variable is bundled locally via @fontsource-variable/manrope. Copyright 2019 The Manrope Project Authors. [SIL Open Font License 1.1](third-party/manrope-OFL.txt).

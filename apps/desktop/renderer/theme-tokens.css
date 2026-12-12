@@ -20,7 +20,6 @@
   --pipa-unread:#60a5fa; --pipa-active:#facc15; --pipa-waiting:#fdba74; --pipa-done:#a3a3a3;
   --error:#ffa3a9; --error-border:#674049; --error-surface:#43252b;
   --pipa-divider:#71717a;
-  font-family:"Segoe UI Variable","Segoe UI",system-ui,sans-serif;
 }
 :root[data-mantine-color-scheme=light] {
   --background:#fff; --sidebar:#fff; --surface:#fff; --surface-raised:#f1f1f2;

@@ -1,6 +1,9 @@
 :root {
   color-scheme: dark;
-  font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --pipa-font: "Manrope Variable", "Segoe UI", system-ui, sans-serif;
+  --mantine-font-family: var(--pipa-font);
+  --mantine-font-family-headings: var(--pipa-font);
+  font-family: var(--pipa-font);
   font-size: 14px;
   font-synthesis: none;
   --background: #11171e;
@@ -45,7 +48,7 @@ body {
   background: var(--background);
 }
 
-button, textarea { font: inherit; }
+button, textarea, input, select { font: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: default; opacity: .48; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
@@ -77,9 +80,8 @@ button:disabled { cursor: default; opacity: .48; }
   text-align: left;
 }
 
-.project-button:hover, .chat-button:hover { background: var(--surface); }
+.project-button:hover, .chat-group-heading:hover { background: var(--surface); }
 .project-button[aria-current="true"] { background: var(--surface-raised); }
-.chat-button[aria-current="true"] { background: var(--surface-raised); color: var(--accent); }
 .chat-button { font-size: .9rem; }
 .project-button span:last-child, .chat-button span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row-icon { flex: none; color: var(--muted); line-height: 1; }

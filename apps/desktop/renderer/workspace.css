@@ -251,6 +251,10 @@
 .browser-tab .button { min-width: 0; border: 0; }
 .browser-tab .mantine-Button-label { overflow: hidden; text-overflow: ellipsis; }
 .browser-address { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem; padding: .25rem .4rem; border-block: 1px solid var(--border); }
+.browser-address .dock-icon,.browser-tabs .dock-icon {width:26px;height:26px;border-radius:7px}
+.browser-address .dock-icon:disabled {opacity:.45;background:transparent;color:var(--muted)}
+.browser-address .dock-icon[type=submit] {color:var(--text);background:var(--pp-fill)}
+.browser-address .dock-icon[type=submit]:hover {background:var(--pp-selected)}
 .browser-location { flex: 1 1 6rem; min-width: 4.5rem; }
 .browser-location input { min-width: 0; padding-inline: .4rem; background: var(--background); color: var(--text); border-color: var(--border); }
 .browser-location input::placeholder { color: var(--muted); }

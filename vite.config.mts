@@ -7,6 +7,8 @@ export default defineConfig({
   build: {
     outDir: fileURLToPath(new URL('./dist/apps/desktop/renderer/', import.meta.url)),
     emptyOutDir: true,
+    // Keep even the small Manrope subsets on the local font-src origin.
+    assetsInlineLimit: file => file.endsWith('.woff2') ? false : undefined,
     rolldownOptions: { checks: { moduleLevelDirective: false } },
   },
 });

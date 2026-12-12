@@ -59,13 +59,16 @@
 .pipa-session-sidebar [data-slot=accordion-content] { padding-inline-start:13px; margin-inline-start:0; border:0; }
 .pipa-session-sidebar .chat-group-toolbar { margin:0 0 2px 0; }
 .pipa-session-sidebar .chat-group-toolbar .button { border:0; background:transparent; padding:2px 5px; min-height:22px; color:var(--muted); }
-.pipa-session-row { min-height:var(--pipa-row); position:relative; gap:2px; padding-inline:1px; border:0; border-radius:var(--pipa-radius-sm); }
+.pipa-session-row.project-chat-row { display:grid; grid-template-columns:minmax(0,1fr) repeat(3,auto); min-height:var(--pipa-row); position:relative; gap:0; padding-inline:4px 2px; border:0; border-radius:var(--pipa-radius-sm); }
 .pipa-session-row:hover,.pipa-session-row:focus-within { background:var(--pipa-row-hover); }
 .pipa-session-row[data-selected=true] { background:var(--pipa-row-active); }
 .pipa-session-sidebar .pipa-session-target {
   min-height:var(--pipa-row); border:0; border-radius:inherit; gap:7px; padding:3px 4px; min-width:0;
   font-size:.84rem; font-weight:450; color:var(--text); background:transparent; cursor:pointer;
 }
+.pipa-session-row > button:focus-visible {outline:2px solid var(--focus-border);outline-offset:-2px}
+.pipa-session-row .pipa-row-action:hover:not(:disabled) {background:transparent;color:var(--text)}
+.pipa-session-row .pipa-row-meta {max-width:100%;padding-inline:3px}
 .pipa-session-target bdi { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .pipa-session-sidebar .pipa-session-target[aria-current=true] { background:transparent; color:var(--text); font-weight:590; }
 .pipa-row-dot { width:4px; height:4px; border-radius:50%; background:var(--muted); opacity:.52; flex:none; }
@@ -78,7 +81,7 @@
 .pipa-pin-mark { font-size:.73rem; }
 .pipa-row-state { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; }
 .pipa-row-meta .pipa-attention-dot { box-shadow:none; background:var(--pipa-unread); width:6px; height:6px; }
-.pipa-session-row .pipa-row-action { min-width:20px; min-height:var(--pipa-row); padding:0 4px; justify-content:center; font-weight:700; font-size:.94rem; opacity:.5; }
+.pipa-session-row .pipa-row-action { width:26px;min-height:26px; padding:0 4px; justify-content:center; font-weight:700; font-size:.94rem; opacity:.5; }
 .pipa-session-row:is(:hover,:focus-within) .pipa-row-action { opacity:1; }
 .pipa-tree-empty { margin:5px 5px 9px; color:var(--muted); font-size:var(--pipa-caption); }
 .pipa-session-sidebar .chat-group-heading { color:var(--muted); min-height:var(--pipa-row); font-weight:500; }

@@ -50,40 +50,6 @@ button { cursor: pointer; }
 button:disabled { cursor: default; opacity: .48; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
-.titlebar {
-  display: flex;
-  align-items: center;
-  gap: .625rem;
-  padding: .5rem .875rem;
-  border-bottom: 1px solid var(--border);
-  background: var(--sidebar);
-}
-
-.brand-mark {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 1.875rem;
-  aspect-ratio: 1;
-  border-radius: .5rem;
-  background: var(--accent);
-  color: var(--accent-text);
-  font: 600 1.25rem/1 "Segoe UI", sans-serif;
-}
-
-.product-name { font-weight: 650; letter-spacing: -.025em; }
-
-.theme-switch {
-  display: flex;
-  gap: .125rem;
-  margin-inline-start: auto;
-  padding: .125rem;
-  border: 1px solid var(--border);
-  border-radius: .5rem;
-}
-
-.theme-switch .theme-button { border-color: transparent; color: var(--muted); }
-.theme-switch .theme-button[aria-pressed="true"] { background: var(--surface-raised); color: var(--text); }
 
 .sidebar {
   display: flex;
@@ -162,16 +128,10 @@ button:disabled { cursor: default; opacity: .48; }
 }
 
 .chat-heading > div:first-child { min-width: 0; }
-.chat-heading h1 { margin: 0; font-size: 1rem; font-weight: 650; }
-.project-path {
-  margin: .25rem 0 0;
-  overflow: hidden;
-  color: var(--muted);
-  font-family: "Cascadia Mono", Consolas, monospace;
-  font-size: .75rem;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
+.chat-heading h1 { margin:0; font-size:20px; letter-spacing:-.025em; font-weight:680; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.project-path { display:flex; align-items:center; gap:5px; margin:0 0 4px; color:var(--muted); font-size:12px; }
+.project-path bdi { overflow:hidden; text-overflow:ellipsis; }
+.project-path svg { flex:none; }
 
 .viewport {
   min-width: 0;
@@ -183,14 +143,14 @@ button:disabled { cursor: default; opacity: .48; }
 .empty-state {
   display: grid;
   align-content: center;
-  justify-items: start;
+  justify-items: center;
+  text-align: center;
   width: min(100%, 38rem);
   min-height: 100%;
   padding: 2rem clamp(1rem, 4vw, 2.5rem);
   margin-inline: auto;
 }
 
-.empty-state .brand-mark { width: 2.75rem; margin-bottom: 1.25rem; font-size: 1.75rem; }
 .empty-state h2 { margin: 0 0 .5rem; font-size: clamp(1.375rem, 3vw, 1.875rem); font-weight: 620; letter-spacing: -.035em; }
 .empty-state p { margin: 0; color: var(--muted); line-height: 1.55; }
 .empty-state .button { margin-top: 1rem; }
@@ -198,8 +158,8 @@ button:disabled { cursor: default; opacity: .48; }
 .transcript {
   display: grid;
   gap: 1.375rem;
-  width: min(100%, 51rem);
-  padding: 1.75rem clamp(1rem, 4vw, 2.5rem);
+  width: min(100%, 820px);
+  padding: 1.6rem clamp(14px, 4cqi, 42px);
   margin: 0 auto;
   list-style: none;
 }
@@ -234,8 +194,11 @@ button:disabled { cursor: default; opacity: .48; }
   background: var(--surface);
 }
 
-.message-user { margin-inline-start: min(2rem, 6%); }
-.message-agent { margin-inline-end: min(2rem, 6%); background: transparent; }
+.message-user {
+  max-width:88%; min-width:0; justify-self:end; width:fit-content;
+  border:0; border-radius:17px 17px 5px 17px; background:var(--pp-fill); padding:10px 16px 13px;
+}
+.message-agent { background:transparent; }
 .message h2 { margin: 0 0 .4rem; color: var(--accent); font-size: .8rem; font-weight: 650; }
 .message-user h2 { color: var(--muted); }
 .message-body { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; line-height: 1.55; }
@@ -255,9 +218,9 @@ button:disabled { cursor: default; opacity: .48; }
 }
 
 .composer {
-  width: min(100%, 51rem);
+  width: min(100%, 820px);
   margin-inline: auto;
-  padding: .75rem clamp(1rem, 4vw, 2.5rem) 1.5rem;
+  padding: 10px clamp(12px, 3cqi, 30px) 16px;
 }
 
 .composer-box {
@@ -319,7 +282,6 @@ button:disabled { cursor: default; opacity: .48; }
 .chat-operation .message-details + .message-details { margin-top: .35rem; }
 
 @media (max-width: 33rem) {
-  .titlebar { padding-block: .625rem; }
   .chat-heading { min-height: 3.75rem; }
   .composer { padding-bottom: .75rem; }
   .empty-state { padding-block: 1rem; }

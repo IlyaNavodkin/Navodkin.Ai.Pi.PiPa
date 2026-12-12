@@ -32,7 +32,7 @@ async function assertSettings(page, locale) {
   await page.getByRole('group', { name: labels.panels }).getByRole('button', { name: labels.navigation }).waitFor();
   assert.equal(await preference(page, locale).inputValue(), locale);
   assert.equal(await page.locator('.workbench-crumb').textContent(), labels.settings);
-  assert.equal(await page.title(), 'pi-pa');
+  assert.equal(await page.title(), 'Pi Pa');
 }
 
 async function enterSettings(page, locale) {
@@ -96,7 +96,7 @@ async function main() {
     await initial.getByText('Profile on disk',{exact:true}).waitFor();
     await initial.getByRole('button',{name:'Back to workspace',exact:true}).click();
     await initial.locator('.workbench-crumb', { hasText: words.en.chats }).waitFor();
-    await initial.locator('.titlebar').getByText('pi-pa', { exact: true }).waitFor();
+    await initial.locator('.titlebar').getByText('Pi Pa', { exact: true }).waitFor();
     await app.evaluate(({ dialog }, folder) => {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] });
     }, project);

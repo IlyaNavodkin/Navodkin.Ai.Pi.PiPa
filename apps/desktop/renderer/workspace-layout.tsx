@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode, type RefCallback } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode, type RefCallback } from 'react'
 import { Button } from '@mantine/core'
+import { BrandLogo } from './ui/brand'
+import { Icon } from './ui/lucide'
 import { ThemeSwitch } from './theme'
 import { useInterfaceLocale } from './locale-provider'
 
 type Dock = 'navigation' | 'context'
 type Side = 'left' | 'right'
-type Layout = { left: 'navigation'; widths: Record<Dock, number>; hidden: Record<Dock, boolean> }
+type Layout = { automatic?: boolean; left: 'navigation'; widths: Record<Dock, number>; hidden: Record<Dock, boolean> }
 
 interface WorkspaceLayoutProps {
   navigation: ReactNode
@@ -14,6 +16,8 @@ interface WorkspaceLayoutProps {
   contextOpenRequest?: number
   contextTitle: string
   screenName: string
+  session?: ReactNode
+  projectName?: string
   warning?: ReactNode
   children: ReactNode
 }
@@ -22,7 +26,7 @@ const KEY = 'pipa.ui.layout.v1'
 const MIN = 172
 const STAGE_MIN = 320
 const COMPACT = 820
-const DEFAULT: Layout = { left: 'navigation', widths: { navigation: 240, context: 318 }, hidden: { navigation: false, context: false } }
+const DEFAULT: Layout = { automatic: true, left: 'navigation', widths: { navigation: 240, context: 318 }, hidden: { navigation: false, context: false } }
 const opposite = (value: Dock): Dock => value === 'navigation' ? 'context' : 'navigation'
 const clamp = (width: number, max = Infinity): number => Math.round(Math.max(MIN, Math.min(max, width)))
 
@@ -35,6 +39,7 @@ function readLayout(): Layout {
       return typeof value === 'number' && Number.isFinite(value) ? clamp(value) : DEFAULT.widths[dock]
     }
     return {
+      automatic: stored.automatic === true,
       left: 'navigation',
       widths: { navigation: width('navigation'), context: width('context') },
       hidden: { navigation: stored.hidden?.navigation === true, context: stored.hidden?.context === true },
@@ -44,7 +49,7 @@ function readLayout(): Layout {
   }
 }
 
-export function WorkspaceLayout({ navigation, context, contextHost, contextOpenRequest, contextTitle, screenName, warning, children }: WorkspaceLayoutProps) {
+export function WorkspaceLayout({ navigation, context, contextHost, contextOpenRequest, contextTitle, screenName, session, projectName, warning, children }: WorkspaceLayoutProps) {
   const { locale, text: { layout: labels } } = useInterfaceLocale()
   const [layout, setLayout] = useState(readLayout)
   const [width, setWidth] = useState(() => window.innerWidth)
@@ -55,8 +60,9 @@ export function WorkspaceLayout({ navigation, context, contextHost, contextOpenR
   const dockToggle = useRef<Record<Dock, HTMLButtonElement | null>>({ navigation: null, context: null })
   const openedContextRequest = useRef<number | undefined>(undefined)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const onResize = () => setWidth(window.innerWidth)
+    onResize()
     window.addEventListener('resize', onResize)
     return () => window.removeEventListener('resize', onResize)
   }, [])
@@ -76,9 +82,16 @@ export function WorkspaceLayout({ navigation, context, contextHost, contextOpenR
   }, [compact, contextOpenRequest])
   const available = compact?width-10:width-STAGE_MIN
   const shown = (dock: Dock) => expanded ? dock===expanded : compact ? drawer === dock : !layout.hidden[dock]
-  const clampedNavigation = clamp(layout.widths.navigation, layout.hidden.context ? available : available - MIN)
-  const clampedContext = clamp(layout.widths.context, layout.hidden.navigation ? available : available - clampedNavigation)
-  const dockWidth = (dock: Dock) => expanded===dock?width:compact?clamp(layout.widths[dock],available):
+  // Use proportional defaults up to full HD until the user sizes either panel.
+  // Profiles written before automatic sizing already have explicit widths.
+  const defaults = {
+    navigation: Math.max(DEFAULT.widths.navigation, Math.min(330, Math.round(width * .17))),
+    context: Math.max(DEFAULT.widths.context, Math.min(525, Math.round(width * .274))),
+  }
+  const widths = layout.automatic ? defaults : layout.widths
+  const clampedNavigation = clamp(widths.navigation, layout.hidden.context ? available : available - MIN)
+  const clampedContext = clamp(widths.context, layout.hidden.navigation ? available : available - clampedNavigation)
+  const dockWidth = (dock: Dock) => expanded===dock?width:compact?clamp(widths[dock],available):
     dock === 'navigation' ? clampedNavigation : clampedContext
   const maxWidth = (dock: Dock) => available - (shown(opposite(dock)) ? dockWidth(opposite(dock)) : 0)
 
@@ -93,7 +106,7 @@ export function WorkspaceLayout({ navigation, context, contextHost, contextOpenR
 
   function changeWidth(dock: Dock, value: number) {
     const other=opposite(dock)
-    setLayout(current => ({ ...current, widths: { ...current.widths,
+    setLayout(current => ({ ...current, automatic: false, widths: { ...widths,
       ...(shown(other)?{[other]:dockWidth(other)}:{}),[dock]:clamp(value,maxWidth(dock)) } }))
   }
 
@@ -118,7 +131,7 @@ export function WorkspaceLayout({ navigation, context, contextHost, contextOpenR
         style={compact&&open?{width:dockWidth(dock)}:undefined}>
           <section className="dock" hidden={!open} aria-label={labels.panel(dock)}>
             <header className="dock-head">
-              <span className="dock-title">{dock === 'navigation' ? labels.project : contextTitle}</span>
+              <span className="dock-title">{dock === 'navigation' ? (locale==='ru'?'Сессии':'Sessions') : contextTitle}</span>
               <button type="button" className="dock-icon" title={maximizeLabel} aria-label={maximizeLabel+' · '+labels[dock]}
                 aria-pressed={expanded===dock} onClick={()=>setExpanded(expanded===dock?null:dock)}>
                 <svg width="15" height="15" viewBox="0 0 16 16" stroke="currentColor" fill="none" aria-hidden="true">
@@ -147,13 +160,13 @@ export function WorkspaceLayout({ navigation, context, contextHost, contextOpenR
             onPointerDown={event => startResize(event, dock)}
             onPointerMove={event => resizeTo(event, dock, side)}
             onPointerUp={event => resizeTo(event, dock, side)}
-            onDoubleClick={() => changeWidth(dock, DEFAULT.widths[dock])}
+            onDoubleClick={() => changeWidth(dock, defaults[dock])}
             onLostPointerCapture={() => setResize(null)}
             onKeyDown={event => {
               const { key } = event
               if (key === 'Enter' || key === ' ') {
                 event.preventDefault()
-                changeWidth(dock, DEFAULT.widths[dock])
+                changeWidth(dock, defaults[dock])
                 return
               }
               if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(key)) return
@@ -177,14 +190,19 @@ export function WorkspaceLayout({ navigation, context, contextHost, contextOpenR
         if(expanded&&!event.defaultPrevented&&event.key==='Escape'){event.preventDefault();setExpanded(null)}
       }}>
       <header className="titlebar">
-        <div className="workbench-brand"><span className="brand-mark" aria-hidden="true">π</span><span className="product-name">pi-pa</span></div>
-        <span className="workbench-crumb">{screenName}</span>
-        {warning}
-        <div className="dock-controls" role="group" aria-label={labels.panels}>
-          <Button ref={element => { dockToggle.current.navigation = element }} className="button button-small button-quiet" variant="default" aria-pressed={shown('navigation')} onClick={() => toggle('navigation')}>{labels.navigation}</Button>
-          <Button ref={element => { dockToggle.current.context = element }} className="button button-small button-quiet" variant="default" aria-pressed={shown('context')} onClick={() => toggle('context')}>{labels.context}</Button>
+        <div className="workbench-brand">
+          <BrandLogo/><span className="product-name">Pi Pa</span>
+          {projectName&&<bdi className="workbench-crumb" title={projectName}>{projectName}</bdi>}
         </div>
-        <ThemeSwitch />
+        <div className="pp-island">
+          {session??<span className="pp-island-screen workbench-crumb">{screenName}</span>}
+          <ThemeSwitch />
+        </div>
+        <div className="dock-controls" role="group" aria-label={labels.panels}>
+          <Button ref={element => { dockToggle.current.navigation = element }} className="button button-small button-quiet" variant="default" aria-pressed={shown('navigation')} aria-label={labels.navigation} title={labels.navigation} onClick={() => toggle('navigation')}><Icon name="navigation" size={17}/></Button>
+          <Button ref={element => { dockToggle.current.context = element }} className="button button-small button-quiet" variant="default" aria-pressed={shown('context')} aria-label={labels.context} title={labels.context} onClick={() => toggle('context')}><Icon name="context" size={17}/></Button>
+        </div>
+        {warning&&<div className="pp-system-notice">{warning}</div>}
       </header>
       <div className="workspace-grid" style={sizing}>
         {[panel('left'), panel('right')]}

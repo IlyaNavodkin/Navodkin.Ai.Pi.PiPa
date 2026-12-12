@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
+import {Icon} from './ui/lucide'
 import { Button } from '@mantine/core'
 import type { Project } from '../../../packages/contracts'
 import type { ProjectFileAttachment } from '../../../packages/contracts/files'
@@ -12,7 +13,8 @@ import { projectMessages } from './project-messages'
 import { terminalMessages } from './terminal-messages'
 
 type ContextTab = 'files' | 'artifacts' | 'browser' | 'diff' | 'terminal'
-const tabs: ContextTab[] = ['files', 'artifacts', 'browser', 'diff', 'terminal']
+const tabs: ContextTab[] = ['browser', 'files', 'artifacts', 'diff', 'terminal']
+const icons = {browser:'globe',files:'folder',artifacts:'file',diff:'branch',terminal:'command'} as const
 const ProjectTerminal = lazy(() => import('./project-terminal.js').then(module => ({ default: module.ProjectTerminal })))
 export function ContextPreview({ browser, browserOpenRequest,fileOpenRequest, project, lastChange, onAttachFile, attachmentsFull }: {
   browser?: ProjectBrowserProps; browserOpenRequest?: number; fileOpenRequest?:number; project?: Pick<Project, 'id' | 'title'>;
@@ -30,7 +32,9 @@ export function ContextPreview({ browser, browserOpenRequest,fileOpenRequest, pr
   return <div className="workspace-context">
     <div className="context-tabs" role="group" aria-label={labels.tools}>
       {tabs.filter(tab=>tab!=='browser'||browser).map(tab=><Button key={tab} variant="default" className="button button-small button-quiet"
-        aria-pressed={tab===active} onClick={()=>setView(tab)}>{labels[tab]}</Button>)}
+        aria-label={labels[tab]} title={labels[tab]} aria-pressed={tab===active} onClick={()=>setView(tab)}>
+          <Icon name={icons[tab]} size={14}/><span className="pp-context-label">{labels[tab]}</span>
+        </Button>)}
     </div>
     <ProjectFilesPane key={project.id} project={project} lastChange={lastChange} hidden={active!=='files'} onAttach={onAttachFile} attachmentsFull={attachmentsFull}/>
     {active==='browser'&&browser?<ProjectBrowser key={browser.projectId+':'+browser.conversationId} {...browser}/>:

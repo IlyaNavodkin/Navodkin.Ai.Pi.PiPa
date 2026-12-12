@@ -1,18 +1,40 @@
-.pipa-session-sidebar { height:100%; min-height:0; display:grid; grid-template-rows:auto auto auto minmax(0,1fr) auto; gap:0; padding: 8px; overflow:hidden; }
+.pipa-session-sidebar { height:100%; min-height:0; display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto auto minmax(0,1fr) auto; padding:0 9px 9px; overflow:hidden; }
+.pipa-sidebar-navtree .pipa-pane-tabs,.pipa-session-sidebar .project-list { grid-template-columns:minmax(0,1fr); }
+.pipa-session-sidebar .chat-list {margin:0; padding-inline-start:5px}
+.pipa-session-sidebar [data-slot=accordion-content] {min-width:0}
+.pipa-session-sidebar .sidebar-search input {background:var(--surface);border-color:transparent;border-radius:9px;font-size:12px}
+.pipa-session-sidebar .sidebar-search input:focus {border-color:var(--focus-border)}
+.pipa-session-sidebar .sidebar-search [data-position=left] {color:var(--muted)}
+.pipa-session-sidebar .pipa-sidebar-top,.pipa-session-sidebar .pipa-secondary-actions {padding-block:2px}
+.pipa-session-sidebar .pipa-sidebar-top .pipa-new-project {color:var(--text)}
+.pipa-session-sidebar * {scrollbar-width:thin}
+.pipa-session-sidebar .pipa-session-target {flex:1 1 0%}
+.pipa-session-sidebar .pipa-row-meta {font-size:11px}
+.pipa-session-sidebar .pipa-session-row {border-radius:8px}
+.pipa-session-sidebar .pipa-session-row[data-tone=done] .pipa-row-dot {background:var(--pp-success)}
+.pipa-session-sidebar .pipa-row-dot {width:6px;height:6px}
+.pipa-session-sidebar .pipa-sidebar-foot {
+  border:0;max-height:34vh;overflow-y:auto;background:var(--surface);padding:5px;gap:1px;
+  border-radius:12px;margin-top:8px;
+}
+.pipa-session-sidebar .pipa-sidebar-foot .pipa-quiet-action {min-height:30px;width:100%;padding-inline:9px;gap:10px;color:var(--text);border-radius:8px}
+.pipa-session-sidebar .pipa-sidebar-foot .pipa-quiet-action svg {color:var(--muted)}
+.pipa-session-sidebar .pipa-sidebar-foot .pipa-quiet-action[aria-current=page] {background:var(--pp-selected);box-shadow:var(--pp-control-shadow)}
+@media(max-height:740px){.pipa-session-sidebar .pipa-sidebar-foot{max-height:24vh}}
 .pipa-sidebar-top,.pipa-secondary-actions { display:flex; align-items:center; gap:4px; justify-content:space-between; }
 .pipa-sidebar-top h2 { font-size:.86rem; font-weight:645; color:var(--text); margin:0; padding-inline:6px; }
 .pipa-sidebar-navtree { grid-row:4; min-height:0; overflow:hidden; }
 .pipa-sidebar-foot { grid-row:5; }
 .pipa-sidebar-navtree .pipa-pane-tabs > [data-slot=tabs-list] {
-  flex:none; height:var(--pipa-tab); border:0; gap:3px; padding:3px; margin-block:3px 6px;
+  flex:none; height:var(--pipa-tab); border:0; gap:3px; padding:4px; margin-block:4px 10px;
   background:var(--surface-raised); border-radius:var(--pipa-radius-sm);
 }
 .pipa-sidebar-navtree .pipa-pane-tabs [data-slot=tabs-trigger] {
-  min-height:0; font-size:var(--pipa-caption); border-radius:var(--pipa-radius-xs); padding:0 .25rem;
+  min-height:0; font-size:var(--pipa-caption); border-radius:7px; padding:0 .25rem;
 }
-.pipa-sidebar-navtree .pipa-pane-tabs [data-slot=tabs-trigger][aria-selected=true] { box-shadow:none; color:var(--text); background:var(--pipa-row-active); }
+.pipa-sidebar-navtree .pipa-pane-tabs [data-slot=tabs-trigger][aria-selected=true] { box-shadow:var(--pp-control-shadow); color:var(--text); background:var(--pp-selected); }
 .pipa-sidebar-navtree .pipa-pane-tabs [data-slot=tabs-trigger]:hover:not([aria-selected=true]) { background:var(--pipa-row-hover); }
-.pipa-sidebar-navtree [data-slot=tabs-content] { min-height:0; overflow:auto; scrollbar-gutter:stable; }
+.pipa-sidebar-navtree [data-slot=tabs-content] { min-height:0; overflow:auto;min-width:0; }
 .pipa-sidebar-tools { display:grid; padding-block-start:5px; }
 .pipa-sidebar-tools .sidebar-search { margin-block-end:3px; }
 .pipa-sidebar-tools input { border:1px solid var(--pipa-input); border-radius:var(--pipa-radius-sm); }
@@ -34,7 +56,7 @@
 .pipa-folder-chevron { display:inline-grid; place-items:center; color:var(--muted); font-size:.84rem; }
 .pipa-session-sidebar .pipa-project-fold[aria-current=true] { background:transparent; }
 .pipa-session-sidebar .pipa-project-fold:hover { background:var(--pipa-row-hover); }
-.pipa-session-sidebar [data-slot=accordion-content] { padding-inline-start:13px; margin-inline-start:4px; border:0; }
+.pipa-session-sidebar [data-slot=accordion-content] { padding-inline-start:13px; margin-inline-start:0; border:0; }
 .pipa-session-sidebar .chat-group-toolbar { margin:0 0 2px 0; }
 .pipa-session-sidebar .chat-group-toolbar .button { border:0; background:transparent; padding:2px 5px; min-height:22px; color:var(--muted); }
 .pipa-session-row { min-height:var(--pipa-row); position:relative; gap:2px; padding-inline:1px; border:0; border-radius:var(--pipa-radius-sm); }
@@ -60,8 +82,6 @@
 .pipa-session-row:is(:hover,:focus-within) .pipa-row-action { opacity:1; }
 .pipa-tree-empty { margin:5px 5px 9px; color:var(--muted); font-size:var(--pipa-caption); }
 .pipa-session-sidebar .chat-group-heading { color:var(--muted); min-height:var(--pipa-row); font-weight:500; }
-.pipa-sidebar-foot { padding-top:5px; gap:1px; }
-.pipa-sidebar-foot .pipa-quiet-action { width:100%; min-height:23px; }
 .pipa-menu-surface { border:1px solid var(--pipa-popover-border); border-radius:var(--pipa-radius-md); color:var(--text); background:var(--pipa-popover); padding:3px; }
 .pipa-menu-surface .mantine-Menu-item { border-radius:var(--pipa-radius-xs); color:var(--text); font-size:var(--pipa-caption); min-height:var(--pipa-row); }
 .pipa-menu-surface .mantine-Menu-item:hover { background:var(--pipa-row-hover); }
@@ -81,7 +101,6 @@
 .pipa-feed-action code { font-family:var(--pipa-mono); }
 .pipa-feed-status { font-size:.76rem; margin:.1rem 0; color:var(--muted); }
 .pipa-feed-status.error-text { color:var(--error); }
-/* Retain the restrained Orca density even when older Pi Pa selectors have higher specificity. */
 .pipa-sidebar-top .pipa-new-project {font-size:.87rem;font-weight:600;gap:6px}
 .pipa-project-header {display:flex;align-items:center;min-width:0}
 .pipa-project-header .pipa-project-fold {flex:1;min-width:0}

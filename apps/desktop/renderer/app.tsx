@@ -16,6 +16,7 @@ import { chatMessages } from './chat-messages'
 import { useInterfaceLocale } from './locale-provider'
 import { Sidebar, type WorkspaceScreen,type NavTab } from './sidebar'
 import {useWorkspaceSessions} from './workspace-session-source'
+import {SessionTitle} from './ui/session-title'
 import {shelfKey} from './ui/session-order'
 import type {WorkflowRunSummary} from '../../../packages/contracts/workflow-run'
 import { useWorkflowWorkspace } from './workflows/workflow-drafts'
@@ -575,6 +576,9 @@ export function App() {
   return (
     <WorkspaceLayout
       screenName={text.sidebar.screens[screen]}
+      projectName={screen==='chats'?project?.title:undefined}
+      session={screen==='chats'&&conversation?<SessionTitle current={conversation} chats={projectChats}
+        states={chatBadges} onSelect={selectConversation} disabled={!connected||navigationBusy}/>:undefined}
       warning={screen !== 'settings' || storage ? components.notice : undefined}
       contextTitle={screen === 'agents' ? text.layout.agentPermissions : screen === 'workflows' ? text.layout.workflowInspector : text.layout.projectContext}
       contextHost={setInspectorHost}
@@ -737,6 +741,7 @@ export function App() {
             const saved=await window.piPa.request({type:'conversation.agent',conversationId:id,expectedVersion,agentRevisionId}) as Conversation
             update({type:'conversation',conversation:saved})
           }}
+          onOpenProject={connected&&!navigationBusy?()=>void openProject():undefined}
           onOpenFiles={canAttachFile&&project?()=>setFileOpenRequest({projectId:project.id,sequence:++browserRequestSequence.current}):undefined}
           settings={{
             models: catalog.models,

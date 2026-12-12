@@ -257,7 +257,7 @@ export function Sidebar(props:SidebarProps){
       <button type="button" className="pipa-quiet-action" disabled={props.navigationDisabled||busy} aria-label={labels.openFolder} title={labels.openFolder} onClick={()=>{void apply(undefined)}}><Icon name="folder" size={15}/></button>
     </header>
     <div className="pipa-sidebar-tools">
-      <TextInput spellCheck={false} ref={searchInput} className="sidebar-search" size="xs" aria-label={props.tab==='runs'?t.searchRuns:labels.searchProjectsAndChats}
+      <TextInput spellCheck={false} ref={searchInput} className="sidebar-search" size="xs" leftSection={<Icon name="search" size={14}/>} aria-label={props.tab==='runs'?t.searchRuns:labels.searchProjectsAndChats}
         placeholder={props.tab==='runs'?t.searchRuns:labels.searchHistory} maxLength={160} value={query} onChange={event=>setQuery(event.currentTarget.value)}
         onKeyDown={event=>{if(event.nativeEvent.isComposing)return
           if(event.key==='Escape'&&query){event.preventDefault();setQuery('')}
@@ -265,7 +265,7 @@ export function Sidebar(props:SidebarProps){
         }}/>
       {props.selectedProjectId&&<div className="pipa-secondary-actions">
         {props.tab==='chats'?<>
-          <button type="button" className="pipa-quiet-action" disabled={props.navigationDisabled} onClick={props.onNewChat}>{labels.newChat}</button>
+          <button type="button" className="pipa-quiet-action" disabled={props.navigationDisabled} onClick={props.onNewChat}><Icon name="write" size={15}/>{labels.newChat}</button>
           <button type="button" className="pipa-quiet-action pipa-action-icon" disabled={props.navigationDisabled}
             aria-label={labels.agentChat} title={labels.agentChat} onClick={props.onNewAgentChat}><Icon name="agent" size={15}/></button>
         </>:<button type="button" className="pipa-quiet-action" disabled={props.navigationDisabled} onClick={()=>props.onSelectScreen('runs')}>{t.newRun}</button>}
@@ -301,7 +301,7 @@ export function Sidebar(props:SidebarProps){
         aria-current={props.screen===screen?'page':undefined} onClick={()=>props.onSelectScreen(screen)}>
         <Icon name={icons[screen]} size={15}/>{labels.screens[screen]}
       </button>)}
-      <button type="button" className="pipa-quiet-action" onClick={()=>{setError(undefined);setShowArchive(true)}}>{actions.removed}</button>
+      <button type="button" className="pipa-quiet-action" onClick={()=>{setError(undefined);setShowArchive(true)}}><Icon name="clock" size={15}/>{actions.removed}</button>
     </nav>
     {confirm&&<Modal opened centered title={actions.archive} onClose={()=>{if(!busy)setConfirm(undefined)}} closeOnClickOutside={false}
       closeOnEscape={!busy} withCloseButton={!busy}>

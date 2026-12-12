@@ -16,7 +16,9 @@
 
 | Элемент и файл в renderer | Владелец данных и поведение | Проверка |
 |---|---|---|
-| `ui/brand.tsx` · BrandLogo | Знак в шапке окрашивается токеном текста. Название Pi Pa читается рядом, SVG декоративный. Для Electron используется локальный PNG | `test:locale`, `test:chat-workspace` |
+| `workspace-layout.tsx` · WorkspaceLayout | Подстраивает шапку под свободное место между системными кнопками. [Windows](review/titlebar-windows.png) · [Узкое окно](review/titlebar-narrow.png) · [Светлая тема](review/titlebar-light.png) | `test:chat-workspace`, `test:panels` |
+| `workspace-history.ts` · useWorkspaceHistory | Хранит историю текущего окна. App проверяет доступность цели и восстанавливает выбранный экран. [Навигация в настройках](review/settings-nav.png) | `test:workspace`, `test:chat-workspace` |
+| `ui/brand.tsx` · BrandLogo | Знак в шапке окрашивается токеном текста. На широком экране рядом видно название Pi Pa, SVG декоративный. Для Electron используется локальный PNG | `test:locale`, `test:chat-workspace` |
 | `theme-tokens.css`, `theme.tsx` | Mantine задаёт схему. Общие переменные `--pp-fill`, `--pp-selected`, `--pp-island`, `--pp-composer` и тени используются в шапке, переключателях, сообщениях и поле ввода | `test:panels` |
 | `ui/session-title.tsx` · SessionTitle | Получает текущий чат, список чатов проекта и статусы. Меню Mantine вызывает `onSelect(projectId, id)`, сохраняет фокус при закрытии. Доступно с клавиатуры | `test:chat-workspace`, `test:chat-groups` |
 | `ui/mascot.tsx` · Mascot, ReplyAuthor, графика в `ui/bliss` | Пустой чат и заголовки ответов. Имя определяет лицо, существующие `avatar` и `avatarTone` задают силуэт и палитру. У текущего хода видны ожидание, работа и ответ. Старые сообщения статичны. Скрытие окна и снижение движения приостанавливают анимацию | `test:chat-workspace`, `test:agent-switch` |

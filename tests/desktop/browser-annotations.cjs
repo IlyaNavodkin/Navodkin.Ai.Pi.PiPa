@@ -15,12 +15,26 @@ async function main(images){
   const base=await mkdtemp(join(await realpath(tmpdir()),'Pi Pa annotations ')),project=join(base,'Site')
   let provider,app,page
   const requests=[],errors=[]
+  // Detailed background exercises the native PNG encoder with photo-sized IDAT data.
+  const background=`<canvas style="position:fixed;bottom:0;left:0;pointer-events:none;z-index:-1"></canvas>
+    <script>
+      const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d')
+      canvas.width=document.documentElement.clientWidth
+      canvas.height=Math.floor(213000/canvas.width)
+      const image=ctx.createImageData(canvas.width,canvas.height)
+      let seed=42
+      for(let i=0;i<image.data.length;i+=4){
+        seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5
+        image.data[i]=seed&255;image.data[i+1]=(seed>>>8)&255;image.data[i+2]=(seed>>>16)&255;image.data[i+3]=255
+      }
+      ctx.putImageData(image,0,0)
+    </script>`
   const site=createServer((req,res)=>{
     requests.push(req.url)
     res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'})
     res.end('<!doctype html><title>'+(req.url==='/other'?'Other page':'Review page')+'</title>'+
       '<style>body{background:linear-gradient(135deg,#fff,#259);height:180vh;margin:0}button{padding:24px}</style>'+
-      '<h1>Review</h1><button>Apply</button><button>Cancel</button><main><div style="background:#098;height:55px;margin:12px" onclick="location.href=\'/other\'">Group</div><div style="background:#456;height:40px;margin:12px">Details</div></main>')
+      '<h1>Review</h1><button>Apply</button><button>Cancel</button><main><div style="background:#098;height:55px;margin:12px" onclick="location.href=\'/other\'">Group</div><div style="background:#456;height:40px;margin:12px">Details</div></main>'+(req.url==='/live'?background:''))
   })
   async function launch(){
     app=await _electron.launch({executablePath:require('electron'),cwd:repo,args:[repo],
@@ -206,6 +220,15 @@ async function main(images){
     await askComposer.locator('textarea').first().waitFor()
     if(!await browser().isVisible())await button(page,'Браузер').click()
     await navigate(origin+'/live','Review page')
+    // The compact panel clips the canvas, so require a large frame only at desktop size.
+    if(!process.env.PIPA_ANNOTATION_COMPACT){
+      const nativeSize=await app.evaluate(async ({BrowserWindow})=>{
+        const view=BrowserWindow.getAllWindows()[0].contentView.children.find(v=>v.webContents?.getTitle()==='Review page')
+        await view.webContents.executeJavaScript('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))')
+        return (await view.webContents.capturePage()).toPNG({scaleFactor:1}).length
+      })
+      assert.ok(nativeSize>512*1024,`Expected a detailed frame above 512 KiB, got ${nativeSize} bytes`)
+    }
     const inspect=button(browser(),'Выбрать элемент')
     const popup=browser().locator('.pp-element-note')
     async function select(index){

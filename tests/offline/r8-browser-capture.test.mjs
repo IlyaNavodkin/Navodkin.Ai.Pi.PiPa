@@ -55,6 +55,17 @@ test('a navigation receipt can replace an extra tabs lookup only for a verified 
   ])assert.equal(confirmedBrowserTarget({...request,operation},outcome,returned),undefined);
 });
 
+test('Electron-style 4 KiB IDAT blocks work up to the capture byte limit and still require valid CRCs',()=>{
+  // Uncompressed scanlines give a deterministic payload near 768 KiB without private screenshots.
+  const png=fixturePng(1000,260,undefined,0);
+  assert.ok(png.length>128*4096 && png.length<768*1024);
+  assert.equal(checkedPng(png,1000,260),true);
+  assert.deepEqual(decodeCapturePng(png.toString('base64'),1000,260),png);
+  png[png.length-13]^=1; // Last IDAT CRC, beyond the former 128-chunk cutoff.
+  assert.equal(checkedPng(png,1000,260),false);
+  assert.equal(checkedPng(fixturePng(1000,263,undefined,0),1000,263),false);
+});
+
 test('PNG rejects wrong dimensions, noncanonical encoding, malformed CRC, trailing contents and PNG annotations',()=>{
   const png=fixturePng(),bad=Buffer.from(png);bad[28]^=1;
   assert.ok(checkedPng(png,2,2));

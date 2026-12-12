@@ -11,6 +11,9 @@ export const MAX_PROFILE_CAPTURE_COUNT=384
 export const MAX_PROFILE_CAPTURE_BYTES=48*1024*1024
 export const MAX_CAPTURES_PER_TURN=12
 const PNG=Buffer.from([137,80,78,71,13,10,26,10])
+// Electron writes 4 KiB IDAT blocks. Allow the full byte budget plus a short
+// zlib tail, IHDR, color metadata and IEND, while bounding tiny-chunk work.
+const MAX_PNG_CHUNKS=Math.ceil(MAX_BROWSER_CAPTURE_BYTES/4096)+16
 const safeChunks=new Set(['gAMA','cHRM','sRGB','pHYs','sBIT'])
 const crcTable=Array.from({length:256},(_,i)=>{let n=i;for(let bit=0;bit<8;bit++)n=(n&1)?(n>>>1)^0xedb88320:n>>>1;return n>>>0;})
 function crc(bytes:Uint8Array){
@@ -24,7 +27,7 @@ export function checkedPng(bytes:Buffer,width:number,height:number):boolean {
      !Number.isSafeInteger(width)||width<1||width>MAX_CAPTURE_WIDTH||!Number.isSafeInteger(height)||height<1||height>MAX_CAPTURE_HEIGHT)return false
   let p=8,n=0,pixel=0,ended=false
   const data:Buffer[]=[]
-  while(p+12<=bytes.length&&!ended&&n++<128){
+  while(p+12<=bytes.length&&!ended&&n++<MAX_PNG_CHUNKS){
     const size=bytes.readUInt32BE(p),at=p+8,end=at+size
     if(end+4>bytes.length)return false
     const tag=bytes.toString('ascii',p+4,p+8)

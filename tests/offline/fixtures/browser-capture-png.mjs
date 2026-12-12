@@ -13,9 +13,12 @@ function chunk(name,data){
   out.writeUInt32BE(crc(out.subarray(4,8+data.length)),8+data.length)
   return out
 }
-export function fixturePng(width=2,height=2,ancillary){
+export function fixturePng(width=2,height=2,ancillary,level=-1){
+  const pixels=deflateSync(Buffer.alloc((width*3+1)*height),{level})
+  const blocks=[]
+  for(let i=0;i<pixels.length;i+=4096)blocks.push(chunk('IDAT',pixels.subarray(i,i+4096)))
   const head=Buffer.alloc(13);head.writeUInt32BE(width);head.writeUInt32BE(height,4);head[8]=8;head[9]=2
   return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',head),
     ...(ancillary?[chunk('tEXt',Buffer.from(ancillary))]:[]),
-    chunk('IDAT',deflateSync(Buffer.alloc((width*3+1)*height))),chunk('IEND',Buffer.alloc(0))])
+    ...blocks,chunk('IEND',Buffer.alloc(0))])
 }

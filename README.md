@@ -1,5 +1,9 @@
 # Pi Pa · рабочая область для Pi
 
+**R14 · Поставка приложения.** [Сборка, запуск и перенос профиля](docs/11-packaging.md) · [Что делать, если компонент не найден](docs/11-packaging.md#если-компонент-не-найден) · [ADR-054](adr/ADR-054.md)
+
+[Шаблон GitHub Actions](scripts/desktop.yml) доступен для ручного включения. Для сборки на собственной ОС используйте `npm ci`, затем `npm run bundle`. На Windows для сборки требуются MSVC и Windows SDK. Готовый ZIP распакуйте целиком и запустите `pi-pa.exe`. Pi SDK уже внутри. Пользовательские настройки провайдера остаются отдельно.
+
 **R13.5 · Проверка работы агентов.** [Время и токены, источники задания, сверка файлов после сбоя](docs/29-workflow-studio.md#как-проверить-работу-агента) · [ADR-053](adr/ADR-053.md)
 
 **R13.4 · Управление агентами workflow.** [Права Work, схема выполнения и уточнения](docs/29-workflow-studio.md#как-вмешаться-в-работу) · [ADR-052](adr/ADR-052.md)
@@ -179,7 +183,7 @@ npm.cmd run spike:pi-sdk
 - docs/08-ux.md — интерфейс
 - docs/09-delivery.md — этапы и тесты
 - docs/10-open-questions.md — решения, требующие проверки
-- docs/11-packaging.md — переносимая сборка Windows
+- docs/11-packaging.md — сборки Windows, macOS и Linux, перенос профиля и проверка компонентов
 - docs/13-sdk-migration.md — переход на Pi SDK в собственном worker
 - adr/ — архитектурные решения
 - schemas/ — стартовые JSON Schema

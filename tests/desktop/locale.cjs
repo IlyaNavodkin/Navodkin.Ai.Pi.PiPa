@@ -30,6 +30,7 @@ async function assertSettings(page, locale) {
   await page.getByRole('heading', { name: labels.settings, exact: true }).waitFor();
   await page.getByRole('heading', { name: labels.diagnostics, exact: true }).waitFor();
   await page.locator('[data-panel=navigation] .dock-toggle').waitFor();
+  await page.locator('[data-panel=context]').waitFor({state:'hidden'});
   assert.equal(await preference(page, locale).locator('[aria-pressed=true]').textContent(), locale === 'ru' ? 'Русский' : 'English');
   assert.equal(await page.locator('[data-panel=navigation] .dock-title').textContent(), labels.settings);
   assert.equal(await page.title(), 'Pi Pa');
@@ -93,7 +94,23 @@ async function main() {
     await initial.getByRole('button',{name:'Manage storage',exact:true}).click();
     await initial.getByRole('heading',{name:'Chat storage',exact:true}).waitFor();
     await initial.getByText('Profile on disk',{exact:true}).waitFor();
+    const nav=initial.locator('.pp-settings-sidebar nav');
+    for (const [section,label] of [['Chat storage','Database, cache and processes'],['Usage','Data by period'],['Logs','Error catalog']]) {
+      await nav.getByRole('button',{name:section,exact:true}).click();
+      const summary=initial.locator('.pp-disclosure > summary').filter({hasText:label});
+      await summary.locator('svg').waitFor();
+      assert.equal(await initial.locator('[data-panel=context]').isVisible(),false);
+      await summary.press('Enter');
+      assert.equal(await summary.evaluate(el=>el.parentElement.open),true);
+      await summary.press('Space');
+      assert.equal(await summary.evaluate(el=>el.parentElement.open),false);
+    }
+    await nav.getByRole('button',{name:'Hidden projects'}).click();
+    await initial.getByRole('dialog',{name:'Hidden projects'}).waitFor();
+    assert.equal(await initial.locator('[data-panel=context]').isVisible(),false);
+    await initial.keyboard.press('Escape');
     await initial.getByRole('button',{name:'Back to workspace',exact:true}).click();
+    await initial.locator('[data-panel=context]').waitFor({state:'visible'});
     await initial.getByRole('tab',{name:words.en.chats,exact:true}).waitFor();
     await initial.locator('.titlebar').getByText('Pi Pa', { exact: true }).waitFor();
     await app.evaluate(({ dialog }, folder) => {

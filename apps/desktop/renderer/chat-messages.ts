@@ -90,7 +90,7 @@ const ru = {
   settings: {
     form: 'Настройки модели чата',
     model: 'Модель чата', thinking: 'Глубина рассуждения чата',
-    chooseModel: 'Выберите модель', defaultModel: 'Модель по умолчанию', modelUnavailable: 'недоступна', levelUnavailable: 'недоступно',
+    chooseModel: 'Выберите модель', defaultModel: 'Модель по умолчанию', modelUnavailable: 'Этой модели нет в списке. Выберите другую или обновите список.', levelUnavailable: 'Выберите доступный уровень рассуждения.',
     loading: 'Загружаем доступные модели Pi…', noModels: 'Pi пока не вернул список доступных моделей.',
     busy: 'Сохранение доступно после завершения работы чата.', refresh: 'Обновить модели',
     saving: 'Сохранение…', save: 'Сохранить настройки чата', error: 'Не удалось сохранить настройки чата.',
@@ -186,7 +186,7 @@ const en: typeof ru = {
   settings: {
     form: 'Chat model settings',
     model: 'Chat model', thinking: 'Chat reasoning level', chooseModel: 'Choose a model',
-    defaultModel: 'Default model', modelUnavailable: 'unavailable', levelUnavailable: 'unavailable',
+    defaultModel: 'Default model', modelUnavailable: 'This model is missing. Choose another or refresh the list.', levelUnavailable: 'Choose a supported reasoning level.',
     loading: 'Loading available Pi models…', noModels: 'Pi has not returned a list of available models.',
     busy: 'You can save settings when the chat is idle.', refresh: 'Refresh models',
     saving: 'Saving…', save: 'Save chat settings', error: 'Could not save chat settings.',

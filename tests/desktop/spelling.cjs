@@ -25,7 +25,7 @@ async function run(){
     await page.getByRole('button',{name:'Новый чат'}).click()
     const field=page.locator('.composer textarea').first()
     for(const [word,expected] of [['карпаратив','корпоратив'],['heloo','hello']]){
-      await field.fill(word+' ')
+      await field.fill(word+' · Pi Pa')
       await field.press('End')
       await field.press('Space')
       for(let i=0;i<20;i++){
@@ -40,8 +40,8 @@ async function run(){
         },expected)
         if(found)break
       }
-      await page.waitForFunction(expected=>document.querySelector('.composer textarea').value.trim()===expected,expected)
-      assert.equal((await field.inputValue()).trim(),expected)
+      await page.waitForFunction(expected=>document.querySelector('.composer textarea').value.trim()===expected,expected+' · Pi Pa')
+      assert.equal((await field.inputValue()).trim(),expected+' · Pi Pa')
       console.log(word,'→',expected)
     }
   }finally{

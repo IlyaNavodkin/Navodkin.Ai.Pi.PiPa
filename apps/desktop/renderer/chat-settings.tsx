@@ -111,7 +111,7 @@ export function ChatSettings({ conversation, source, connected, busy }: ChatSett
         modelName={selectedModel?.name??(model||(ru?'Выберите модель':'Choose a model'))}
         expanded={catalogOpen} onToggle={()=>setCatalogOpen(!catalogOpen)}
         disabled={!connected||saving||!selectedModel} onChange={setThinking}/>
-      {selectedModel&&!levelSupported&&<p role="alert" className="chat-settings-status error-text">{thinking} · {labels.levelUnavailable}</p>}
+      {selectedModel&&!source.loading&&!levelSupported&&<p role="alert" className="chat-settings-status error-text">{thinking} · {labels.levelUnavailable}</p>}
       {needsChoice && conversation.configState && <p className="chat-settings-status error-text" role="alert">
         {labels.configurationState[conversation.configState]}
       </p>}
@@ -151,7 +151,7 @@ export function ChatSettings({ conversation, source, connected, busy }: ChatSett
             {ru?'Показать ещё':'Show more'} · {Math.min(40,matches.length-limit)}
           </button>}
           {!visibleModels.length&&query&&<p>{locale==='ru'?'Модели не найдены.':'No matching models.'}</p>}
-          {model&&!selectedModel&&!source.loading&&!source.error&&<p role="alert">{labels.modelUnavailable}</p>}
+          {model&&source.models.length>0&&!selectedModel&&!source.loading&&!source.error&&<p role="alert">{labels.modelUnavailable}</p>}
         </div>
       </div>
       </div>}

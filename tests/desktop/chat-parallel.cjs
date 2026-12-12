@@ -95,7 +95,7 @@ async function configureSecondChat(page) {
   for(let step=0;step<3;step++) await depth.press('ArrowRight');
   assert.equal(await depth.getAttribute('data-level'),second.thinking);
   await form.getByRole('button', { name: 'Сохранить настройки чата', exact: true }).click();
-  await form.getByText('Ожидает применения перед следующим запросом Pi.', { exact: true }).waitFor();
+  await page.locator('.pipa-model-open[data-ack="pending"]').waitFor();
   await page.getByRole('button', { name: 'Модель и рассуждение', exact: true }).click();
 }
 

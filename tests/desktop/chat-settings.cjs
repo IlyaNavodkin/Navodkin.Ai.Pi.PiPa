@@ -95,11 +95,12 @@ async function main() {
   const root = await mkdtemp(join(base, 'pi-pa-desktop-settings-'));
   const profile = join(root, 'profile');
   const project = join(root, 'project');
+  const benchmark = process.argv[2] === '--measure' ? resolve(process.argv[3]) : undefined;
   let fixture;
   let app;
   async function launch() {
     app = await electron.launch({
-      executablePath: require('electron'), args: [repo], cwd: repo,
+      executablePath: benchmark ?? require('electron'), args: benchmark ? [] : [repo], cwd: benchmark ? dirname(benchmark) : repo,
       env: { ...fixture.environment, PIPA_PROFILE_DIR: profile }, timeout: 20_000,
     });
     const page = await app.firstWindow();
@@ -110,6 +111,7 @@ async function main() {
   try {
     fixture = await createPiFixture(root);
     await mkdir(project);
+    const start = performance.now();
     const page = await launch();
     await app.evaluate(({ dialog }, folder) => {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] });
@@ -132,10 +134,11 @@ async function main() {
         }
         return Math.round(performance.now()-start);
       });
-      console.log('Model picker', pass, elapsed, 'ms');
+      console.log('Model picker', pass, elapsed, 'ms, since launch', Math.round(performance.now()-start), 'ms');
       await page.keyboard.press('Escape');
       await page.locator('.chat-settings').waitFor({state:'detached'});
     }
+    if (benchmark) return;
     await prompt(page, fixture, 1, firstChat, fixtureModels.model, undefined);
 
     const form = await openSettings(page);
@@ -184,7 +187,7 @@ async function main() {
       assert.equal(await startup.locator('[role=alert]').count(),0);
     }
     await verifyApplied(reopened);
-    await reopened.keyboard.press('Escape');
+    await reopened.getByRole('heading',{name:firstChat,exact:true}).click();
     await startup.waitFor({state:'detached'});
     await historyRow(reopened, alternatePrompt).and(reopened.locator('[data-status="succeeded"]')).waitFor();
     const saved=historyRow(reopened,alternatePrompt).locator('[data-feed=thinking]');

@@ -57,7 +57,7 @@ async function setModel(page) {
   for(let step=0;step<3;step++) await depth.press('ArrowRight');
   assert.equal(await depth.getAttribute('data-level'),'low');
   await form.getByRole('button', { name: 'Сохранить настройки чата', exact: true }).click();
-  await form.getByText('Ожидает применения перед следующим запросом Pi.', { exact: true }).waitFor();
+  await page.locator('.pipa-model-open[data-ack="pending"]').waitFor();
 }
 
 async function submit(page, text) {

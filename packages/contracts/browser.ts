@@ -42,6 +42,7 @@ export type BrowserCommand =
   | { type:'open.html';projectId:string }
   | { type:'site.clear';projectId:string;origin:string }
   | { type: 'back' | 'forward' | 'reload' | 'stop' | 'tab.new'; projectId: string }
+  | { type: 'page.menu'; projectId:string; tabId:string }
   | { type: 'tab.select' | 'tab.close'; projectId: string; tabId: string };
 
 export type BrowserObserveKind = 'snapshot' | 'screenshot' | 'tabs' | 'files' | 'diagnostic';
@@ -449,7 +450,7 @@ export function isBrowserCommand(value: unknown): value is BrowserCommand {
     case 'navigate':
       return typeof command.url === 'string' && command.url.length > 0 && command.url.length <= MAX_BROWSER_URL_LENGTH;
     case 'back': case 'forward': case 'reload': case 'stop': case 'tab.new': return true;
-    case 'tab.select': case 'tab.close': return identity(command.tabId);
+    case 'page.menu': case 'tab.select': case 'tab.close': return identity(command.tabId);
     default: return false;
   }
 }

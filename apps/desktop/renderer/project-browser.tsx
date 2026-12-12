@@ -237,11 +237,11 @@ export function ProjectBrowser({ projectId, conversationId, canBrowse, canContro
           onClick={() => { setAddress(null); void command({ type: 'forward', projectId }) }}><Icon name="arrow-right"/></button>
         <button type="button" className="dock-icon" title={tab?.loading ? labels.stop : labels.reload} aria-label={tab?.loading ? labels.stop : labels.reload} disabled={!tab}
           onClick={() => { setAddress(null); void command({ type: tab?.loading ? 'stop' : 'reload', projectId }) }}><Icon name={tab?.loading ? 'close' : 'rotate-cw'}/></button>
-        <TextInput ref={tools.location} onFocus={event=>event.currentTarget.select()} spellCheck={false} className="browser-location" size="xs" aria-label={labels.address}
+        <TextInput leftSection={tools.settings} leftSectionWidth={27} leftSectionPointerEvents="all" ref={tools.location} onFocus={event=>event.currentTarget.select()} spellCheck={false} className="browser-location" size="xs" aria-label={labels.address}
           placeholder={locale==='ru'?'Адрес или поиск Google':'Address or Google search'}
           value={address ?? (tab?.url === 'about:blank' ? '' : tab?.url) ?? ''} maxLength={2048}
           onChange={event => setAddress(event.currentTarget.value)} />
-        <button className="dock-icon" type="submit" title={labels.open} aria-label={labels.open}><Icon name="arrow-right"/></button>
+        {address!==null&&<button className="dock-icon" type="submit" title={labels.open} aria-label={labels.open}><Icon name="arrow-right"/></button>}
         <button type="button" className="dock-icon pp-inspect" ref={choose} aria-pressed={waiting==='inspect'}
           title={locale==='ru'?'Выбрать элемент · Esc для отмены':'Select element · Esc to cancel'}
           aria-label={locale==='ru'?'Выбрать элемент':'Select element'}

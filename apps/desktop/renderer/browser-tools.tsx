@@ -88,11 +88,12 @@ export function useBrowserTools({projectId,conversationId,tab,current,command,re
     setConfirm(undefined);setCleared(false)
     if(panel==='find'){setPanel(null);setQuery('')}
   },[tab?.documentId])
+  const settings=<button type="button" className="dock-icon" aria-label={toolsLabel} title={toolsLabel} aria-expanded={panel==='tools'}
+    onClick={()=>show(panel==='tools'?null:'tools')}><Icon name="controls" size={15}/></button>
+  const menuLabel=ru?'Меню браузера':'Browser menu'
   const buttons=<>
-    <button type="button" className="dock-icon" aria-label={findLabel} title={findLabel+' (Ctrl+F)'} aria-expanded={panel==='find'}
-      onClick={()=>show(panel==='find'?null:'find')}><Icon name="search" size={15}/></button>
-    <button type="button" className="dock-icon" aria-label={toolsLabel} title={toolsLabel} aria-expanded={panel==='tools'}
-      onClick={()=>show(panel==='tools'?null:'tools')}><Icon name="more" size={16}/></button>
+    <button type="button" className="dock-icon" aria-label={menuLabel} title={menuLabel} aria-haspopup="menu" disabled={disabled||!tab}
+      onClick={()=>{if(tab)void command({type:'page.menu',projectId,tabId:tab.id})}}><Icon name="more" size={16}/></button>
   </>
   const close=<button type="button" className="dock-icon" aria-label={closeLabel} onClick={()=>show(null)}>×</button>
   const controls=<div className="browser-controls" inert={disabled}>
@@ -152,5 +153,5 @@ export function useBrowserTools({projectId,conversationId,tab,current,command,re
       {running:'Загрузка',completed:'Сохранено',interrupted:'Загрузка прервана',cancelled:'Загрузка отменена'}:
       {running:'Downloading',completed:'Saved',interrupted:'Download interrupted',cancelled:'Download cancelled'})[download.status]} · {download.name}</div>}
   </div>
-  return {buttons,controls,location,onKeyDown,shortcut}
+  return {settings,buttons,controls,location,onKeyDown,shortcut}
 }

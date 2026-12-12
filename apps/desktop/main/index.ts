@@ -135,7 +135,7 @@ async function openWindow(): Promise<void> {
   const desktop=new BrowserDesktop(window,projectRoot)
   const browser = new BrowserRuntime(window, state => {
     if (!window.isDestroyed()) window.webContents.send('pipa:browser-state', state)
-  }, scope => core?.setWorkflowBrowserScope(scope),(code,projectId)=>core?.reportFault(code,projectId),desktop)
+  }, scope => core?.setWorkflowBrowserScope(scope),(code,projectId)=>core?.reportFault(code,projectId),desktop,()=>editLocale)
   const browserBoot=new BrowserOwnerBoot()
   let browserShellReady = false
   const clearBrowserShell = () => {

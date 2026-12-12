@@ -1,6 +1,7 @@
 import {captureError,captureIssue,captureText} from '../../../packages/contracts/capture-status'
 import {captureScale,framesFor,pngFits,undrawable} from './opencode-capture'
 import {checkedPlan,confirmPlan,maskCss,protectionCode,redactBitmap} from './browser-protection'
+import {BrowserPageMenu} from './browser-page-menu'
 import {inspectElement} from './browser-inspect'
 import {AnnotationPicker} from './annotation-picker'
 import {samePick,cropBounds,maskIntersects,touchesMask,maxMarkBytes,validMarkTarget,validPick,type MarkTarget,type PickCommand,type PickReply,type PickFrame} from '../../../packages/contracts/browser-picker'
@@ -210,6 +211,7 @@ async function waitForInputState(read: () => Promise<unknown>, valid: () => bool
 export class BrowserRuntime {
   readonly picker=new AnnotationPicker()
   #inspection?:{scope:PickCommand;controller:AbortController}
+  readonly #pageMenu=new BrowserPageMenu()
   readonly #sessions=new BrowserSessionTabs<ProjectBrowser,Tab>()
   readonly #ownedContents = new WeakSet<WebContents>()
   #layout: Layout | null = null
@@ -234,6 +236,7 @@ export class BrowserRuntime {
     private readonly onVisibleScope?: (scope: BrowserInputScope | null) => void,
     private readonly onFault?: (code:'BRW-303'|'BRW-304'|'BRW-305',projectId:string)=>void,
     private readonly desktop?:BrowserDesktop,
+    private readonly locale:()=>'ru'|'en'=()=>'ru',
   ) {
     window.on('resize', this.#updateBounds)
     window.on('show', this.#refreshForVisibility)
@@ -272,6 +275,11 @@ export class BrowserRuntime {
     const project = layout.project
 
     switch (command.type) {
+      case 'page.menu': {
+        const tab=this.#activeTab(project)
+        if(tab?.id===command.tabId)this.#showMenu(project,tab)
+        return null
+      }
       case 'annotation.open': {
         if(layout.conversationId!==command.conversationId)throw new Error('Откройте исходный чат.')
         const original=project.tabs.find(t=>t.id===command.tabId&&t.documentId===command.documentId&&t.ready&&!t.loading)
@@ -516,6 +524,7 @@ export class BrowserRuntime {
       throw Error('Дождитесь загрузки страницы и окончания действия.')
     let hit:Awaited<ReturnType<typeof inspectElement>>
     if(command.type==='inspect'){
+      this.#pageMenu.close(this.window)
       const controller=new AbortController()
       this.#inspection={scope:command,controller}
       try{
@@ -651,6 +660,10 @@ export class BrowserRuntime {
   #partition(projectId:string){
     const browserSession=session.fromPartition(`persist:pipa-browser-${projectId}`)
     prepareSession(browserSession,()=>{
+      if(process.platform!=='darwin'&&!browserSession.getSpellCheckerLanguages().length){
+        const tags=['ru','en-US'].filter(t=>browserSession.availableSpellCheckerLanguages.includes(t))
+        if(tags.length)browserSession.setSpellCheckerLanguages(tags)
+      }
       this.desktop?.register(browserSession,projectId)
       browserSession.on('will-download',(event,item,source)=>{
         if(source&&this.desktop?.headless.owns(source)){
@@ -746,6 +759,10 @@ export class BrowserRuntime {
         this.#emit(project)
       }
       return {action:'deny'}
+    })
+    contents.on('context-menu',(event,params)=>{
+      event.preventDefault()
+      this.#showMenu(project,tab,params)
     })
     contents.on('will-prevent-unload', (event) => event.preventDefault())
     contents.on('login', (event, _details, _authInfo, callback) => {
@@ -932,7 +949,35 @@ export class BrowserRuntime {
     tab.ready = false
   }
 
-  #controlNavigation(project: ProjectBrowser, command: BrowserPageOperation['kind']): void {
+  #showMenu(project:ProjectBrowser,tab:Tab,params?:Electron.ContextMenuParams){
+    const documentId=tab.documentId
+    const current=()=>!this.#closed&&this.#layout?.project===project&&project.activeTabId===tab.id&&
+      this.#attached===tab.view&&tab.documentId===documentId&&!this.picker.busy&&!this.#inspection
+    const wc=tab.view.webContents
+    if(!current()||wc.isDestroyed())return
+    this.#pageMenu.show(this.window,wc,this.locale()==='ru',{
+      current,manual:()=>this.#manualInput(project,tab),
+      canOpen:project.tabs.length<MAX_BROWSER_TABS,canRestore:project.closed.length>0,
+      navigate:action=>{
+        this.#revoke()
+        this.#controlNavigation(project,action==='hardReload'?'reload':action,action==='hardReload')
+        this.#emit(project)
+      },
+      open:url=>{
+        const next=this.#newTab(project)
+        this.#activate(project,next)
+        this.#beginNavigation(next,url)
+        void next.view.webContents.loadURL(url).catch(()=>undefined)
+        this.#emit(project)
+      },
+      shortcut:action=>{
+        this.window.webContents.focus()
+        this.window.webContents.send('pipa:browser-shortcut',{projectId:project.id,conversationId:this.#layout?.conversationId,action})
+      }
+    },params)
+  }
+
+  #controlNavigation(project: ProjectBrowser, command: BrowserPageOperation['kind'],ignoreCache=false): void {
     const tab = this.#activeTab(project)
     if (tab === null || tab.view.webContents.isDestroyed()) return
     const contents = tab.view.webContents
@@ -941,7 +986,7 @@ export class BrowserRuntime {
         command === 'forward' && !history.canGoForward()) return
     if (command === 'reload') this.#beginNavigation(tab, tab.url)
     else if (command !== 'stop') this.#invalidate(tab)
-    this.#dispatchPageOperation(contents,{kind:command})
+    this.#dispatchPageOperation(contents,command==='reload'?{kind:command,ignoreCache}:{kind:command})
     if (command === 'stop') tab.loading = false
   }
 
@@ -1009,6 +1054,7 @@ export class BrowserRuntime {
   }
 
   #revoke(preserveNavigation = false): void {
+    this.#pageMenu.close(this.window)
     this.#inspection?.controller.abort()
     this.#capture?.abort()
     this.picker.cancel()

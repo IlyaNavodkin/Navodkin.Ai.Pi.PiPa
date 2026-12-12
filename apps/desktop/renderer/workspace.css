@@ -246,8 +246,9 @@
 .workspace-profile-result { display: grid; justify-items: start; gap: .55rem; min-width: 0; overflow-wrap: anywhere; }
 .project-browser { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .browser-tabs { display: flex; align-items: center; gap: .25rem; overflow-x: auto; padding: .35rem; }
-.browser-tab { display: flex; flex: 0 0 auto; align-items: center; max-width: 10rem; border: 1px solid var(--border); border-radius: .35rem; }
-.browser-tab[data-active] { background: var(--surface-raised); }
+.browser-tab { display: flex; flex: 0 0 auto; align-items: center; max-width: 14rem; border-radius: .45rem; }
+.browser-tab:hover { background: var(--pp-fill); }
+.browser-tab[data-active] { background: var(--pp-selected); }
 .browser-tab .button { min-width: 0; border: 0; }
 .browser-tab .mantine-Button-label { overflow: hidden; text-overflow: ellipsis; }
 .browser-address { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem; padding: .25rem .4rem; border-block: 1px solid var(--border); }
@@ -256,6 +257,8 @@
 .browser-address .dock-icon[type=submit] {color:var(--text);background:var(--pp-fill)}
 .browser-address .dock-icon[type=submit]:hover {background:var(--pp-selected)}
 .browser-location { flex: 1 1 6rem; min-width: 4.5rem; }
+.browser-address .browser-location input { padding-inline-start: 28px; background: var(--pp-fill); border-color: transparent; }
+.browser-address .browser-location input:focus { border-color: var(--pipa-unread); }
 .browser-location input { min-width: 0; padding-inline: .4rem; background: var(--background); color: var(--text); border-color: var(--border); }
 .browser-location input::placeholder { color: var(--muted); }
 .browser-actions { display: flex; gap: .2rem; align-items: center; padding: 2px 6px 2px 10px; border-bottom: 1px solid var(--border); }

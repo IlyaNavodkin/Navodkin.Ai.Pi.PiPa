@@ -12,13 +12,12 @@
 .pp-model-head [data-ack=confirmed] {color:var(--pp-success)}
 .pp-model-head [data-ack=pending],.pp-ack[data-ack=pending] {color:var(--pipa-waiting)}
 .pp-model-head [data-ack=blocked],.pp-ack[data-ack=blocked] {color:var(--error)}
-.pp-model-selection {overflow-wrap:anywhere}
 .pipa-model-popover {max-height:calc(100vh - 80px);overflow:auto}
 .pipa-model-catalog button strong {overflow-wrap:anywhere}
 .pipa-model-catalog button svg {margin-left:8px;color:var(--pipa-unread)}
 .pipa-model-open[data-ack=blocked] .pipa-model-dot {background:var(--error)}
 .pipa-model-open[data-ack=pending] .pipa-model-dot {background:var(--pipa-waiting)}
-.pipa-composer-box .pipa-composer-actions .pipa-model-open {max-width:min(13.5rem,42cqi)}
+.pipa-composer-box .pipa-composer-actions .pipa-model-open {max-width:min(18rem,51cqi)}
 .pp-activity-strip,.pp-ack {font-size:.78rem;color:var(--muted);margin:2px 4px 4px}
 .pp-ack,.pp-activity-strip .pipa-composer-activity {display:flex;align-items:center;gap:6px;overflow-wrap:anywhere}
 .pp-activity-strip .pipa-composer-activity::before {display:inline-block;content:'';border-radius:50%;background:var(--pipa-unread);width:6px;height:6px}
@@ -76,7 +75,7 @@
 @container pp-chat (max-width:530px){
   .pp-trace-hint {display:none}
   .pp-trace .pipa-audit-values {grid-template-columns:minmax(0,1fr)}
-  .pipa-composer-box .pipa-composer-actions .pipa-model-open {max-width:8rem}
+  .pipa-composer-box .pipa-composer-actions .pipa-model-open {max-width:13rem}
   .chat-heading {flex-wrap:wrap}
   .pipa-toolbar-item .pipa-toolbar-popup {max-width:65cqi}
   .pp-source .pipa-code-toolbar {font-size:.74rem}

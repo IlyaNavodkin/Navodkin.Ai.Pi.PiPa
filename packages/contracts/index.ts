@@ -141,6 +141,7 @@ export interface AgentDefinition {
 }
 
 export interface PiModel {
+  thinkingLevels?: (typeof PI_THINKING_LEVELS[number])[];
   id: string;
   name: string;
   thinking: boolean;

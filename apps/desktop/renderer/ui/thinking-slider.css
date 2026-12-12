@@ -1,0 +1,46 @@
+.pp-depth {min-width:0;display:grid;gap:12px;padding:3px 1px 5px}
+.pp-depth-head {display:grid;align-items:center;grid-template-columns:26px minmax(0,1fr) 26px;color:var(--muted);text-align:center}
+.pp-depth-head > svg {justify-self:center}
+.pp-depth-head strong {display:block;font-size:15px;line-height:1.4;color:var(--pp-blue);font-weight:750}
+.pp-depth-model {display:inline-flex;align-items:center;gap:3px;background:none;border:0;color:inherit;font-weight:600;cursor:pointer;max-width:100%;font-size:13px;padding:2px 6px;border-radius:6px}
+.pp-depth-model bdi {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pp-depth-model:hover {color:var(--text);background:var(--pp-fill)}
+.pp-depth-track {position:relative;height:30px;border-radius:20px;background:var(--pp-selected);box-shadow:inset 0 0 0 1px var(--pipa-popover-border)}
+.pp-depth-track[data-disabled=true] {opacity:.55}
+.pp-depth-fill {position:absolute;inset:0 auto 0 0;width:calc(16px + (100% - 32px) * var(--position-number));overflow:hidden;border-radius:inherit;background:#128af7}
+.pp-depth-fill::before {content:"";position:absolute;inset:0;opacity:var(--strength);background:linear-gradient(110deg,#1464ef 8%,#af79ff 42%,#7652ec 65%,#1464ef 92%);background-size:190% 100%;animation:pp-glimmer var(--period) ease-in-out infinite alternate}
+.pp-depth-fill i {position:absolute;width:3px;height:3px;border-radius:50%;background:white;box-shadow:0 0 6px 1px #fff9;animation:pp-starlight 2.4s ease-in-out infinite}
+.pp-depth-fill i:nth-child(3n) {width:8px;height:8px;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%)}
+.pp-depth-ticks,.pp-depth-thumb {position:absolute;inset:0 16px;display:flex;align-items:center;justify-content:space-between}
+.pp-depth-ticks i {width:5px;height:5px;margin-inline:-2.5px;border-radius:50%;background:var(--muted);opacity:.5}
+.pp-depth-thumb i {position:absolute;left:calc(100% * var(--position-number));width:32px;height:32px;margin-left:-16px;background:white;border-radius:50%;box-shadow:0 1px 5px #0003,0 0 0 1px #0001}
+.pp-depth-track input {position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;appearance:none;touch-action:pan-y}
+.pp-depth-track input::-webkit-slider-thumb {appearance:none;width:32px;height:32px;cursor:grab}
+.pp-depth-track input:disabled {cursor:default}
+.pp-depth-track:has(input:focus-visible) {outline:2px solid var(--focus-border);outline-offset:3px}
+@keyframes pp-glimmer {to {background-position:100% 50%}}
+@keyframes pp-starlight {0%,100% {opacity:.35;transform:scale(.6)} 50% {opacity:1;transform:scale(1.15)}}
+@media (prefers-reduced-motion:reduce) {
+  .pp-depth-fill::before,.pp-depth-fill i {animation:none}
+}
+.pipa-model-open small {flex:none;font-size:.92em;color:var(--muted)}
+.pipa-model-popover .chat-settings {background:transparent;width:100%;display:flex;flex-direction:column;gap:7px}
+.pipa-model-popover .pp-model-head {margin:0;justify-content:center}
+.pipa-model-popover .pp-model-head span {margin:0}
+.pipa-model-popover .chat-settings-summary {grid-template-columns:repeat(2,minmax(0,1fr));font-size:11px;background:var(--pp-fill);padding:7px 10px;border-radius:9px}
+.pipa-model-popover .chat-settings-actions {justify-content:space-between;align-items:center}
+.pipa-model-popover .chat-settings-actions .button-primary {border-radius:8px;padding-inline:14px}
+.pp-model-picker {min-width:0}
+.pp-model-picker .pipa-model-catalog {max-height:clamp(100px,18vh,210px)}
+.pp-model-picker .pipa-model-catalog button {border-radius:8px}
+.pp-model-picker .pipa-model-catalog button:focus-visible {outline-offset:-2px}
+/* Follow the composer when its tools wrap or a dock switches to compact mode. */
+@supports (bottom:anchor(top)) {
+  .pipa-model-open {anchor-name:--pp-model-trigger}
+  .pipa-model-popover {
+    position-anchor:--pp-model-trigger;
+    top:auto!important;
+    bottom:calc(anchor(top) + 8px);
+    max-height:calc(100vh - 150px);
+  }
+}

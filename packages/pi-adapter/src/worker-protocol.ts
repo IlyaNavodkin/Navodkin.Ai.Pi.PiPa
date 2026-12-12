@@ -96,6 +96,7 @@ export interface WorkerState {
 }
 
 export interface WorkerModel {
+  thinkingLevels?: string[];
   contextWindow?:number;
   vision?:boolean;
   provider: string;

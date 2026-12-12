@@ -44,11 +44,17 @@ const unavailable = async () => { throw new Error('В деморежиме де�
 const subscribe = () => () => {}
 const noop = async () => {}
 
-async function request({type, selection, token, conversationId, segments, mode, id, settings, expectedVersion, agentRevisionId}) {
+async function request({type, selection, token, conversationId, segments, mode, id, settings, model, thinking, expectedVersion, agentRevisionId}) {
   switch (type) {
     case 'snapshot': return {projects:[project], conversations:chats.slice(), turns, watermark:turns.length}
     case 'chat.history.page': return {kind:'chat_history_page', conversationId,
       turns:turns.filter(t => t.conversationId === conversationId), modeChanges:[]}
+    case 'conversation.config': {
+      const chat=chats.find(c=>c.id===conversationId)
+      if(!chat||(chat.config?.version??0)!==expectedVersion)return unavailable()
+      chat.config={model,thinking,version:expectedVersion+1}
+      return {...chat}
+    }
     case 'conversation.mode': {
       const chat = chats.find(c => c.id === conversationId)
       if (!chat) return unavailable()
@@ -83,7 +89,8 @@ async function request({type, selection, token, conversationId, segments, mode, 
     case 'chat.group.list': return {kind:'chat_groups',projectId:project.id,groups:[],placements:[]}
     case 'skill.list': return {kind:'skill_catalog',candidates:[],diagnostics:[],snapshots:[]}
     case 'mcp.list': return {kind:'mcp_catalog',tools:[]}
-    case 'pi.models.list': return {models:[{id:'demo/preview', name:'Демо · UI', thinking:true}]}
+    case 'pi.models.list': return {models:[{id:'demo/preview', name:'Демо · UI', thinking:true, thinkingLevels:['off','minimal','low','medium','high','xhigh','max']},
+      {id:'demo/quick', name:'Демо · Flash', thinking:false, thinkingLevels:['off']}]}
     case 'memory.preview': {
       if(selection.mode!=='delete-chat')return unavailable()
       const id=selection.chatIds[0]

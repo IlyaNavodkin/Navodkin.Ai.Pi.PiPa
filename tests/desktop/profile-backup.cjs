@@ -52,7 +52,10 @@ async function setModel(page) {
   await page.getByRole('button', { name: 'Модель и рассуждение', exact: true }).click();
   const form = page.getByRole('form', { name: 'Настройки модели чата', exact: true });
   await form.locator('[data-model-id='+JSON.stringify(chosenModel)+']').click();
-  await form.getByRole('combobox', { name: 'Глубина рассуждения чата', exact: true }).selectOption('low');
+  const depth = form.getByRole('slider', { name: 'Глубина рассуждения чата' });
+  await depth.press('Home');
+  for(let step=0;step<3;step++) await depth.press('ArrowRight');
+  assert.equal(await depth.getAttribute('data-level'),'low');
   await form.getByRole('button', { name: 'Сохранить настройки чата', exact: true }).click();
   await form.getByText('Ожидает применения перед следующим запросом Pi.', { exact: true }).waitFor();
 }

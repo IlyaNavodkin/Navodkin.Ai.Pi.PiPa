@@ -1,6 +1,7 @@
 import {configPhase,modelMatches} from './ui/chat-state'
+import { ThinkingSlider } from './ui/thinking-slider'
 import {Icon} from './ui/lucide'
-import { Button, NativeSelect,TextInput } from '@mantine/core'
+import { Button, TextInput } from '@mantine/core'
 import { useRef, useState, type FormEvent } from 'react'
 import { configurationNeedsChoice, PI_THINKING_LEVELS, type Conversation, type PiModel } from '../../../packages/contracts'
 import { chatMessages, type ChatMessages } from './chat-messages'
@@ -34,6 +35,11 @@ function displayPreference(preference: ModelPreference | undefined, models: read
   return thinking && thinking !== 'default' ? `${model} · ${labels.levels[thinking]}` : model
 }
 
+function levelsFor(model?:PiModel) {
+  return thinkingLevels.filter(level=>level==='default'||(model?.thinkingLevels
+    ? model.thinkingLevels.includes(level) : level==='off'||Boolean(model?.thinking)))
+}
+
 export function ChatSettings({ conversation, source, connected, busy }: ChatSettingsProps) {
   const { locale } = useInterfaceLocale()
   const labels = chatMessages[locale].settings
@@ -46,13 +52,16 @@ export function ChatSettings({ conversation, source, connected, busy }: ChatSett
   const [keyboard,setKeyboard]=useState(0)
   const catalog=useRef<HTMLDivElement>(null)
   const search=useRef<HTMLInputElement>(null)
+  const slider=useRef<HTMLInputElement>(null)
   const ru=locale==='ru'
   const phase=configPhase(conversation)
   const [error, setError] = useState<{ message?: string }>()
   const [saving, setSaving] = useState(false)
   const savingNow = useRef(false)
   const selectedModel = source.models.find(item => item.id === model)
-  const levelSupported = selectedModel?.thinking || thinking === 'default' || thinking === 'off'
+  const [catalogOpen,setCatalogOpen]=useState(!config)
+  const levels=levelsFor(selectedModel)
+  const levelSupported=levels.some(value=>value===thinking)
   const changed = !config || config.model !== model || config.thinking !== thinking
   const needsChoice = configurationNeedsChoice(conversation.configState)
   const canChange = connected && !busy && !saving && !conversation.runtimeBlocked
@@ -60,7 +69,7 @@ export function ChatSettings({ conversation, source, connected, busy }: ChatSett
   const applied = conversation.appliedConfig
   const restoreModel = applied && source.models.find(item => item.id === applied.model)
   const canRestore = canChange && needsChoice && restoreModel && applied &&
-    (restoreModel.thinking || applied.thinking === 'off' || applied.thinking === 'default')
+    levelsFor(restoreModel).some(level=>level===applied.thinking)
   const pending = config !== undefined && (applied?.version !== config.version || applied.model !== config.model
     || (config.thinking !== 'default' && applied.thinking !== config.thinking))
   const matches=modelMatches(source.models,query,model)
@@ -69,19 +78,14 @@ export function ChatSettings({ conversation, source, connected, busy }: ChatSett
   function choose(item:PiModel){
     if(saving||!connected)return
     setModel(item.id);setError(undefined)
-    if(!item.thinking)setThinking('default')
+    if(!levelsFor(item).some(value=>value===thinking))setThinking('default')
+    setCatalogOpen(false)
+    requestAnimationFrame(()=>slider.current?.focus({preventScroll:true}))
   }
   function focus(index:number){
     const next=Math.max(0,Math.min(visibleModels.length-1,index))
     setKeyboard(next);catalog.current?.querySelectorAll<HTMLButtonElement>('button[data-model-id]')[next]?.focus()
   }
-  const thinkingOptions = thinkingLevels.map(value => ({ value, label: labels.levels[value] }))
-  const allowedLevels = selectedModel?.thinking ? thinkingOptions : thinkingOptions.filter(item => item.value === 'default' || item.value === 'off')
-  const levelData = allowedLevels.some(item => item.value === thinking) ? allowedLevels : [
-    ...allowedLevels,
-    { value: thinking, label: `${thinkingOptions.find(item => item.value === thinking)?.label ?? thinking} · ${labels.levelUnavailable}`, disabled: true },
-  ]
-
   async function submitPreference(selection: ModelPreference, retry?: true) {
     if (savingNow.current) return
     savingNow.current = true
@@ -105,7 +109,12 @@ export function ChatSettings({ conversation, source, connected, busy }: ChatSett
 
   return (
     <form className="chat-settings" aria-label={labels.form} onSubmit={(event) => { void save(event) }}>
-      <header className="pp-model-head"><strong>{ru?'Модель и глубина':'Model & reasoning'}</strong>
+      <ThinkingSlider inputRef={slider} levels={levels} value={thinking} labels={labels}
+        modelName={selectedModel?.name??(model||(ru?'Выберите модель':'Choose a model'))}
+        expanded={catalogOpen} onToggle={()=>setCatalogOpen(open=>!open)}
+        disabled={!connected||saving||!selectedModel} onChange={setThinking}/>
+      {(config||applied||conversation.configState)&&<>
+      <header className="pp-model-head">
         <span data-ack={phase}>{phase==='confirmed'?(ru?'Подтверждено Pi':'Confirmed by Pi'):phase==='pending'?(ru?'Применяется':'Pending'):
           phase==='blocked'?(ru?'Проверьте настройки':'Check settings'):(ru?'По умолчанию':'Default')}</span>
       </header>
@@ -119,9 +128,12 @@ export function ChatSettings({ conversation, source, connected, busy }: ChatSett
           <dd>{applied ? displayPreference(applied, source.models, labels) : labels.checking}</dd>
         </div>
       </dl>
+      </>}
+      {!levelSupported&&<p role="alert" className="chat-settings-status error-text">{thinking} · {labels.levelUnavailable}</p>}
       {conversation.configState ? <p className={`chat-settings-status${needsChoice ? ' error-text' : ''}`} role={needsChoice ? 'alert' : 'status'}>
         {labels.configurationState[conversation.configState]}
       </p> : pending && <p className="chat-settings-status" role="status">{labels.pending}</p>}
+      {catalogOpen&&<div className="pp-model-picker">
       <TextInput size="xs" maxLength={100} spellCheck={false} label={locale==='ru'?'Поиск моделей':'Search models'}
         ref={search} autoFocus value={query} onChange={event=>{setQuery(event.currentTarget.value);setKeyboard(0);show(40)}}
         onKeyDown={event=>{
@@ -158,22 +170,8 @@ export function ChatSettings({ conversation, source, connected, busy }: ChatSett
           {!visibleModels.length&&query&&<p>{locale==='ru'?'Модели не найдены.':'No matching models.'}</p>}
           {model&&!selectedModel&&<p>{labels.modelUnavailable}: {model}</p>}
         </div>
-        <NativeSelect
-          label={labels.thinking}
-          size="xs"
-          data={levelData}
-          value={thinking}
-          disabled={!connected || saving || !selectedModel}
-          onChange={event => setThinking(event.currentTarget.value)}
-        />
       </div>
-      {selectedModel&&<p className="chat-settings-status pp-model-selection">
-        <strong>{ru?'Выбрано: ':'Selected: '}{selectedModel.name}</strong>{' · '}
-        {selectedModel.provider??selectedModel.id.split('/')[0]}
-        {selectedModel.contextWindow?(' · '+selectedModel.contextWindow.toLocaleString(locale)+(locale==='ru'?' контекст':' context')):''}
-        {' · '}{selectedModel.thinking?(locale==='ru'?'размышление':'reasoning'):(locale==='ru'?'без размышления':'no reasoning')}
-        {selectedModel.vision!==undefined&&(' · '+(selectedModel.vision?'Vision':locale==='ru'?'только текст':'text only'))}
-      </p>}
+      </div>}
       {source.loading && <p className="chat-settings-status" role="status">{labels.loading}</p>}
       {source.error && <p className="chat-settings-status error-text" role="alert">{source.error}</p>}
       {error && <p className="chat-settings-status error-text" role="alert">{error.message ?? labels.error}</p>}
@@ -182,18 +180,16 @@ export function ChatSettings({ conversation, source, connected, busy }: ChatSett
       )}
       {busy && <p className="chat-settings-status">{labels.busy}</p>}
       <div className="chat-settings-actions">
-        <Button
-          type="button" className="button button-small button-quiet" variant="default"
-          disabled={!connected || source.loading || saving} onClick={source.onRefresh}
-        >
-          {labels.refresh}
-        </Button>
+        <button type="button" className="dock-icon" title={labels.refresh} aria-label={labels.refresh}
+          disabled={!connected || source.loading || saving} onClick={source.onRefresh}>
+          <Icon name="refresh" size={15}/>
+        </button>
         {needsChoice && applied && <Button type="button" className="button button-small" variant="default" disabled={!canRestore}
           onClick={() => { void submitPreference(applied, config?.model === applied.model && config.thinking === applied.thinking ? true : undefined) }}>
           {labels.restoreConfirmed}
         </Button>}
-        <Button type="submit" className="button button-small button-primary" disabled={!canSave}>
-          {saving ? labels.saving : needsChoice && !changed ? labels.retryConfiguration : labels.save}
+        <Button type="submit" aria-label={saving ? labels.saving : needsChoice && !changed ? labels.retryConfiguration : labels.save} className="button button-small button-primary" disabled={!canSave}>
+          {saving ? labels.saving : needsChoice && !changed ? labels.retryConfiguration : ru?'Сохранить':'Save'}
         </Button>
       </div>
     </form>

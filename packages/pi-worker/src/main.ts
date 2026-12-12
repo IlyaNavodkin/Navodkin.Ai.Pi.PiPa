@@ -476,8 +476,10 @@ async function main():Promise<void>{
         }
         case "get_available_models":{
           if(!session)throw Error("Worker has no session.");
+          const {getSupportedThinkingLevels}=await import("@earendil-works/pi-ai");
           const available=await session.modelRuntime.getAvailable();
           const models:WorkerModel[]=available.map(m=>({provider:m.provider,id:m.id,name:m.name,reasoning:m.reasoning===true,
+            thinkingLevels:getSupportedThinkingLevels(m),
             ...(Number.isSafeInteger(m.contextWindow)&&m.contextWindow>0?{contextWindow:m.contextWindow}:{}),
             ...(Array.isArray(m.input)?{vision:m.input.includes("image")}:{})}));reply({models});break;
         }

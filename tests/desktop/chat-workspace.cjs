@@ -111,6 +111,21 @@ async function test(){
     await page.mouse.move(4,4)
     const noOverflow=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
     await noOverflow()
+    const selectedRow=page.locator('.pipa-session-row[data-selected=true]').first()
+    await selectedRow.hover()
+    const rowMetrics=await selectedRow.evaluate(async row=>{
+      await document.fonts.ready
+      const buttons=[...row.querySelectorAll(':scope > button')]
+      return {
+        family:getComputedStyle(buttons[0]).fontFamily,
+        loaded:[...document.fonts].some(font=>font.family.includes('Manrope')&&font.status==='loaded'),
+        separate:buttons[0].getBoundingClientRect().right<=buttons.at(-1).getBoundingClientRect().left,
+        background:getComputedStyle(buttons[0]).backgroundColor,
+      }
+    })
+    assert.match(rowMetrics.family,/Manrope/)
+    assert.ok(rowMetrics.loaded&&rowMetrics.separate)
+    assert.equal(rowMetrics.background,'rgba(0, 0, 0, 0)')
     await shot('light')
     await require('./shell-actions.cjs').theme(page,'dark')
     await page.locator('html[data-mantine-color-scheme=dark]').waitFor()
@@ -170,8 +185,18 @@ async function test(){
     await button('Открыть файл проекта').click()
     await page.locator('.project-file-preview pre').getByText('// newer file',{exact:true}).waitFor()
     assert.equal(await page.locator('.chat-file-content').textContent(),code)
+    await button('Модель и рассуждение').click()
+    const menu=page.locator('.pipa-model-popover')
+    await menu.waitFor()
     await size(700,740)
     await page.locator('.workspace[data-compact=true]').waitFor()
+    await page.waitForFunction(()=>{
+      const popup=document.querySelector('.pipa-model-popover').getBoundingClientRect()
+      const trigger=document.querySelector('.pipa-model-open').getBoundingClientRect()
+      return popup.top>=0&&popup.bottom<=trigger.top&&popup.left>=0&&popup.right<=innerWidth
+    })
+    await page.keyboard.press('Escape')
+    await menu.waitFor({state:'hidden'})
     await noOverflow()
     await shot('narrow')
     const open=button('Открыть файл проекта')

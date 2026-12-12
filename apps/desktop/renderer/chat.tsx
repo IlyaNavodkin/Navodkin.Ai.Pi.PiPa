@@ -624,7 +624,9 @@ export function Chat(props: ChatProps) {
                     for(const popup of e.currentTarget.form?.querySelectorAll('details.pipa-toolbar-item[open]')??[])popup.removeAttribute('open')
                     void toggleSettings()
                   }}>
-                  <span className="pipa-model-dot" data-confirmed={phase==='confirmed'}/><span>{model?.name??pickedModel??(locale==='ru'?'Автовыбор':'Automatic')}</span><Icon name="chevron-down" size={13}/>
+                  <span className="pipa-model-dot" data-confirmed={phase==='confirmed'}/><span>{model?.name??pickedModel??(locale==='ru'?'Автовыбор':'Automatic')}</span>
+                  <small>{labels.settings.levels[level as keyof typeof labels.settings.levels]??level}</small>
+                  <Icon name="chevron-down" size={13}/>
                 </button></Popover.Target>
                 <Popover.Dropdown className="pipa-model-popover">
                   {props.settings&&props.conversation&&(
@@ -640,8 +642,6 @@ export function Chat(props: ChatProps) {
                   )}
                 </Popover.Dropdown>
               </Popover>}
-              <button type="button" className="pipa-quiet-action" disabled={runtimeBlocked||!props.settings} aria-label={labels.settings.thinking}
-                onClick={()=>{void toggleSettings()}}><Icon name="chart" size={14}/>{labels.settings.levels[level as keyof typeof labels.settings.levels]??level}</button>
               <span className="pipa-composer-spacer"/>
               <details name="pipa-compose-tools" className="pipa-toolbar-item pipa-usage-menu">
                 <summary aria-label={locale==='ru'?'Контекст и токены':'Context and token usage'}>

@@ -125,7 +125,25 @@ async function main() {
 
     const form = await openSettings(page);
     await form.locator('[data-model-id='+JSON.stringify(alternate)+']').click();
-    await form.getByRole('combobox', { name: 'Глубина рассуждения чата' }).selectOption('low');
+    const depth = form.getByRole('slider', { name: 'Глубина рассуждения чата' });
+    const track = await depth.boundingBox();
+    await depth.click({position:{x:track.width-10,y:track.height/2}});
+    assert.equal(await depth.getAttribute('data-level'),'high');
+    const stars = form.locator('.pp-depth-fill i');
+    const peak = await stars.count();
+    assert.ok(peak > 0);
+    await page.emulateMedia({reducedMotion:'reduce'});
+    assert.equal(await form.locator('.pp-depth-fill').evaluate(el=>el.getAnimations({subtree:true}).length),0);
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    await depth.press('ArrowLeft');
+    assert.ok(await stars.count() < peak);
+    await depth.press('End');
+    assert.equal(await depth.getAttribute('data-level'),'high');
+    await form.locator('.pp-depth-head button.dock-icon').click();
+    assert.equal(await depth.getAttribute('data-level'),'default');
+    await depth.press('Home');
+    for(let step=0;step<3;step++) await depth.press('ArrowRight');
+    assert.equal(await depth.getAttribute('data-level'),'low');
     await form.getByRole('button', { name: 'Сохранить настройки чата', exact: true }).click();
     await page.locator('.pipa-model-open[data-ack=confirmed]').waitFor();
     await verifyApplied(page);

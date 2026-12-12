@@ -1,7 +1,7 @@
 import { mkdtemp, mkdir, open as openPath, realpath, rm, stat } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative } from "node:path";
-import type { PiModel } from "../../contracts/index.js";
+import { PI_THINKING_LEVELS, type PiModel } from "../../contracts/index.js";
 import { PiConfigurationError, PiWorkerRetirementError, findSessionFile, MAX_CLONED_TRANSCRIPT_BYTES,
   piChildEnvironment, preparePiSession, readAppliedConfiguration, requestedModel, transcriptDigest,
   verifyTranscriptCwd, type ConnectionOptions, type PiSession, type PiSessionConfiguration, type PiSessionOptions } from "./index.js";
@@ -166,6 +166,7 @@ export function createPiRuntime({ workerPath = join(__dirname, "../../pi-worker/
         if (!Array.isArray(available) || available.some(m=>typeof m?.provider!=="string"||!m.provider||m.provider.includes("/")||
             typeof m.id!=="string"||!m.id||typeof m.name!=="string"||typeof m.reasoning!=="boolean")) throw new PiConfigurationError("Некорректный список моделей SDK Pi.");
         return available.map(m=>({id:`${m.provider}/${m.id}`,name:m.name,thinking:m.reasoning,provider:m.provider,
+          ...(Array.isArray(m.thinkingLevels)?{thinkingLevels:PI_THINKING_LEVELS.filter(level=>m.thinkingLevels!.includes(level))}:{}),
           ...(typeof m.contextWindow==="number"&&Number.isSafeInteger(m.contextWindow)&&m.contextWindow>0&&m.contextWindow<=100_000_000?{contextWindow:m.contextWindow}:{}),
           ...(typeof m.vision==="boolean"?{vision:m.vision}:{})}));
       } finally {await session.close();}

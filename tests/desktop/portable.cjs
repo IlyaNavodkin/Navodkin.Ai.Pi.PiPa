@@ -124,7 +124,7 @@ async function main() {
     }, project);
     await page.getByRole('button', { name: 'Открыть папку' }).click();
     // Wait until project.create has finished selecting the workspace before navigating to Agents.
-    await page.locator('.titlebar bdi.workbench-crumb').filter({hasText:basename(project)}).waitFor();
+    await page.locator('.pp-island bdi.pp-island-screen').filter({hasText:basename(project)}).waitFor();
     await createChat(page);
     await openLocalPage(page, url);
     await send(page, initialPrompt);

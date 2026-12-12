@@ -156,6 +156,13 @@ async function main(){
     assert.ok(rows.some(item=>item.code==='BRW-323'))
     assert.equal(new Set(rows.map(item=>item.trace)).size,1)
     assert.match(rows[0].trace,/^[a-f0-9]{12}$/)
+    await page.getByRole('button',{name:'Настройки',exact:true}).click()
+    await page.getByRole('button',{name:'Журнал',exact:true}).click()
+    const table=page.locator('.pp-logs')
+    await table.locator('tr').filter({hasText:'BRW-322'}).first().waitFor()
+    assert.ok((await table.innerText()).includes('#'+rows[0].trace))
+    await page.getByText(/500 МБ/).waitFor()
+    await page.getByRole('button',{name:'Копировать',exact:true}).waitFor()
     assert.deepEqual(errors,[]);
     console.log('Verified shared and background screenshots, previews, PNG export and '+(images?'image':'text')+' delivery.');
     return;

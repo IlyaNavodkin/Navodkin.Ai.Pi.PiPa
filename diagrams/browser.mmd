@@ -1,0 +1,13 @@
+sequenceDiagram
+ participant A as Agent
+ participant G as Browser gateway
+ participant E as Electron page
+ participant H as Human
+ A->>G: snapshot(tab)
+ G->>E: inspect
+ G-->>A: documentId snapshotId refs
+ H->>E: navigate
+ E-->>G: invalidate document
+ A->>G: click(old ref)
+ G-->>A: stale_ref
+ A->>G: new snapshot

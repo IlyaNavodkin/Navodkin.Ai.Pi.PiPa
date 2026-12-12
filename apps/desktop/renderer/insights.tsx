@@ -1,0 +1,136 @@
+import {captureEnglish} from "../../../packages/contracts/capture-status"
+import {useEffect,useMemo,useState,type CSSProperties} from 'react'
+import type {Project} from '../../../packages/contracts'
+import {errors,isErrorCode,tokenTotal,type ErrorCode,type InsightsRequest,type LogPage,type TokenCounts,type UsageKey,type UsageReport,type UsageRequest} from '../../../packages/contracts/insights'
+import {useInterfaceLocale} from './locale-provider'
+import {Panel,Refresh,Segment,Surface} from './ui/surfaces'
+
+type View='usage'|'logs'
+const columns=['input','output','cacheRead','cacheWrite'] as const
+const round=(value:number)=>Math.round(value/1024/1024*100)/100
+const names={ru:['Ввод','Вывод','Чтение кэша','Запись в кэш'],en:['Input','Output','Cache read','Cache write']}
+const faultEnglish:Record<ErrorCode,string>={
+  ...captureEnglish,
+  'APP-001':'Request failed. Refresh the workspace.','APP-002':'Interface stopped. Restart the window and verify task state.',
+  'APP-003':'Notification delivery failed. Check OS permissions.','PI-101':'Model or turn failed. Check service and model.',
+  'PI-102':'Turn outcome unknown. Check for changes before retrying.','PI-103':'Configuration not applied. Check the confirmed settings.',
+  'TOOL-201':'Tool did not complete. Review the chat timeline.','BRW-301':'Browser call failed. Check the tab and refresh the snapshot.',
+  'BRW-302':'Browser action unconfirmed. Check the page. Do not retry automatically.','BRW-303':'Page did not load. Check address and network.',
+  'BRW-304':'Tab stopped unexpectedly. Reopen and verify the result.','BRW-305':'Page reported an error. Console text is not stored.',
+  'WF-401':'Workflow action failed. Check the graph and run.','WF-402':'Step outcome unknown. Verify effects in Recovery.',
+  'WF-403':'Revision or cursor mismatch. Review already executed actions before restarting.',
+  'FS-501':'Project operation failed. Verify the file location.','RV-601':'Rewind unconfirmed. Check files and request a new preview.',
+  'AG-701':'Agent operation failed. Check revision and permissions.','LOG-801':'Logs unavailable. Check storage space and permissions.',
+}
+const codes=Object.keys(errors).filter(isErrorCode)
+
+function Chart({report,interval}:{report:UsageReport;interval:UsageRequest['interval']}){
+  const {locale}=useInterfaceLocale(),ru=locale==='ru',fmt=new Intl.NumberFormat(locale)
+  const [active,pick]=useState(report.timeline.length-1)
+  const index=Math.min(active,report.timeline.length-1),point=report.timeline[index]
+  const max=Math.max(1,...report.timeline.map(tokenTotal))
+  const text=(p:typeof point)=>[p.date,fmt.format(tokenTotal(p)),...columns.map((k,i)=>names[locale][i]+': '+fmt.format(p[k]))].join(' · ')
+  return <>
+    <div className="pp-metrics">{columns.map((key,i)=><div key={key}><span>
+      <i aria-hidden="true" className="pp-mark" style={{'--swatch':`var(--${key})`} as CSSProperties}/>{names[locale][i]}
+    </span><strong>{fmt.format(report.total[key])}</strong></div>)}</div>
+    {tokenTotal(report.total)>0?<figure style={{margin:0}}>
+      <figcaption className="pp-chart-key"><span>{report.from} — {report.through} · UTC</span><span>{ru?'Пик':'Peak'} {fmt.format(max)}</span></figcaption>
+      <div className="pp-chart" role="group" aria-label={ru?'Токены по периодам. Перемещение стрелками.':'Tokens by period. Use arrow keys.'}>
+        <div className="pp-bars">{report.timeline.map((p,i)=>
+          <button type="button" key={p.date} tabIndex={i===index?0:-1} title={text(p)} aria-label={text(p)} aria-pressed={i===index}
+            ref={node=>{if(node&&i===report.timeline.length-1&&index===i&&node.parentElement?.parentElement){
+              const scroll=node.parentElement.parentElement;scroll.scrollLeft=scroll.scrollWidth
+            }}}
+            onMouseEnter={()=>pick(i)} onFocus={()=>pick(i)} onClick={()=>pick(i)} onKeyDown={e=>{
+              const to=e.key==='ArrowLeft'?i-1:e.key==='ArrowRight'?i+1:e.key==='Home'?0:e.key==='End'?report.timeline.length-1:-1
+              if(to>=0&&to<report.timeline.length){e.preventDefault();(e.currentTarget.parentElement?.children[to] as HTMLButtonElement)?.focus()}
+            }}>
+            {columns.map(k=><i key={k} style={{height:(p[k]/max*100)+'%',background:`var(--${k})`}}/>)}
+          </button>)}</div>
+      </div>
+      <div className="pp-chart-output"><strong>{interval==='week'?(ru?'Неделя с ':'Week of '):''}{point.date} · {fmt.format(tokenTotal(point))}</strong>
+        {columns.map((k,i)=><span key={k}>{names[locale][i]}: {fmt.format(point[k])}</span>)}</div>
+    </figure>:<p className="pp-empty">{ru?'За этот период нет показаний Pi SDK.':'No Pi SDK usage was recorded in this period.'}</p>}
+    <details><summary>{ru?'Значения по периодам':'Data by period'}</summary>
+      <div className="pp-table-scroll" tabIndex={0}><table className="pp-table">
+        <thead><tr><th>UTC</th>{names[locale].map(n=><th key={n}>{n}</th>)}<th>{ru?'Всего':'Total'}</th></tr></thead>
+        <tbody>{report.timeline.map(p=><tr key={p.date}><th scope="row">{p.date}</th><Counts value={p} locale={locale}/></tr>)}</tbody>
+      </table></div></details>
+  </>
+}
+function Counts({value,locale}:{value:TokenCounts;locale:string}){
+  return <>{columns.map(k=><td key={k}>{value[k].toLocaleString(locale)}</td>)}<td><strong>{tokenTotal(value).toLocaleString(locale)}</strong></td></>
+}
+
+export function Insights({screen,projects,connected}:{screen:View;projects:readonly Project[];connected:boolean}){
+  const {locale,text}=useInterfaceLocale(),ru=locale==='ru',usage=screen==='usage'
+  const [project,setProject]=useState(''),[days,setDays]=useState<UsageRequest['days']>(30)
+  const [interval,setInterval]=useState<UsageRequest['interval']>('day'),[group,setGroup]=useState<UsageKey>('model')
+  const [code,setCode]=useState<ErrorCode>(),[pages,setPages]=useState<number[]>([])
+  const [refresh,update]=useState(0),[offset,setOffset]=useState(0)
+  const [state,setState]=useState<{query:InsightsRequest;value?:UsageReport|LogPage;error?:boolean}>()
+  const query=useMemo<InsightsRequest>(()=>usage?
+    {type:'usage.report',projectId:project||undefined,days,group,interval,offset}:
+    {type:'logs.read',projectId:project||undefined,code,before:pages.at(-1)},[usage,project,days,group,interval,offset,code,pages,refresh,connected])
+  useEffect(()=>{
+    let live=true
+    if(connected)void window.piPa.request(query).then(value=>{
+      if(!('kind' in value)||value.kind!==(usage?'usage':'logs'))throw Error('unexpected reply')
+      if(live)setState({query,value:value as UsageReport|LogPage})
+    }).catch(()=>{if(live)setState({query,error:true})})
+    return ()=>{live=false}
+  },[query,connected,usage])
+  const busy=connected&&query!==state?.query,data=connected&&!busy?state?.value:undefined
+  const groups:readonly (readonly [UsageKey,string])[]=[['model',ru?'Модели':'Models'],['agent',ru?'Агенты':'Agents'],['workflow',ru?'Схемы':'Workflows'],['run',ru?'Запуски':'Runs']]
+  const nil:Record<UsageKey,string>=ru?{agent:'Без агента',workflow:'Вне воркфлоу',run:'Вне запуска',model:'Модель не указана'}:
+    {agent:'No agent',workflow:'Outside workflows',run:'Outside runs',model:'Unknown model'}
+  const reset=()=>{setOffset(0);setPages([])}
+  return <Surface kicker={usage?'Pi SDK · UTC':ru?'Локальный профиль':'Local profile'} title={text.sidebar.screens[screen]} busy={busy}
+    action={<Refresh label={ru?'Обновить':'Refresh'} busy={busy||!connected} onClick={()=>{reset();update(i=>i+1)}}/>}>
+    <div className="pp-toolbar">
+      <label className="pp-filter">{ru?'Проект':'Project'}
+        <select value={project} onChange={e=>{setProject(e.target.value);reset()}}><option value="">{ru?'Все проекты':'All projects'}</option>
+          {projects.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select></label>
+      {usage?<><label className="pp-filter">{ru?'Период':'Period'}<select value={days} onChange={e=>{setDays(Number(e.target.value) as UsageRequest['days']);reset()}}>
+        {[7,30,90,365].map(d=><option key={d} value={d}>{d} {ru?'дней':'days'}</option>)}</select></label>
+        <Segment<UsageRequest['interval']> label={ru?'Интервал':'Interval'} value={interval} onChange={setInterval}
+          choices={[['day',ru?'По дням':'Days'],['week',ru?'По неделям':'Weeks']]}/>
+      </>:<label className="pp-filter">{ru?'Код':'Code'}<select value={code??''} onChange={e=>{setCode(isErrorCode(e.target.value)?e.target.value:undefined);reset()}}>
+        <option value="">{ru?'Все события':'All events'}</option>{codes.map(c=><option key={c} value={c}>{c} · {ru?errors[c][1]:faultEnglish[c]}</option>)}
+      </select></label>}
+    </div>
+    {busy?<p role="status">{ru?'Читаю локальные данные…':'Reading local data…'}</p>:(!connected||state?.error)&&<p role="alert">
+      {ru?'Данные недоступны. Проверьте состояние ядра и обновите.':'Data unavailable. Check Core and refresh.'}</p>}
+    {data?.kind==='usage'&&<div className="pp-data">
+      <Panel title={(ru?'Всего токенов · ':'Total tokens · ')+tokenTotal(data.total).toLocaleString(locale)}>
+        <Chart key={interval+days+project} report={data} interval={interval}/>
+        <p className="pp-note">{ru?'Итого: ввод + вывод + чтение и запись кэша. Рассуждения уже входят в вывод. Это не стоимость. Неделя с понедельника, крайние периоды могут быть неполными.':
+          'Total = input + output + cache reads and writes. Reasoning is included in output. Not a cost estimate. Weeks start on Monday; edge periods can be partial.'}</p>
+        {tokenTotal(data.undated)>0&&<p className="pp-note">{ru?'До обновления, без достоверной даты (не в графике): ':'Legacy, undated (not in chart): '}{tokenTotal(data.undated).toLocaleString(locale)}</p>}
+      </Panel>
+      <Panel title={ru?'Распределение':'Breakdown'} action={<Segment<UsageKey> label={ru?'Группировка':'Group by'} choices={groups} value={group} onChange={g=>{setGroup(g);reset()}}/>}>
+        <div className="pp-table-scroll" tabIndex={0}><table className="pp-table">
+          <thead><tr><th>{groups.find(([g])=>g===group)?.[1]}</th>{names[locale].map(n=><th key={n}>{n}</th>)}<th>{ru?'Всего':'Total'}</th></tr></thead>
+          <tbody>{data.breakdown.map(item=><tr key={item.key??''}><th scope="row"><bdi>{item.name||item.key||nil[group]}</bdi>
+            {item.key&&item.name!==item.key&&<small>{item.key}</small>}</th><Counts value={item} locale={locale}/></tr>)}</tbody>
+        </table></div>
+        {(offset>0||data.more)&&<div className="pp-toolbar"><button type="button" className="pp-button" disabled={!offset} onClick={()=>setOffset(n=>n-50)}>{ru?'Назад':'Previous'}</button>
+          <span>{offset+1}–{offset+data.breakdown.length}</span><button type="button" className="pp-button" disabled={!data.more} onClick={()=>setOffset(n=>n+50)}>{ru?'Дальше':'Next'}</button></div>}
+      </Panel>
+    </div>}
+    {data?.kind==='logs'&&<Panel title={ru?'Ошибки и диагностика':'Errors and diagnostics'} action={<span className="pp-note">{round(data.bytes)} / {round(data.capacity)} MiB</span>}>
+      <p className="pp-note">{ru?'Только время и код события. Содержимое чатов, адреса, команды и токены здесь не сохраняются. Агентам с правом чтения в начале каждого хода доступны последние коды их проекта.':
+        'Only time and event codes. No chat content, URLs, commands or tokens. At each new prompt, agents with read permission get recent project codes.'}</p>
+      {data.degraded&&<p role="alert">LOG-801 · {ru?errors['LOG-801'][2]:faultEnglish['LOG-801']}</p>}
+      {data.entries.length?<div className="pp-table-scroll" tabIndex={0}><table className="pp-table pp-logs">
+        <thead><tr><th>{ru?'Время':'Time'}</th><th>{ru?'Код':'Code'}</th><th>{ru?'Что проверить':'What to check'}</th></tr></thead>
+        <tbody>{data.entries.map(row=><tr key={row.seq}><td>{new Date(row.at).toLocaleString(locale)}</td><td><code>{row.code}</code></td>
+          <td>{ru?<><strong>{errors[row.code][1]}</strong><br/>{errors[row.code][2]}</>:faultEnglish[row.code]}</td></tr>)}</tbody>
+      </table></div>:!data.degraded&&<p className="pp-empty">{ru?'По этому фильтру записей нет.':'No records match this filter.'}</p>}
+      {(pages.length>0||data.more)&&<div className="pp-toolbar"><button type="button" className="pp-button" disabled={!pages.length} onClick={()=>setPages(p=>p.slice(0,-1))}>{ru?'Новее':'Newer'}</button>
+        <button type="button" className="pp-button" disabled={!data.more} onClick={()=>setPages(p=>[...p,data.entries.at(-1)!.seq])}>{ru?'Старше':'Older'}</button></div>}
+      <details><summary>{ru?'Справочник кодов':'Error catalog'}</summary>{codes.map(k=><p key={k}><code>{k}</code> · {ru?errors[k].join(' · '):faultEnglish[k]}</p>)}</details>
+    </Panel>}
+  </Surface>
+}

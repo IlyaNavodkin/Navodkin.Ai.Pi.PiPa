@@ -1,0 +1,172 @@
+// Real Electron, isolated profile, project resources and loopback HTTP only.
+const assert=require('node:assert/strict')
+const {once}=require('node:events')
+const {createServer}=require('node:http')
+const {mkdtemp,mkdir,readFile,writeFile,rm}=require('node:fs/promises')
+const {tmpdir}=require('node:os')
+const {join,resolve}=require('node:path')
+const {setTimeout:delay}=require('node:timers/promises')
+const {_electron}=require('playwright-core')
+const repo=resolve(__dirname,'../..')
+const requests=[]
+const server=createServer((req,res)=>{
+  requests.push(req.url)
+  if(req.url==='/download')return res.writeHead(200,{'Content-Disposition':'attachment; filename="test.txt"','Content-Type':'text/plain'}).end('downloaded')
+  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'})
+  res.end('<!doctype html><meta name="viewport" content="width=device-width"><title>Site '+req.url+'</title><h1>alpha one</h1><p>alpha two</p><a href="/download">Download</a>')
+})
+let app,page,region,address,root
+const errors=[]
+const button=(name,where=region)=>where.getByRole('button',{name,exact:true})
+async function until(task,expected){
+  let actual
+  for(let n=0;n<100;n++){
+    actual=await task()
+    if(actual===expected)return
+    await delay(65)
+  }
+  assert.equal(actual,expected)
+}
+async function start(){
+  const env={...process.env,PI_OFFLINE:'1',PI_CODING_AGENT_DIR:join(root,'pi'),PIPA_PROFILE_DIR:join(root,'profile')}
+  app=await _electron.launch({executablePath:require('electron'),cwd:repo,args:[repo],env})
+  page=await app.firstWindow()
+  page.setDefaultTimeout(10000)
+  page.on('pageerror',error=>errors.push(error.message))
+  await app.evaluate(({BrowserWindow,dialog},paths)=>{
+    dialog.showOpenDialog=async(_win,options)=>({canceled:false,filePaths:[options?.filters?paths.html:paths.project]})
+    dialog.showSaveDialogSync=()=>paths.target
+    BrowserWindow.getAllWindows()[0].setSize(1380,900)
+  },{html:join(root,'project','my page.html'),project:join(root,'project'),target:join(root,'test.txt')})
+  region=page.getByRole('region',{name:'Общий браузер',exact:true})
+  address=region.getByRole('textbox',{name:'Адрес браузера',exact:true})
+}
+async function openBrowser(chat){
+  await page.getByRole('heading',{name:chat,exact:true}).waitFor()
+  if(!await region.isVisible())await button('Браузер',page.getByRole('group',{name:'Инструменты контекста'})).click()
+  await region.locator('.browser-tab[data-active]').waitFor()
+}
+async function visit(url,title){
+  await address.fill(url)
+  await address.press('Enter')
+  await button(title).waitFor()
+  await until(()=>region.locator('.browser-tab[data-active] .mantine-Button-label').textContent(),title)
+}
+async function native(js){
+  return app.evaluate(({BrowserWindow},js)=>{
+    const view=BrowserWindow.getAllWindows()[0].contentView.children.find(c=>c.webContents)
+    return view.webContents.executeJavaScript(js)
+  },js)
+}
+async function main(){
+  root=await mkdtemp(join(tmpdir(),'pipa-browser-workspace-'))
+  await mkdir(join(root,'project'))
+  await writeFile(join(root,'project','my page.html'),'<title>Project</title><script src="./page.js"></script>')
+  await writeFile(join(root,'project','page.js'),'document.title="Project loaded"')
+  server.listen(0,'127.0.0.1')
+  await once(server,'listening')
+  const host='127.0.0.1:'+server.address().port
+  await start()
+  await button('Открыть папку',page).click()
+  await button('Новый чат',page).click()
+  await openBrowser('Чат 1')
+  await visit(host+'/one','Site /one')
+  await native('const link=document.createElement("a");link.href="/link";link.target="_blank";document.body.append(link);link.click()')
+  await button('Site /link').waitFor()
+  await button('Закрыть вкладку «Site /link»').click()
+  await until(()=>address.inputValue(),'http://'+host+'/one')
+  await visit(host+'/two','Site /two')
+  await app.evaluate(({BrowserWindow})=>{
+    const wc=BrowserWindow.getAllWindows()[0].contentView.children.find(c=>c.webContents).webContents
+    wc.focus()
+    for(const type of ['keyDown','keyUp'])wc.sendInputEvent({type,keyCode:'F',modifiers:['control']})
+  })
+  const find=region.getByRole('textbox',{name:'Найти на странице'})
+  await find.fill('alpha')
+  await region.getByText('1 / 2',{exact:true}).waitFor()
+  await find.press('Enter')
+  await region.getByText('2 / 2',{exact:true}).waitFor()
+  await find.press('Escape')
+  await address.press('Control+h')
+  await until(()=>region.locator('.browser-visit').count(),3)
+  await button('Закрыть панель').click()
+  await button('Настройки страницы').click()
+  await button('Увеличить').click()
+  await button('110%').click()
+  await button('100%').waitFor()
+  const viewport=region.getByRole('combobox',{name:'Размер экрана'})
+  await viewport.selectOption('phone')
+  await until(()=>native('window.innerWidth'),390)
+  await until(()=>native('navigator.maxTouchPoints'),5)
+  await viewport.selectOption('tablet')
+  await until(()=>native('window.innerWidth'),768)
+  await viewport.selectOption('desktop')
+  await until(()=>native('window.innerWidth'),1280)
+  await viewport.selectOption('auto')
+  await native('localStorage.setItem("key","present")')
+  await button('Данные сайта').click()
+  await button('Удалить данные').click()
+  await region.getByText('Данные сайта удалены.').waitFor()
+  await until(()=>native('localStorage.getItem("key")'),null)
+  await native('document.querySelector("a").click()')
+  await region.getByText('Сохранено · test.txt').waitFor()
+  assert.equal(await readFile(join(root,'test.txt'),'utf8'),'downloaded')
+  await app.evaluate(({dialog})=>{dialog.showSaveDialogSync=()=>undefined})
+  await native('document.querySelector("a").click()')
+  await region.getByText('Загрузка отменена · test.txt').waitFor()
+  await until(()=>address.inputValue(),'http://'+host+'/two')
+  await address.press('Control+t')
+  await until(()=>address.inputValue(),'')
+  await button('Настройки страницы').click()
+  await button('HTML проекта').click()
+  await button('Project loaded').waitFor()
+  assert.match(await address.inputValue(),/^pipa-project:\/\/[^/]+\/my%20page.html$/)
+  await address.press('Control+w')
+  await until(()=>address.inputValue(),'http://'+host+'/two')
+  await address.press('Control+Shift+t')
+  await button('Project loaded').waitFor()
+  await address.press('Control+Shift+Tab')
+  await until(()=>address.inputValue(),'http://'+host+'/two')
+  await button('Новый чат',page).click()
+  await openBrowser('Чат 2')
+  await until(()=>address.inputValue(),'')
+  await visit(host+'/other','Site /other')
+  await address.press('Control+t')
+  await until(()=>address.inputValue(),'')
+  await visit(host+'/active','Site /active')
+  await app.close()
+  app=null
+  requests.length=0
+  await start()
+  await button('Чат 2',page).click()
+  await openBrowser('Чат 2')
+  await until(()=>address.inputValue(),'http://'+host+'/active')
+  await until(()=>requests.includes('/active'),true)
+  assert.ok(!requests.includes('/other'))
+  await button('Site /other').click()
+  await until(()=>requests.includes('/other'),true)
+  await button('Чат 1',page).click()
+  await openBrowser('Чат 1')
+  await until(()=>address.inputValue(),'http://'+host+'/two')
+  await until(()=>requests.includes('/two'),true)
+  assert.equal(await region.locator('.browser-tab').count(),2)
+  await address.press('Alt+ArrowLeft')
+  await until(()=>address.inputValue(),'http://'+host+'/one')
+  await button('Project loaded').click()
+  await until(()=>native('document.title'),'Project loaded')
+  await address.press('Control+h')
+  await button('Очистить список').click()
+  await until(()=>region.locator('.browser-visit').count(),0)
+  assert.deepEqual(errors,[])
+  console.log('PASS browser workspace: search, history, viewport, zoom, storage, download, HTML assets, reopen, per-chat restart and lazy tabs')
+}
+main().catch(async error=>{
+  console.error(error,errors)
+  if(page&&!page.isClosed())console.error((await page.locator('body').innerText()).slice(-900))
+  process.exitCode=1
+}).finally(async()=>{
+  if(app)await app.close()
+  server.close()
+  server.closeAllConnections()
+  if(root)await rm(root,{recursive:true,force:true,maxRetries:5,retryDelay:200})
+})

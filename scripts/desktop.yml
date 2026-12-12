@@ -1,0 +1,86 @@
+name: Pi Pa · native desktop
+'on':
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Native bundles to build
+        type: choice
+        options: [macos-linux, macos, linux, windows, all]
+        default: macos-linux
+        required: true
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+concurrency:
+  group: desktop-${{ github.workflow }}-${{ github.ref }}-${{ inputs.target || 'all' }}
+  cancel-in-progress: true
+jobs:
+  native:
+    name: ${{ matrix.os }} · native bundle
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: >-
+          ${{ fromJSON(
+            inputs.target == 'macos-linux' && '["macos-15","ubuntu-22.04"]' ||
+            inputs.target == 'macos' && '["macos-15"]' ||
+            inputs.target == 'linux' && '["ubuntu-22.04"]' ||
+            inputs.target == 'windows' && '["windows-2025"]' ||
+            '["windows-2025","macos-15","ubuntu-22.04"]') }}
+    env:
+      CI: 'true'
+      PIPA_EXPECTED_ARCH: ${{ matrix.os == 'macos-15' && 'arm64' || 'x64' }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Exact Node runtime
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+          architecture: ${{ env.PIPA_EXPECTED_ARCH }}
+      - run: node -e "require('node:assert/strict').equal(process.arch, process.env.PIPA_EXPECTED_ARCH)"
+      - run: npm run check:lock
+      - run: npm ci --ignore-scripts --no-fund --no-audit
+      - name: Install the locked Electron runtime, not a floating npx package
+        run: node node_modules/electron/install.js
+      - run: npm run typecheck
+      - if: runner.os == 'Windows'
+        run: npm run build:terminal
+      - if: runner.os == 'Windows'
+        run: npm run build:workflow-check
+      - name: IPC, SQLite, SDK-worker contract, workflow, rewind and packaging tests
+        run: npm run test:r9:core
+      - name: R10 capture and execution regression
+        run: npm run test:r10:core
+      - name: Real local browser bridge (named pipe or Unix socket)
+        run: npm run test:r10:ipc
+      - if: runner.os == 'Linux'
+        run: npm run test:offline
+      - if: runner.os == 'Windows'
+        run: npm test
+      - if: runner.os == 'Windows'
+        run: npm run test:rewind:windows
+      - name: Build archive and run extracted Electron with an isolated local provider
+        if: runner.os != 'Linux'
+        run: npm run bundle
+      - name: Build archive and run extracted Electron on Xvfb
+        if: runner.os == 'Linux'
+        run: xvfb-run -a -s "-screen 0 1920x1080x24" npm run bundle
+      - name: Keep only the tested archive, checksum and synthetic UI evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Pi-Pa-${{ matrix.os }}-${{ env.PIPA_EXPECTED_ARCH }}
+          path: |
+            artifacts/*.zip
+            artifacts/*.tar.gz
+            artifacts/*.sha256
+            artifacts/ui/*.png
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0

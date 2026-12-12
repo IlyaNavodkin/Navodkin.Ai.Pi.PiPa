@@ -1,0 +1,9 @@
+.project-diff { display: flex; flex-direction: column; min-width: 0; gap: .45rem; }
+.project-diff-controls { display: flex; flex: none; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .3rem; }
+.project-diff-controls [role=group] { display: flex; flex-wrap: wrap; gap: .25rem; }
+.project-diff [aria-pressed=true] { color: var(--accent); background: var(--surface-raised); }
+.project-diff > p { margin: .25rem 0; color: var(--muted); font-size: .82rem; }
+.project-diff-patch { margin: 0; padding: .4rem; overflow: auto; border: 1px solid var(--border); border-radius: .35rem; background: var(--background); font: .78rem/1.6 "Cascadia Mono", Consolas, monospace; }
+.project-diff-patch [data-tone=added] { color: var(--accent); background: var(--surface); }
+.project-diff-patch [data-tone=removed] { color: var(--error); background: var(--error-surface); }
+.project-diff-patch [data-tone=range] { color: var(--muted); }

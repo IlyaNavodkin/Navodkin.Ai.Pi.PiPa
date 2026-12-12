@@ -1,0 +1,10 @@
+.chat-group-toolbar { margin: .2rem 0 .25rem 1.25rem; }
+.chat-group-toolbar .button { font-size: .77rem; }
+.project-chat-row { display: flex; align-items: center; gap: .15rem; min-width: 0; }
+.project-chat-row > .chat-button { flex: 1 1 auto; }
+.project-chat-row .chat-group-heading { font-size: .84rem; font-weight: 650; }
+.project-chat-row .chat-group-icon { flex: 0 0 1.65rem; width: 1.65rem; padding: 0; color: var(--muted); border-color: transparent; }
+.chat-group-icon:hover:not(:disabled), .chat-group-icon:focus-visible { color: var(--text); }
+.project-chat-list .chat-group-members { margin-block: 0 .2rem; }
+.chat-group-form { display: grid; gap: .75rem; }
+.chat-group-form-actions { display: flex; justify-content: flex-end; gap: .4rem; flex-wrap: wrap; }

@@ -1,0 +1,12 @@
+flowchart TD
+ UI[React UI] --> API[Local API]
+ API --> CORE[Core application services]
+ CORE --> DB[(SQLite)]
+ CORE --> PI[Pi RPC adapter]
+ PI --> PROC[Pi process]
+ CORE --> WF[Workflow scheduler]
+ CORE --> BR[Browser gateway]
+ BR --> PW[Playwright CDP]
+ PW --> VIEW[Electron WebContentsView]
+ HUMAN[Human input] --> VIEW
+ CORE --> ART[Artifacts]

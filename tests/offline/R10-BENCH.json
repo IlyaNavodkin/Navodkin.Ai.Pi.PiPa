@@ -1,0 +1,18 @@
+{
+  "node": "v24.24.0",
+  "platform": "linux",
+  "rawMetadata": 144,
+  "R9_neighborRows": 96,
+  "R10_rows": 1,
+  "projection": {
+    "runs": 120,
+    "p50ms": 0.0174,
+    "p95ms": 0.1865
+  },
+  "oneMask1200x900": {
+    "runs": 120,
+    "p50ms": 0.3746,
+    "p95ms": 15.378
+  },
+  "excludes": "rendering, IPC, capture, PNG, database, network"
+}

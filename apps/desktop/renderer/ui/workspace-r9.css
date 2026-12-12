@@ -1,0 +1,91 @@
+/* Extend the Orca-adapted tokens. Compact by default, no motion required. */
+:root {--pp-success:#5ad5ab;--pp-string:#94dab1;--pp-keyword:#c9adff;--pp-numeric:#eeb874}
+:root[data-mantine-color-scheme=light] {--pp-success:#006852;--pp-string:#176c45;--pp-keyword:#6a3ba5;--pp-numeric:#994405}
+.main {container:pp-chat / inline-size}
+.chat-heading {gap:10px}
+.chat-heading .project-path {max-width:42cqi;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.chat-heading-status {flex-wrap:wrap}
+.main :where(button,summary,textarea,input,pre,select):focus-visible,.project-files :focus-visible {outline:2px solid var(--pipa-unread);outline-offset:2px}
+.pp-model-head,.pp-activity-strip {display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:space-between}
+.pp-model-head {font-size:.88rem;margin-block:2px 8px}
+.pp-model-head span,.pp-model-count {font-size:.75rem;color:var(--muted);margin:4px 0}
+.pp-model-head [data-ack=confirmed] {color:var(--pp-success)}
+.pp-model-head [data-ack=pending],.pp-ack[data-ack=pending] {color:var(--pipa-waiting)}
+.pp-model-head [data-ack=blocked],.pp-ack[data-ack=blocked] {color:var(--error)}
+.pp-model-selection {overflow-wrap:anywhere}
+.pipa-model-popover {max-height:calc(100vh - 80px);overflow:auto}
+.pipa-model-catalog button strong {overflow-wrap:anywhere}
+.pipa-model-catalog button svg {margin-left:8px;color:var(--pipa-unread)}
+.pipa-model-open[data-ack=blocked] .pipa-model-dot {background:var(--error)}
+.pipa-model-open[data-ack=pending] .pipa-model-dot {background:var(--pipa-waiting)}
+.pipa-composer-box .pipa-composer-actions .pipa-model-open {max-width:min(13.5rem,42cqi)}
+.pp-activity-strip,.pp-ack {font-size:.78rem;color:var(--muted);margin:2px 4px 4px}
+.pp-ack,.pp-activity-strip .pipa-composer-activity {display:flex;align-items:center;gap:6px;overflow-wrap:anywhere}
+.pp-activity-strip .pipa-composer-activity::before {display:inline-block;content:'';border-radius:50%;background:var(--pipa-unread);width:6px;height:6px}
+.pipa-feed-detail[open] summary span svg {transform:none}
+.pipa-feed-detail summary span svg,.pp-turn-cost summary svg {vertical-align:middle;margin-inline-end:4px;color:var(--muted)}
+.pipa-answer-stream .message-body {line-height:1.63}
+.pp-trace {min-width:0}
+.pp-trace .pipa-feed-detail {background:transparent;border-color:transparent}
+.pp-trace .pipa-feed-detail[open] {background:var(--surface);border-color:var(--border)}
+.pp-trace summary:hover,.pp-turn-cost summary:hover {background:var(--pipa-row-hover);border-radius:6px}
+.pp-trace summary strong {font-weight:550}
+.pp-trace summary code {font: .78rem var(--pipa-mono);color:var(--muted)}
+.pp-trace .pp-trace-hint {font-size:.775rem;color:var(--muted)}
+.pp-trace[data-result=failed] summary small {color:var(--error)}
+.pp-trace[data-result=running] summary small {color:var(--pipa-unread)}
+.pp-trace[data-result=unknown] summary small {color:var(--pipa-waiting)}
+.pp-trace[data-result=succeeded] summary small {color:var(--pp-success)}
+.pp-trace .pipa-audit-values section {padding:9px 10px}
+.pp-trace .pipa-audit-values section pre {max-height:16rem;overflow:auto}
+.pp-child-entry {margin:.3rem 0 0 .6rem;display:inline-flex;gap:5px;align-items:center;flex-wrap:wrap;color:var(--pipa-unread);padding:.42rem .6rem;border:1px solid var(--pipa-popover-border);border-radius:8px;max-width:95%;overflow-wrap:anywhere}
+.pp-turn-cost {color:var(--muted);font-size:.75rem;line-height:1.5;min-width:0}
+.pp-turn-cost summary {cursor:pointer;list-style:none;padding:4px 8px}
+.pp-turn-cost summary svg:last-child {margin-left:5px}
+.pp-turn-cost[open] summary svg:last-child {transform:rotate(90deg)}
+.pp-turn-cost p {margin:0 8px 2px;overflow-wrap:anywhere}
+.pp-source {overflow:hidden;border-radius:var(--pipa-radius);background:var(--surface);border:1px solid var(--border)}
+.pp-source .pipa-code-toolbar {font-size:.77rem;padding:5px 8px;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--border)}
+.pp-source .pipa-code-toolbar button {font-size:inherit}
+.pp-source .pipa-code-toolbar .pipa-code-language {display:flex;gap:6px;align-items:center;margin-inline-end:auto}
+.pp-source :is(pre,code) {font: .82rem/1.58 var(--pipa-mono);tab-size:2}
+.pp-source pre {max-height:23rem;white-space:pre;overflow:auto;padding:12px 15px;margin:0}
+.pp-source[data-wrap=true] :is(pre,code),.project-file-preview[data-wrap=true] pre {white-space:pre-wrap;overflow-wrap:anywhere}
+.pp-source[data-large=true] pre {max-height:min(71vh,70rem)}
+.pp-source [data-type=keyword] {color:var(--pp-keyword)}
+.pp-source [data-type=string] {color:var(--pp-string)}
+.pp-source [data-type=number] {color:var(--pp-numeric)}
+.pp-source [data-type=comment] {color:var(--muted)}
+.pp-file-find {display:flex;gap:6px;align-items:center;color:var(--muted);padding:6px 8px;margin:6px 0 0;background:var(--surface);border-radius:7px;border:1px solid var(--border)}
+.pp-file-find input {font:inherit;font-size:.8rem;background:none;border:0;padding:1px;color:var(--text);width:100%;min-width:0}
+.pp-file-find input:focus {outline:0}
+.pp-file-find:focus-within {border-color:var(--focus-border)}
+.project-files-heading {flex-wrap:wrap}
+.project-files-entry-icon {display:inline-flex;gap:2px;align-items:center}
+.project-files-entry-icon svg {color:var(--muted)}
+.project-file-preview figcaption>.project-files-actions {align-items:center;flex-wrap:wrap;max-width:100%;width:100%;color:var(--muted)}
+.project-file-preview figcaption>.project-files-actions small {margin-right:auto}
+.project-file-preview {max-height:63%;border-radius:9px}
+.project-file-preview pre {font-family:var(--pipa-mono);padding:9px 12px}
+.pipa-session-sidebar .pipa-sidebar-foot {max-height:46%;overflow-y:auto;flex-shrink:0}
+.workflow-runs-screen {container:pp-runs / inline-size}
+.pp-run-facts {display:flex;align-items:center;gap:10px 18px;flex-wrap:wrap;padding:12px 14px;background:var(--surface);border:1px solid var(--border);border-radius:10px}
+.pp-run-facts span,.pp-run-age {display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:.79rem;font-variant-numeric:tabular-nums}
+.pp-run-age {margin-top:5px;flex-wrap:wrap}
+.pp-run-facts bdi {overflow-wrap:anywhere}
+.workflow-steps li[data-state] {border-inline-start-width:3px;border-radius:8px;scroll-margin-top:10px}
+.workflow-steps li[data-state]:focus {outline:2px solid var(--pipa-unread);outline-offset:1px}
+.workflow-steps li[data-state=running] {border-inline-start-color:var(--pipa-unread)}
+.workflow-steps li[data-state=waiting_approval] {border-inline-start-color:var(--pipa-waiting)}
+.workflow-steps li[data-state=succeeded] {border-inline-start-color:var(--pp-success)}
+.workflow-steps li:is([data-state=failed],[data-state=interrupted]) {border-inline-start-color:var(--error)}
+@container pp-chat (max-width:530px){
+  .pp-trace-hint {display:none}
+  .pp-trace .pipa-audit-values {grid-template-columns:minmax(0,1fr)}
+  .pipa-composer-box .pipa-composer-actions .pipa-model-open {max-width:8rem}
+  .chat-heading {flex-wrap:wrap}
+  .pipa-toolbar-item .pipa-toolbar-popup {max-width:65cqi}
+  .pp-source .pipa-code-toolbar {font-size:.74rem}
+}
+@container pp-runs (max-width:690px){.workflow-runs-grid {grid-template-columns:minmax(0,1fr)}.workflow-runs-grid>.wf-library-list {max-height:180px;overflow:auto}}
+@media (prefers-reduced-motion:reduce){.pipa-orchestrated *,.pipa-composer-box * {animation:none!important;transition:none!important}}

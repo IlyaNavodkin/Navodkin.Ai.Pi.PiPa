@@ -1,0 +1,8 @@
+'use strict';
+const key=location.hash.slice(1), $=id=>document.getElementById(id);let busy=false;
+async function api(action){const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-Pi-Pa-Key':key},body:JSON.stringify(action)});if(!r.ok)throw Error(r.status===403?'Нужна полная локальная ссылка из терминала.':await r.text());return r.json()}
+function elem(tag,text){const el=document.createElement(tag);if(text)el.textContent=text;return el}
+function lock(value){busy=value;for(const b of document.querySelectorAll('button'))b.disabled=value}
+async function refresh(){const {chats}=await api({action:'list'});$('chats').replaceChildren();$('count').textContent=String(chats.length);for(const chat of chats){const row=elem('article');row.className='row';const info=elem('div'),selection=elem('div');selection.className='switch';selection.setAttribute('role','group');selection.setAttribute('aria-label','Режим '+chat.title);info.append(elem('h3',chat.title),elem('small',chat.mode==='ask'?'Ask · Только чтение и вопросы, без изменений и команд.':'Work · Чат может менять файлы и запускать команды.'));for(const mode of ['work','ask']){const b=elem('button',mode==='ask'?'Ask':'Work');b.setAttribute('aria-pressed',String(mode===chat.mode));b.onclick=()=>{if(mode!==chat.mode)run({action:'mode',id:chat.id,version:chat.modeVersion,mode})};selection.append(b)}row.append(info,selection);$('chats').append(row)}}
+async function run(action){if(busy)return;lock(true);try{if(action)await api(action);await refresh();$('status').textContent=action?'Сохранено в рабочей области.':'Список актуален.'}catch(e){$('status').textContent=e.message}finally{lock(false)}}
+$('new').onclick=()=>run({action:'new'});$('reload').onclick=()=>run();run();

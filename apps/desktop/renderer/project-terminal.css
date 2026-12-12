@@ -1,0 +1,9 @@
+.project-terminal { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: .55rem; min-height: 0; min-width: 0; overflow: hidden; }
+.project-terminal-controls { display: grid; gap: .35rem; min-width: 0; }
+.project-terminal-controls h3, .project-terminal-controls p { margin: 0; overflow-wrap: anywhere; }
+.project-terminal-controls h3 { font-size: .92rem; }
+.project-terminal-status, .project-terminal-hint { color: var(--muted); font-size: .8rem; }
+.project-terminal-actions { display: flex; flex-wrap: wrap; gap: .35rem; }
+.project-terminal-actions:empty { display: none; }
+.project-terminal-host { min-height: 0; min-width: 0; padding: .3rem; overflow: hidden; border: 1px solid var(--border); border-radius: .35rem; background: var(--background); }
+.project-terminal-host:focus-within { border-color: var(--accent); }

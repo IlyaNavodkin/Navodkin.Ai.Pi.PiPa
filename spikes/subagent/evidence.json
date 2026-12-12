@@ -1,0 +1,263 @@
+{
+  "node": "v22.23.1",
+  "pi": "1.9.0",
+  "provider": "loopback fixture",
+  "modelRequests": [
+    {
+      "role": "parent",
+      "tools": [
+        "read"
+      ]
+    },
+    {
+      "role": "child",
+      "tools": []
+    },
+    {
+      "role": "child after denied read",
+      "tools": []
+    },
+    {
+      "role": "child before abort",
+      "tools": []
+    }
+  ],
+  "transcript": {
+    "parentsAndChildrenDistinct": true,
+    "cwd": [
+      "project",
+      "project/child"
+    ]
+  },
+  "rejectedTool": "Tool read not found",
+  "trace": [
+    {
+      "seq": 1,
+      "role": "parent",
+      "event": "spawn",
+      "entry": "rpc-entry.js",
+      "cwd": "project",
+      "toolFlag": "--tools read",
+      "safeFlags": [
+        "--offline",
+        "--no-extensions",
+        "--no-mcp",
+        "--no-skills",
+        "--no-prompt-templates",
+        "--no-themes",
+        "--no-context-files",
+        "--no-approve"
+      ]
+    },
+    {
+      "seq": 2,
+      "role": "parent",
+      "event": "request",
+      "op": "get_state",
+      "id": 1
+    },
+    {
+      "seq": 3,
+      "role": "parent",
+      "event": "response",
+      "op": "get_state",
+      "id": 1,
+      "success": true
+    },
+    {
+      "seq": 4,
+      "role": "parent",
+      "event": "request",
+      "op": "get_available_models",
+      "id": 2
+    },
+    {
+      "seq": 5,
+      "role": "parent",
+      "event": "response",
+      "op": "get_available_models",
+      "id": 2,
+      "success": true
+    },
+    {
+      "seq": 6,
+      "role": "child",
+      "event": "spawn",
+      "entry": "rpc-entry.js",
+      "cwd": "project/child",
+      "toolFlag": "--no-tools",
+      "safeFlags": [
+        "--offline",
+        "--no-extensions",
+        "--no-mcp",
+        "--no-skills",
+        "--no-prompt-templates",
+        "--no-themes",
+        "--no-context-files",
+        "--no-approve"
+      ]
+    },
+    {
+      "seq": 7,
+      "role": "child",
+      "event": "request",
+      "op": "get_state",
+      "id": 1
+    },
+    {
+      "seq": 8,
+      "role": "child",
+      "event": "response",
+      "op": "get_state",
+      "id": 1,
+      "success": true
+    },
+    {
+      "seq": 9,
+      "role": "child",
+      "event": "request",
+      "op": "get_available_models",
+      "id": 2
+    },
+    {
+      "seq": 10,
+      "role": "child",
+      "event": "response",
+      "op": "get_available_models",
+      "id": 2,
+      "success": true
+    },
+    {
+      "seq": 11,
+      "role": "parent",
+      "event": "request",
+      "op": "prompt",
+      "id": 3
+    },
+    {
+      "seq": 12,
+      "role": "parent",
+      "event": "response",
+      "op": "prompt",
+      "id": 3,
+      "success": true,
+      "disposition": "started"
+    },
+    {
+      "seq": 13,
+      "role": "parent",
+      "event": "agent_start"
+    },
+    {
+      "seq": 14,
+      "role": "child",
+      "event": "request",
+      "op": "prompt",
+      "id": 3
+    },
+    {
+      "seq": 15,
+      "role": "child",
+      "event": "response",
+      "op": "prompt",
+      "id": 3,
+      "success": true,
+      "disposition": "started"
+    },
+    {
+      "seq": 16,
+      "role": "child",
+      "event": "agent_start"
+    },
+    {
+      "seq": 17,
+      "role": "child",
+      "event": "tool_execution_end",
+      "tool": "read",
+      "isError": true
+    },
+    {
+      "seq": 18,
+      "role": "child",
+      "event": "agent_end"
+    },
+    {
+      "seq": 19,
+      "role": "child",
+      "event": "agent_settled",
+      "aborted": false
+    },
+    {
+      "seq": 20,
+      "role": "child",
+      "event": "request",
+      "op": "prompt",
+      "id": 4
+    },
+    {
+      "seq": 21,
+      "role": "child",
+      "event": "response",
+      "op": "prompt",
+      "id": 4,
+      "success": true,
+      "disposition": "started"
+    },
+    {
+      "seq": 22,
+      "role": "child",
+      "event": "agent_start"
+    },
+    {
+      "seq": 23,
+      "role": "child",
+      "event": "request",
+      "op": "abort",
+      "id": 5
+    },
+    {
+      "seq": 24,
+      "role": "child",
+      "event": "agent_end"
+    },
+    {
+      "seq": 25,
+      "role": "child",
+      "event": "agent_settled",
+      "aborted": true
+    },
+    {
+      "seq": 26,
+      "role": "child",
+      "event": "response",
+      "op": "abort",
+      "id": 5,
+      "success": true
+    },
+    {
+      "seq": 27,
+      "role": "child",
+      "event": "exit",
+      "code": 0,
+      "signal": null
+    },
+    {
+      "seq": 28,
+      "role": "parent",
+      "event": "agent_end"
+    },
+    {
+      "seq": 29,
+      "role": "parent",
+      "event": "agent_settled",
+      "aborted": false
+    },
+    {
+      "seq": 30,
+      "role": "parent",
+      "event": "exit",
+      "code": 0,
+      "signal": null
+    }
+  ]
+}

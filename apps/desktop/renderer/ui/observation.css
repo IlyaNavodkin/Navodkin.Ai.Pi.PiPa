@@ -1,0 +1,35 @@
+/* One compact, keyboard-operable run index. Uses the same Orca-derived palette as Pi Pa. */
+.pp-thinking {min-width:0;max-width:100%;color:var(--muted);font-size:var(--pipa-caption)}
+.pp-thinking button {display:flex;align-items:center;width:100%;gap:7px;min-height:32px;padding:5px 8px;border:0;border-radius:var(--pipa-radius-md);background:transparent;color:inherit;font:inherit;text-align:start;cursor:pointer}
+.pp-thinking button:hover {background:var(--pipa-row-hover)}
+.pp-thinking button:focus-visible,.pp-thinking-text:focus-visible {outline:2px solid var(--pipa-unread);outline-offset:1px}
+.pp-thinking strong {font-weight:550;flex-shrink:0;color:var(--text)}
+.pp-thinking[data-live=true] strong {color:var(--accent)}
+.pp-thinking button>span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pp-thinking small {display:block;font:inherit;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pp-thinking-text {margin:2px 6px 9px 14px;padding:2px 12px;max-height:14rem;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;border-inline-start:2px solid var(--pipa-popover-border);user-select:text}
+.pp-thinking-text small {margin-top:6px;white-space:normal}
+.pp-progress {font-size:var(--pipa-caption);min-inline-size:0;color:var(--muted);max-width:100%;line-height:1.55}
+.pp-progress summary {display:flex;align-items:center;gap:8px;list-style:none;padding:7px 9px;border-radius:var(--pipa-radius-md);cursor:pointer;flex-wrap:wrap}
+.pp-progress summary::-webkit-details-marker {display:none}
+.pp-progress summary:hover,.pp-progress[open] summary {background:var(--pipa-row-hover)}
+.pp-progress summary:focus-visible {outline:2px solid var(--pipa-unread);outline-offset:1px}
+.pp-progress strong {font-weight:550;color:var(--text);font-size:inherit}
+.pp-progress-dot {width:6px;height:6px;border-radius:50%;background:var(--pipa-done)}
+.pp-progress[data-live=true] .pp-progress-dot {background:var(--pipa-unread);box-shadow:0 0 0 3px color-mix(in srgb,var(--pipa-unread) 14%,transparent)}
+.pp-progress[data-status=failed] .pp-progress-dot {background:var(--error)}
+.pp-progress-chevron {font-size:1.15rem;line-height:1;transform-origin:center}
+.pp-progress[open] .pp-progress-chevron {transform:rotate(90deg)}
+.pp-progress-body {border-left:1px solid var(--pipa-popover-border);margin:7px 0 8px 11px;padding:2px 9px 5px 14px;min-width:0}
+.pp-progress-body p {margin:0 0 6px}
+.pp-progress-body ol {display:grid;list-style:none;gap:4px;padding:0;max-height:14rem;overflow:auto;overscroll-behavior:contain;margin:0 0 10px}
+.pp-progress-body li {display:grid;grid-template-columns:max-content minmax(0,1fr) max-content;gap:10px;font-variant-numeric:tabular-nums;align-items:baseline}
+.pp-progress-body li span {color:var(--text);overflow-wrap:anywhere}
+.pp-progress-body small {font-size:inherit}
+.pp-progress-body dl {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(99px,100%),1fr));gap:7px;margin:6px 0 0}
+.pp-progress-body dl>div {padding:6px 9px;border:1px solid var(--border);border-radius:8px;background:var(--surface)}
+.pp-progress-body dd {margin:0;font-size:.95rem;font-weight:550;font-variant-numeric:tabular-nums;color:var(--text);overflow-wrap:anywhere}
+.pp-capture-action {font-size:var(--pipa-caption);margin:4px 0 8px;padding:7px 11px;line-height:1.52;color:var(--error);background:var(--error-surface);border-radius:8px;overflow-wrap:anywhere}
+.pp-trace .pipa-feed-detail summary {min-height:32px}
+.pp-trace .pipa-feed-detail summary>span {min-inline-size:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp-trace .pipa-feed-detail summary small {flex-shrink:0}

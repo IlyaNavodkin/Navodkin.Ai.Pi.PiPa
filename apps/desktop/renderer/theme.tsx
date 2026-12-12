@@ -1,0 +1,36 @@
+import { Button, localStorageColorSchemeManager, useComputedColorScheme, useMantineColorScheme } from '@mantine/core'
+import { useInterfaceLocale } from './locale-provider'
+
+export const colorSchemeManager = localStorageColorSchemeManager({ key: 'pipa-color-scheme' })
+
+export function setInitialColorScheme(): void {
+  const saved = colorSchemeManager.get('auto')
+  const system = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+  document.documentElement.dataset.mantineColorScheme = saved === 'auto' ? system : saved
+}
+
+export function ThemeSwitch() {
+  const { text: { theme: labels } } = useInterfaceLocale()
+  const colorScheme = useComputedColorScheme('light', { getInitialValueInEffect: false })
+  const { setColorScheme } = useMantineColorScheme({ keepTransitions: true })
+  return (
+    <div className="theme-switch" role="group" aria-label={labels.group}>
+      <Button
+        className="button button-small button-quiet theme-button"
+        variant="default"
+        aria-pressed={colorScheme === 'light'}
+        onClick={() => setColorScheme('light')}
+      >
+        {labels.light}
+      </Button>
+      <Button
+        className="button button-small button-quiet theme-button"
+        variant="default"
+        aria-pressed={colorScheme === 'dark'}
+        onClick={() => setColorScheme('dark')}
+      >
+        {labels.dark}
+      </Button>
+    </div>
+  )
+}

@@ -1,0 +1,10 @@
+.project-worktree-modal { background: var(--surface); color: var(--text); }
+.project-worktree-dialog { display: grid; gap: .75rem; }
+.project-worktree-dialog p, .project-worktree-dialog dl { margin: 0; }
+.project-worktree-dialog dt { color: var(--muted); font-size: .84rem; }
+.project-worktree-dialog dd { margin: 0 0 .45rem; }
+.project-worktree-dialog dd, .project-worktree-dialog code { overflow-wrap: anywhere; }
+.project-worktree-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: .45rem; }
+.project-worktree-history { display: grid; gap: .5rem; padding: 0; margin: 0; list-style: none; }
+.project-worktree-history li { display: grid; justify-items: start; gap: .25rem; padding: .5rem .65rem; border: 1px solid var(--border); border-radius: .35rem; }
+.project-worktree-recovery { display: grid; justify-items: start; gap: .35rem; }

@@ -1,0 +1,21 @@
+.artifact-capture { flex: none; padding: .4rem .5rem; border-top: 1px solid var(--border); }
+.artifact-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem; min-width: 0; }
+.artifact-dialog-actions { justify-content: flex-end; }
+.artifact-dialog, .artifact-history, .artifact-details { display: grid; align-content: start; gap: .55rem; min-width: 0; }
+.artifact-dialog p, .artifact-history p, .artifact-details p { margin: 0; overflow-wrap: anywhere; }
+.artifact-notice { color: var(--muted); font-size: .8rem; }
+.artifact-fields { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .3rem .6rem; margin: 0; font-size: .8rem; }
+.artifact-fields dt { color: var(--muted); }
+.artifact-fields dd { margin: 0; overflow-wrap: anywhere; }
+.artifact-fields code { font: .78rem "Cascadia Mono", Consolas, monospace; }
+.artifact-code { max-height: 35vh; margin: 0; padding: .55rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--background); border: 1px solid var(--border); border-radius: .35rem; font: .78rem/1.6 "Cascadia Mono", Consolas, monospace; }
+.artifact-history-heading { display: flex; align-items: center; justify-content: space-between; gap: .35rem; padding-bottom: .35rem; border-bottom: 1px solid var(--border); }
+.artifact-history-heading h2 { margin: 0; font-size: .95rem; }
+.artifact-list { margin: 0; padding: 0; list-style: none; }
+.artifact-row.button { width: 100%; justify-content: flex-start; border-color: transparent; padding-inline: .35rem; }
+.artifact-row.button[aria-current] { background: var(--surface-raised); color: var(--accent); }
+.artifact-row .mantine-Button-inner, .artifact-row .mantine-Button-label { min-width: 0; width: 100%; }
+.artifact-row .mantine-Button-label { display: flex; justify-content: space-between; gap: .45rem; }
+.artifact-row bdi { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.artifact-row time { flex: none; color: var(--muted); font-size: .72rem; }
+.artifact-details { padding: .55rem; border: 1px solid var(--border); border-radius: .35rem; background: var(--surface); }

@@ -1,0 +1,21 @@
+Pi Pa R10 | Linux x64 | Node v24.24.0 | npm run test:r10:ipc | 12.12.2026 UTC
+Native socket binding failed before any request was served. Separate from test:offline.
+Direct isolated node:net Unix socket check: listen EPERM: operation not permitted (private temporary socket).
+Core surfaced: Не удалось открыть канал наблюдения браузера.
+✖ requires a separate capability and derives browser input scope from the authorized turn (6.807301ms)
+✖ grants tab discovery and navigation separately from element and screenshot input (1.640144ms)
+✖ does not report a safe rejection if the turn changes after browser input was forwarded (1.114798ms)
+✖ authenticates observations and derives project and chat only from their lease (1.010584ms)
+✖ rejects idle access and drops an observation from a previous turn (0.927952ms)
+✖ revocation closes in-flight sockets and shutdown releases the pipe (1.013668ms)
+✖ bounds observation time and does not expose backend errors (0.769988ms)
+✖ rejects an oversized observation before writing it to the pipe (0.623561ms)
+✖ Core bridge ↔ real Pi adapter: only the closed issue language crosses the pipe; receipt has a count, never pixels (7.885856ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 0
+ℹ fail 9
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 226.376865

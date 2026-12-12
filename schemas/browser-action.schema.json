@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "browser-action",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "actionId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tabId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "documentId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "snapshotId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "screenshotId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "action": {
+      "enum": [
+        "snapshot",
+        "click",
+        "fill",
+        "press",
+        "scroll",
+        "screenshot",
+        "click-at",
+        "drag"
+      ]
+    },
+    "args": {
+      "type": "object"
+    }
+  },
+  "required": [
+    "actionId",
+    "tabId",
+    "action"
+  ],
+  "allOf": [
+    {
+      "if": { "properties": { "action": { "const": "click-at" } } },
+      "then": {
+        "required": ["documentId", "screenshotId", "args"],
+        "properties": {
+          "snapshotId": false,
+          "ref": false,
+          "args": { "$ref": "#/$defs/point" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "action": { "const": "drag" } } },
+      "then": {
+        "required": ["documentId", "screenshotId", "args"],
+        "properties": {
+          "snapshotId": false,
+          "ref": false,
+          "args": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["points"],
+            "properties": {
+              "points": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 32,
+                "items": { "$ref": "#/$defs/point" }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "point": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y"],
+      "properties": {
+        "x": { "type": "integer", "minimum": 0, "maximum": 16383 },
+        "y": { "type": "integer", "minimum": 0, "maximum": 16383 }
+      }
+    }
+  }
+}

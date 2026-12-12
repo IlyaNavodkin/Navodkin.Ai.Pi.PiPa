@@ -1,0 +1,82 @@
+.project-browser {position:relative}
+.browser-host {overflow:hidden}
+.pp-picker {position:absolute;inset:0;z-index:3;display:flex;justify-content:flex-start;align-items:stretch;flex-direction:column;gap:10px;padding:14px;overflow:auto;background:var(--surface);font-size:.82rem;line-height:1.5;color:var(--text)}
+.pp-picker>* {flex-shrink:0}
+.pp-picker small,.pp-mark-card small {color:var(--muted);overflow-wrap:anywhere}
+.pp-picker-title,.pp-picker-title strong {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pp-picker-title {justify-content:space-between}
+.pp-picker-title .pp-button {border-color:transparent}
+.pp-picker-stage {line-height:0;position:relative;touch-action:none;cursor:crosshair;-webkit-user-select:none;user-select:none}
+.pp-picker-stage img {width:100%;display:block;pointer-events:none}
+.pp-picker-stage svg {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.pp-picker-stage rect {stroke:#3389ff;fill:#589eff42;stroke-width:2;filter:drop-shadow(0 0 1px #fff)}
+.pp-picker :is(select,textarea),.chat-annotation textarea {width:100%;padding:9px 10px;font:inherit;color:var(--text);background:var(--background);border:1px solid var(--pipa-popover-border);border-radius:8px}
+/* The native GTK select can ignore custom backgrounds while retaining a light foreground.
+   Keep the real select and its keyboard/popup behavior, styling only its closed appearance. */
+.pp-picker small {font-size:.75rem}
+.pp-picker select {
+  -webkit-appearance:none;appearance:none;color-scheme:dark;min-height:40px;padding-inline-end:34px;
+  color:var(--text);background-color:var(--background);text-overflow:ellipsis;
+  background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);
+  background-repeat:no-repeat;background-size:5px 5px;background-position:right 16px center,right 11px center;
+}
+:root[data-mantine-color-scheme=light] .pp-picker select {color-scheme:light}
+.pp-picker select option {background-color:var(--background);color:var(--text)}
+@media (forced-colors:active) {
+  .pp-picker select {-webkit-appearance:auto;appearance:auto;background-image:none;padding-inline-end:10px}
+}
+/* Do not rely on the platform triangle: in some fonts it renders as an orange emoji. */
+.pp-picker summary {cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;min-height:24px}
+.pp-picker summary::-webkit-details-marker {display:none}
+.pp-picker summary::before {content:"";width:6px;height:6px;flex-shrink:0;margin-inline:2px;box-sizing:border-box;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg)}
+.pp-picker details[open] summary::before {transform:rotate(45deg)}
+.pp-picker-range {display:grid;grid-template-columns:60px minmax(0,1fr) 55px;gap:8px;text-align:right;margin-top:6px;font-variant-numeric:tabular-nums}
+.pp-picker-range input {min-width:0}
+.pp-picker>.pp-button {justify-content:center;background:var(--text);color:var(--surface);min-height:34px}
+.pp-picker>.pp-button:enabled:hover {background:var(--text);color:var(--surface);opacity:.88}
+.pp-picker :focus-visible {outline:2px solid var(--pipa-unread);outline-offset:1px}
+.pp-mark-card {display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 0;margin:0;color:var(--muted);font-size:.79rem}
+.pp-mark-card small {display:block}
+.pp-mark-card img {max-width:100%;max-height:145px;object-fit:contain;border-radius:7px;border:1px solid var(--border)}
+.pp-mark-card figcaption {overflow-wrap:anywhere}
+.pp-picker :is(select,details,p)[hidden] {display:none!important}
+.pp-picker {container:pp-picker / inline-size;overscroll-behavior:contain}
+.pp-picker .pp-segment {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;align-self:stretch}
+.pp-picker .pp-segment button {text-align:center;justify-content:center}
+.pp-picker .pp-segment [aria-pressed=true] {background:var(--pipa-row-active);border-color:var(--pipa-popover-border);color:var(--text);font-weight:550}
+.pp-picker :is(select,textarea,.pp-picker-stage) {box-sizing:border-box;min-width:0}
+.pp-picker-stage {border-radius:8px;overflow:hidden;outline:1px solid var(--pipa-popover-border)}
+.pp-picker-stage .pp-picker-mask {fill:#5c5c5c;stroke:#bbb;stroke-width:1;stroke-dasharray:4 4;filter:none}
+.pp-picker-stage[data-blocked=true] .pp-picker-frame {stroke:#e64b46;fill:#d7414136}
+.pp-picker-stage .pp-picker-saved {stroke:#2268bb;stroke-dasharray:4 3;fill:#3389ff12}
+.pp-picker-pin {
+  position:absolute;display:grid;place-items:center;pointer-events:none;
+  width:19px;height:19px;line-height:1;font-size:12px;font-weight:650;font-variant-numeric:tabular-nums;
+  color:#fff;background:#29455f;border-radius:4px;box-shadow:0 0 0 1px #fff,0 1px 3px #0006;
+}
+.pp-picker-pin[data-active=true] {background:#075dc9;z-index:1}
+.pp-picker-strip,.pp-picker-numbers {display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+.pp-picker-strip .pp-button {padding:3px 6px;min-height:27px;justify-content:center}
+.pp-picker-numbers {margin-inline-end:auto}
+.pp-picker-numbers .pp-button {width:27px;font-variant-numeric:tabular-nums}
+.pp-picker-numbers .pp-button[aria-pressed=true] {background:var(--text);color:var(--surface);font-weight:600}
+.pp-picker-numbers .pp-button[data-blocked=true] {border-color:var(--error)}
+.pp-picker-strip [hidden],.pp-picker-pin[hidden] {display:none}
+.pp-picker :is(.pp-picker-warning,[data-blocked=true]) {color:var(--error)}
+.pp-picker-warning {margin:0;font-size:var(--pipa-caption)}
+.pp-picker textarea {resize:vertical;min-height:54px}
+.pp-picker .pp-picker-scroll {display:flex;flex-direction:column;flex:0 1 auto;min-height:84px;gap:10px;overflow:auto;overscroll-behavior:contain;margin:-3px -11px -3px -3px;padding:3px 11px 3px 3px;scroll-padding-block:4px}
+.pp-picker-scroll>* {flex-shrink:0}
+.pp-picker>.pp-button:disabled {background:var(--surface-raised);color:var(--muted);opacity:1}
+.pp-browser-owner {display:flex;align-items:center;gap:6px;flex-basis:100%;font-size:var(--pipa-caption);color:var(--muted);overflow-wrap:anywhere}
+.pp-browser-owner::before {content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+.pp-browser-owner[data-active=true] {color:var(--accent);font-weight:600}
+.pp-browser-owner[data-active=true]::before {background:var(--pipa-unread)}
+.browser-error .pp-button {margin-top:5px}
+@container pp-picker (width < 300px) {
+  .pp-picker-title .pp-button {padding-inline:3px}
+  .pp-picker .pp-segment button {padding-inline:3px;font-size:.75rem;overflow-wrap:anywhere;min-width:0}
+  .pp-picker-range {grid-template-columns:1fr auto;gap:1px;text-align:left}
+  .pp-picker-range input {grid-column:1 / -1;grid-row:2}
+  .pp-picker-strip .pp-button {font-size:.77rem}
+}

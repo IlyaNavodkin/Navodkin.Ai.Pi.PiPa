@@ -1,0 +1,32 @@
+/* Pi Pa design tokens adapted from Orca da592e06dd8230636db21764c6914c3f3078da48
+   src/renderer/src/assets/main.css. Copyright 2026 Lovecast Inc., MIT; see THIRD_PARTY_NOTICES.md. */
+:root {
+  --pipa-radius:.625rem;
+  --pipa-radius-xs:calc(var(--pipa-radius) * .4);
+  --pipa-radius-sm:calc(var(--pipa-radius) * .6);
+  --pipa-radius-md:calc(var(--pipa-radius) * .8);
+  --pipa-spacing:6px; --pipa-row:26px; --pipa-tab:32px; --pipa-caption:.8125rem;
+  --pipa-mono:ui-monospace,'Cascadia Code',Menlo,Consolas,monospace;
+  --background:#171717; --sidebar:#171717; --surface:#212121; --surface-raised:#262626;
+  --text:#f0f0f0; --muted:#acacac; --border:rgb(255 255 255 / .07);
+  --pipa-popover:#171717; --pipa-popover-border:rgb(255 255 255 / .14);
+  --pipa-input:rgb(255 255 255 / .15); --focus-border:#a1a1aa;
+  --pipa-row-hover:color-mix(in srgb,var(--text) 5.5%,transparent);
+  --pipa-row-active:color-mix(in srgb,var(--text) 9%,transparent);
+  --accent:#e5e5e5; --accent-text:#171717; --primary-hover:#f0f0f0;
+  --pipa-unread:#60a5fa; --pipa-active:#facc15; --pipa-waiting:#fdba74; --pipa-done:#a3a3a3;
+  --error:#fca5a5; --error-border:#7f3434; --error-surface:#2e1d1d;
+  --pipa-divider:#71717a;
+  font-family:system-ui,'Segoe UI',sans-serif;
+}
+:root[data-mantine-color-scheme=light] {
+  --background:#fff; --sidebar:#fafafa; --surface:#fafafa; --surface-raised:#f5f5f5;
+  --text:#0a0a0a; --muted:#696969; --border:#e5e5e5;
+  --pipa-popover:#fff; --pipa-popover-border:#d4d4d8; --pipa-input:#e5e5e5; --focus-border:#71717a;
+  --pipa-row-hover:color-mix(in srgb,var(--text) 4.5%,transparent);
+  --pipa-row-active:color-mix(in srgb,var(--text) 7.5%,transparent);
+  --accent:#171717; --accent-text:#fafafa; --primary-hover:#404040;
+  --pipa-unread:#2563eb; --pipa-active:#a16207; --pipa-waiting:#c2410c; --pipa-done:#737373;
+  --error:#9f2525; --error-border:#d7adad; --error-surface:#f9eeee;
+  --pipa-divider:#868690;
+}

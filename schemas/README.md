@@ -1,0 +1,1 @@
+Стартовые схемы контрактов, не полный API. Для browser-action обязательность documentId/snapshotId/ref зависит от операции и должна проверяться gateway; payload команд валидируется отдельной схемой по type. До реализации расширить discriminated unions и проверить fixtures.

@@ -1,0 +1,15 @@
+stateDiagram-v2
+ [*] --> queued
+ queued --> running
+ running --> waiting_human
+ waiting_human --> running
+ running --> finalizing
+ finalizing --> succeeded
+ finalizing --> failed
+ running --> cancelling
+ waiting_human --> cancelling
+ cancelling --> cancelled
+ cancelling --> interrupted
+ running --> interrupted
+ waiting_human --> interrupted
+ finalizing --> interrupted

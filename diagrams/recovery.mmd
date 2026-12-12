@@ -1,0 +1,13 @@
+sequenceDiagram
+ participant U as UI
+ participant C as Core
+ participant D as SQLite
+ participant P as Pi
+ U->>C: command(requestId)
+ C->>D: transaction intent + event
+ C->>P: dispatch(attempt, epoch)
+ P--xC: crash / missing response
+ C->>D: unknown + recovery request
+ U->>C: typed decision
+ C->>D: persist decision
+ Note over C,P: reconcile before retry

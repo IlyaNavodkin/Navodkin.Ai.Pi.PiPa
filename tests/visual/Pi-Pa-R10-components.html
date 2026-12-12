@@ -1,0 +1,1617 @@
+<!doctype html><!-- Third-party notices accompanying these local modules:
+MIT License
+
+Copyright (c) 2026 Lovecast Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+MIT License
+
+Copyright (c) 2025 opencode
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+--><html lang="ru"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-jCK8du9K2QPrnANJvHUC7tG+9+zTVMOO3BnkF5pcjQo='; style-src 'unsafe-inline'; frame-src 'self' about:; img-src blob:; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Pi Pa R10 · Локальная проверка компонентов</title>
+<style>/* Pi Pa design tokens adapted from Orca da592e06dd8230636db21764c6914c3f3078da48
+   src/renderer/src/assets/main.css. Copyright 2026 Lovecast Inc., MIT; see THIRD_PARTY_NOTICES.md. */
+:root {
+  --pipa-radius:.625rem;
+  --pipa-radius-xs:calc(var(--pipa-radius) * .4);
+  --pipa-radius-sm:calc(var(--pipa-radius) * .6);
+  --pipa-radius-md:calc(var(--pipa-radius) * .8);
+  --pipa-spacing:6px; --pipa-row:26px; --pipa-tab:32px; --pipa-caption:.8125rem;
+  --pipa-mono:ui-monospace,'Cascadia Code',Menlo,Consolas,monospace;
+  --background:#171717; --sidebar:#171717; --surface:#212121; --surface-raised:#262626;
+  --text:#f0f0f0; --muted:#acacac; --border:rgb(255 255 255 / .07);
+  --pipa-popover:#171717; --pipa-popover-border:rgb(255 255 255 / .14);
+  --pipa-input:rgb(255 255 255 / .15); --focus-border:#a1a1aa;
+  --pipa-row-hover:color-mix(in srgb,var(--text) 5.5%,transparent);
+  --pipa-row-active:color-mix(in srgb,var(--text) 9%,transparent);
+  --accent:#e5e5e5; --accent-text:#171717; --primary-hover:#f0f0f0;
+  --pipa-unread:#60a5fa; --pipa-active:#facc15; --pipa-waiting:#fdba74; --pipa-done:#a3a3a3;
+  --error:#fca5a5; --error-border:#7f3434; --error-surface:#2e1d1d;
+  --pipa-divider:#71717a;
+  font-family:system-ui,'Segoe UI',sans-serif;
+}
+:root[data-mantine-color-scheme=light] {
+  --background:#fff; --sidebar:#fafafa; --surface:#fafafa; --surface-raised:#f5f5f5;
+  --text:#0a0a0a; --muted:#696969; --border:#e5e5e5;
+  --pipa-popover:#fff; --pipa-popover-border:#d4d4d8; --pipa-input:#e5e5e5; --focus-border:#71717a;
+  --pipa-row-hover:color-mix(in srgb,var(--text) 4.5%,transparent);
+  --pipa-row-active:color-mix(in srgb,var(--text) 7.5%,transparent);
+  --accent:#171717; --accent-text:#fafafa; --primary-hover:#404040;
+  --pipa-unread:#2563eb; --pipa-active:#a16207; --pipa-waiting:#c2410c; --pipa-done:#737373;
+  --error:#9f2525; --error-border:#d7adad; --error-surface:#f9eeee;
+  --pipa-divider:#868690;
+}
+
+.pp-surface {overflow:auto;container:pp-page / inline-size;scrollbar-gutter:stable;background:var(--background);color:var(--text);font-size:.87rem;line-height:1.5}
+.pp-canvas {padding:clamp(14px,4cqi,42px);margin:auto;display:grid;max-width:1170px;gap:22px;grid-template-columns:minmax(0,1fr)}
+.pp-heading {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.pp-heading :is(h1,h2) {margin:0;color:var(--text);letter-spacing:-.028em}
+.pp-heading h1 {font-size:clamp(1.55rem,5cqi,2rem);font-weight:620}
+.pp-heading h2 {font-size:1.06rem;font-weight:600}
+.pp-heading small,.pp-note {font-size:.79rem;color:var(--muted);margin:0;line-height:1.55}
+.pp-heading small {font-weight:550}
+.pp-toolbar,.pp-segment,.pp-button {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.pp-segment {border-radius:var(--pipa-radius-md);border:1px solid var(--border);background:var(--surface);gap:2px;padding:3px;max-width:100%}
+.pp-button,.pp-segment button,.pp-toolbar select {height:auto;min-height:30px;padding:5px 10px;font:inherit;font-size:.81rem;color:var(--text);background:var(--surface);border:1px solid var(--pipa-popover-border);border-radius:var(--pipa-radius-sm);cursor:pointer;max-width:100%}
+.pp-segment button {background:transparent;border:1px solid transparent;color:var(--muted);min-height:26px;padding:2px 9px}
+.pp-segment button[aria-pressed=true] {color:var(--text);background:var(--pipa-row-active);font-weight:550}
+.pp-toolbar select {min-width:0;max-width:min(320px,100%)}
+:is(.pp-button,.pp-segment button):not(:disabled):hover {background:var(--pipa-row-hover);color:var(--text)}
+.pp-button:disabled {opacity:.48;cursor:default}
+.pp-surface :is(button,select,summary,[tabindex]):focus-visible {outline:2px solid var(--pipa-unread);outline-offset:2px}
+.pp-panel {display:grid;gap:16px;min-width:0;grid-template-columns:minmax(0,1fr);border:1px solid var(--pipa-popover-border);border-radius:12px;padding:clamp(12px,2.7cqi,24px)}
+.pp-table-scroll {max-width:100%;overflow:auto;max-height:min(540px,60vh);scrollbar-gutter:stable}
+.pp-table {width:100%;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums;font-size:.82rem;text-align:left}
+.pp-table :is(th,td) {padding:9px 10px;border-bottom:1px solid var(--border);text-align:right;white-space:nowrap}
+.pp-table thead th {position:sticky;top:0;background:var(--surface);font-weight:550;color:var(--muted);z-index:1}
+.pp-table :is(th,td):first-child,.pp-table.pp-logs :is(th,td) {text-align:left}
+.pp-table tbody tr:hover {background:var(--pipa-row-hover)}
+.pp-table small {display:block;color:var(--muted);font-weight:400}
+.pp-table.pp-logs td:last-child {min-width:170px;white-space:normal}
+.pp-metrics {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-items:stretch;font-variant-numeric:tabular-nums}
+.pp-metrics div {padding:12px 14px;background:var(--surface);border-radius:var(--pipa-radius-md)}
+.pp-metrics strong {display:block;font-size:clamp(1rem,2.6cqi,1.35rem);font-weight:580;overflow-wrap:anywhere;letter-spacing:-.03em}
+.pp-metrics span {display:flex;align-items:center;gap:6px;color:var(--muted);font-size:.78rem}
+.pp-data {--input:var(--pipa-unread);--output:light-dark(#037a68,#56cfac);--cacheRead:light-dark(#8058c0,#cbb2ff);--cacheWrite:var(--pipa-waiting)}
+.pp-mark {display:inline-block;background:var(--swatch);border-radius:50%;width:8px;height:8px;flex-shrink:0}
+.pp-chart {overflow:auto;padding:5px 3px 9px;max-width:100%}
+.pp-bars {display:flex;align-items:stretch;min-width:100%;height:148px;gap:clamp(2px,.65cqi,8px);background:repeating-linear-gradient(0deg,var(--border) 0 1px,transparent 1px 25%)}
+.pp-bars button {display:flex;flex-direction:column-reverse;align-items:stretch;justify-content:flex-start;flex:1;min-width:12px;max-width:none;border:0;padding:0;background-color:transparent;cursor:crosshair}
+.pp-bars button[aria-pressed=true] {box-shadow:0 0 0 1px var(--focus-border);border-radius:3px}
+.pp-bars i {display:block;min-height:0;pointer-events:none;max-width:56px;width:100%;margin-inline:auto}
+.pp-chart-key {display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-variant-numeric:tabular-nums;font-size:.78rem;color:var(--muted)}
+.pp-chart-output {display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.8rem;min-height:24px;font-variant-numeric:tabular-nums}
+.pp-data {display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+.pp-filter {display:flex;align-items:center;gap:7px;font-size:.8rem;max-width:100%;color:var(--muted)}
+.pp-empty {padding:18px 0;color:var(--muted);margin:0}
+@container pp-page (max-width:620px){.pp-metrics {grid-template-columns:repeat(2,minmax(0,1fr))}.pp-panel {gap:12px}.pp-table :is(th,td){padding:8px}.pp-filter {flex-wrap:wrap}}
+@container pp-page (max-width:270px){.pp-metrics {grid-template-columns:minmax(0,1fr)}}
+
+/* One compact, keyboard-operable run index. Uses the same Orca-derived palette as Pi Pa. */
+.pp-progress {font-size:var(--pipa-caption);min-inline-size:0;color:var(--muted);max-width:100%;line-height:1.55}
+.pp-progress summary {display:flex;align-items:center;gap:8px;list-style:none;padding:7px 9px;border-radius:var(--pipa-radius-md);cursor:pointer;flex-wrap:wrap}
+.pp-progress summary::-webkit-details-marker {display:none}
+.pp-progress summary:hover,.pp-progress[open] summary {background:var(--pipa-row-hover)}
+.pp-progress summary:focus-visible {outline:2px solid var(--pipa-unread);outline-offset:1px}
+.pp-progress strong {font-weight:550;color:var(--text);font-size:inherit}
+.pp-progress-dot {width:6px;height:6px;border-radius:50%;background:var(--pipa-done)}
+.pp-progress[data-live=true] .pp-progress-dot {background:var(--pipa-unread);box-shadow:0 0 0 3px color-mix(in srgb,var(--pipa-unread) 14%,transparent)}
+.pp-progress[data-status=failed] .pp-progress-dot {background:var(--error)}
+.pp-progress-chevron {font-size:1.15rem;line-height:1;transform-origin:center}
+.pp-progress[open] .pp-progress-chevron {transform:rotate(90deg)}
+.pp-progress-body {border-left:1px solid var(--pipa-popover-border);margin:7px 0 8px 11px;padding:2px 9px 5px 14px;min-width:0}
+.pp-progress-body p {margin:0 0 6px}
+.pp-progress-body ol {display:grid;list-style:none;gap:4px;padding:0;max-height:14rem;overflow:auto;overscroll-behavior:contain;margin:0 0 10px}
+.pp-progress-body li {display:grid;grid-template-columns:max-content minmax(0,1fr) max-content;gap:10px;font-variant-numeric:tabular-nums;align-items:baseline}
+.pp-progress-body li span {color:var(--text);overflow-wrap:anywhere}
+.pp-progress-body small {font-size:inherit}
+.pp-progress-body dl {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(99px,100%),1fr));gap:7px;margin:6px 0 0}
+.pp-progress-body dl>div {padding:6px 9px;border:1px solid var(--border);border-radius:8px;background:var(--surface)}
+.pp-progress-body dd {margin:0;font-size:.95rem;font-weight:550;font-variant-numeric:tabular-nums;color:var(--text);overflow-wrap:anywhere}
+.pp-capture-action {font-size:var(--pipa-caption);margin:4px 0 8px;padding:7px 11px;line-height:1.52;color:var(--error);background:var(--error-surface);border-radius:8px;overflow-wrap:anywhere}
+.pp-trace .pipa-feed-detail summary {min-height:32px}
+.pp-trace .pipa-feed-detail summary>span {min-inline-size:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp-trace .pipa-feed-detail summary small {flex-shrink:0}
+
+.project-browser {position:relative}
+.browser-host {overflow:hidden}
+.pp-picker {position:absolute;inset:0;z-index:3;display:flex;justify-content:flex-start;align-items:stretch;flex-direction:column;gap:10px;padding:14px;overflow:auto;background:var(--surface);font-size:.82rem;line-height:1.5;color:var(--text)}
+.pp-picker>* {flex-shrink:0}
+.pp-picker small,.pp-mark-card small {color:var(--muted);overflow-wrap:anywhere}
+.pp-picker-title,.pp-picker-title strong {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pp-picker-title {justify-content:space-between}
+.pp-picker-title .pp-button {border-color:transparent}
+.pp-picker-stage {line-height:0;position:relative;touch-action:none;cursor:crosshair;-webkit-user-select:none;user-select:none}
+.pp-picker-stage img {width:100%;display:block;pointer-events:none}
+.pp-picker-stage svg {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.pp-picker-stage rect {stroke:#3389ff;fill:#589eff42;stroke-width:2;filter:drop-shadow(0 0 1px #fff)}
+.pp-picker :is(select,textarea),.chat-annotation textarea {width:100%;padding:9px 10px;font:inherit;color:var(--text);background:var(--background);border:1px solid var(--pipa-popover-border);border-radius:8px}
+/* The native GTK select can ignore custom backgrounds while retaining a light foreground.
+   Keep the real select and its keyboard/popup behavior, styling only its closed appearance. */
+.pp-picker small {font-size:.75rem}
+.pp-picker select {
+  -webkit-appearance:none;appearance:none;color-scheme:dark;min-height:40px;padding-inline-end:34px;
+  color:var(--text);background-color:var(--background);text-overflow:ellipsis;
+  background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);
+  background-repeat:no-repeat;background-size:5px 5px;background-position:right 16px center,right 11px center;
+}
+:root[data-mantine-color-scheme=light] .pp-picker select {color-scheme:light}
+.pp-picker select option {background-color:var(--background);color:var(--text)}
+@media (forced-colors:active) {
+  .pp-picker select {-webkit-appearance:auto;appearance:auto;background-image:none;padding-inline-end:10px}
+}
+/* Do not rely on the platform triangle: in some fonts it renders as an orange emoji. */
+.pp-picker summary {cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;min-height:24px}
+.pp-picker summary::-webkit-details-marker {display:none}
+.pp-picker summary::before {content:"";width:6px;height:6px;flex-shrink:0;margin-inline:2px;box-sizing:border-box;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg)}
+.pp-picker details[open] summary::before {transform:rotate(45deg)}
+.pp-picker-range {display:grid;grid-template-columns:60px minmax(0,1fr) 55px;gap:8px;text-align:right;margin-top:6px;font-variant-numeric:tabular-nums}
+.pp-picker-range input {min-width:0}
+.pp-picker>.pp-button {justify-content:center;background:var(--text);color:var(--surface);min-height:34px}
+.pp-picker>.pp-button:enabled:hover {background:var(--text);color:var(--surface);opacity:.88}
+.pp-picker :focus-visible {outline:2px solid var(--pipa-unread);outline-offset:1px}
+.pp-mark-card {display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 0;margin:0;color:var(--muted);font-size:.79rem}
+.pp-mark-card small {display:block}
+.pp-mark-card img {max-width:100%;max-height:145px;object-fit:contain;border-radius:7px;border:1px solid var(--border)}
+.pp-mark-card figcaption {overflow-wrap:anywhere}
+.pp-picker :is(select,details,p)[hidden] {display:none!important}
+.pp-picker {container:pp-picker / inline-size;overscroll-behavior:contain}
+.pp-picker .pp-segment {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;align-self:stretch}
+.pp-picker .pp-segment button {text-align:center;justify-content:center}
+.pp-picker .pp-segment [aria-pressed=true] {background:var(--pipa-row-active);border-color:var(--pipa-popover-border);color:var(--text);font-weight:550}
+.pp-picker :is(select,textarea,.pp-picker-stage) {box-sizing:border-box;min-width:0}
+.pp-picker-stage {border-radius:8px;overflow:hidden;outline:1px solid var(--pipa-popover-border)}
+.pp-picker-stage .pp-picker-mask {fill:#5c5c5c;stroke:#bbb;stroke-width:1;stroke-dasharray:4 4;filter:none}
+.pp-picker-stage[data-blocked=true] .pp-picker-frame {stroke:#e64b46;fill:#d7414136}
+.pp-picker :is(.pp-picker-warning,[data-blocked=true]) {color:var(--error)}
+.pp-picker-warning {margin:0;font-size:var(--pipa-caption)}
+.pp-picker textarea {resize:vertical;min-height:54px}
+.pp-picker .pp-picker-scroll {display:flex;flex-direction:column;flex:0 1 auto;min-height:84px;gap:10px;overflow:auto;overscroll-behavior:contain;margin:-3px -11px -3px -3px;padding:3px 11px 3px 3px;scroll-padding-block:4px}
+.pp-picker-scroll>* {flex-shrink:0}
+.pp-picker>.pp-button:disabled {background:var(--surface-raised);color:var(--muted);opacity:1}
+.pp-browser-owner {display:flex;align-items:center;gap:6px;flex-basis:100%;font-size:var(--pipa-caption);color:var(--muted);overflow-wrap:anywhere}
+.pp-browser-owner::before {content:'';width:6px;height:6px;border-radius:50%;background:var(--pipa-done)}
+.pp-browser-owner[data-active=true]::before {background:var(--pipa-unread)}
+.browser-error .pp-button {margin-top:5px}
+@container pp-picker (width < 300px) {.pp-picker-title .pp-button {padding-inline:3px}.pp-picker .pp-segment button {padding-inline:5px}}
+</style></head><body>
+<template id="fixture-template">
+<meta name="viewport" content="width=device-width, initial-scale=1"><style>
+body{margin:6%;font:16px/1.6 system-ui;color:#17233e}section{display:flex;gap:6%;align-items:center}
+h1{font-size:clamp(23px,3vw,56px)}div,iframe{width:44%}iframe{height:170px;border:0;border-radius:12px}
+button,a{display:inline-block;padding:8px 12px;border:1px solid #ccc;border-radius:8px;color:#17233e;background:white;margin-right:8px;font:inherit}
+output{display:block;margin:20px 0;padding:16px;background:#eef3f8;border-radius:8px}input{display:block}
+</style><p>Проверка документа · синтетическая страница, не Electron</p>
+<section><div><h1>Заголовок рядом</h1><p>Этот элемент можно выбрать.</p></div>
+<iframe title="Безобидная вставка" srcdoc="<body style='background:#ddd8f5;color:#2a214a;text-align:center;padding:32px;font:16px system-ui'>Встроенный блок<br>iframe · без полей</body>"></iframe></section>
+<p id="field"></p><button id="normal">Проверить выбор</button><button id="credential">Добавить пустое поле OTP</button>
+<a href="#components">К компонентам</a><output role="status">Готово к проверке</output>
+</template>
+<template id="components-template">
+<style>
+*{box-sizing:border-box}body{margin:0;padding:24px;color:var(--text);background:var(--background);font:14px/1.5 system-ui,sans-serif}
+main{max-width:1070px;margin:auto}header{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:20px}
+header b{margin-right:auto}header small{display:block;color:var(--muted);font-weight:400}
+a{color:var(--pipa-unread)}section#components{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:30px}
+#editor{position:relative;min-height:685px;overflow:hidden;border:1px solid var(--pipa-popover-border);border-radius:14px}
+h2{font-size:.77rem;letter-spacing:.04em;font-weight:600;color:var(--muted);margin:0 0 8px}
+#slot{padding:10px;border:1px solid var(--pipa-popover-border);border-radius:14px}
+aside>div+div{margin-top:16px}
+#tools{display:flex;align-items:center;gap:9px;flex-wrap:wrap}output{color:var(--muted)}
+main.narrow #components{grid-template-columns:repeat(2,minmax(0,285px))}
+@media(max-width:750px){section#components,main.narrow #components{grid-template-columns:minmax(0,1fr)}}
+</style><main><header><b>Pi Pa R10 · Проверка компонентов<small>Тестовые данные и кадр, без оболочки Electron</small></b>
+<a href="#document">Страница с iframe</a><button type="button" class="pp-button" id="theme">Светлая тема</button>
+<button type="button" class="pp-button" id="width">285 px</button></header>
+<section id="components"><aside><h2>ЛЕНТА · ПОВТОРНЫЕ СОБЫТИЯ</h2><div id="slot"></div>
+<div id="tools"><button id="stream" class="pp-button">Поток</button><button id="stop" class="pp-button">Стоп</button><button id="finish" class="pp-button">Ответ</button></div>
+<div><output id="report"></output></div><div><output id="action"></output></div>
+</aside><div><h2>ВЫБОР НА СНИМКЕ</h2><div id="editor"></div></div></section>
+</main></template>
+<noscript>Для проверки компонентов нужен JavaScript. Стенд не обращается к сети.</noscript>
+<script type="module">const registry=Object.create(null);
+registry["packages/contracts/files"]=(()=>{
+const MAX_PROJECT_DIRECTORY_ENTRIES = 256;
+const MAX_PROJECT_PREVIEW_BYTES = 128 * 1024;
+const MAX_ATTACHED_FILE_CHARACTERS = 12_000;
+const MAX_ATTACHED_FILES = 4;
+const MAX_PATH_DEPTH = 32;
+const MAX_SEGMENT_LENGTH = 255;
+const MAX_RELATIVE_LENGTH = 4096;
+
+                                 
+                                                                         
+                                                                          
+
+                                   
+               
+                                         
+ 
+
+                              
+                                                                                                      
+                                            
+
+                                                 
+
+                                                              
+                                                                                  
+  
+                                                    
+                                                                  
+  
+                                                                            
+
+                                                                                              
+
+function isProjectPathShape(value         )                    {
+  return Array.isArray(value) && value.length <= MAX_PATH_DEPTH &&
+    [...value].every(segment => typeof segment === 'string' && segment.length <= MAX_SEGMENT_LENGTH) &&
+    value.join('/').length <= MAX_RELATIVE_LENGTH;
+}
+
+function isProjectFileSegment(name        )          {
+  if (!name || name.length > MAX_SEGMENT_LENGTH || /[\u0000-\u001f<>:"/\\|?*]|[ .]$/.test(name)) return false;
+  const stem = name.split('.', 1)[0].trimEnd();
+  return !/^(?:con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[0-9¹²³])$/i.test(stem);
+}
+
+function isProjectFilesRequest(value         )                               {
+  if (!value || typeof value !== 'object') return false;
+  const { type, projectId, segments } = value                           ;
+  return (type === 'project.files.list' || type === 'project.files.read') &&
+    typeof projectId === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(projectId) &&
+    isProjectPathShape(segments);
+}
+
+function isProjectFileAttachment(value         )                                 {
+  if (!value || typeof value !== 'object') return false;
+  const { projectId, segments, text } = value                           ;
+  return typeof projectId === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(projectId) &&
+    isProjectPathShape(segments) && segments.length > 0 && segments.every(isProjectFileSegment) &&
+    typeof text === 'string' && text.length <= MAX_ATTACHED_FILE_CHARACTERS && !text.includes('\0');
+}
+
+return {MAX_PROJECT_DIRECTORY_ENTRIES,MAX_PROJECT_PREVIEW_BYTES,MAX_ATTACHED_FILE_CHARACTERS,MAX_ATTACHED_FILES,isProjectPathShape,isProjectFileSegment,isProjectFilesRequest,isProjectFileAttachment}})();
+registry["packages/contracts/chat-rewind"]=(()=>{
+const { isProjectFileSegment }=registry["packages/contracts/files"];
+
+const MAX_REWIND_TURNS = 128;
+const MAX_REWIND_FILE_BYTES = 128 * 1024;
+const TURN_BOUNDARY = 'pi-pa-turn-boundary-v1';
+
+                                                       
+                               
+                                                                                   
+                                                                                                                              
+
+                            
+                                     
+                                                                                               
+
+                                                                                                                         
+                                                                   
+
+                                                                                                                        
+                                                       
+
+                                                                 
+                                                                                                           
+                                                                              
+  
+
+                               
+                 
+                 
+                
+               
+                   
+                  
+               
+                
+                
+ 
+
+                                
+                                                 
+                                                                                                
+
+function isRewindId(value         )                  {
+  return typeof value === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/iu.test(value);
+}
+
+function isChatRewindRequest(value         )                             {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const fields = value                           ;
+  if (!isRewindId(fields.conversationId)) return false;
+  if (fields.type === 'conversation.rewind.preview') return isRewindId(fields.turnId) && Object.keys(fields).length === 3;
+  return fields.type === 'conversation.rewind.apply' && isRewindId(fields.previewId) && isRewindId(fields.requestId) &&
+    (fields.mode === 'chat' || fields.mode === 'chat_and_files') && Object.keys(fields).length === 5;
+}
+
+// Refuse links, administrative paths, and likely credential files. No directory enumeration or Git queries needed.
+function isRewindFileName(name         )                 {
+  return typeof name === 'string' && isProjectFileSegment(name) && !name.startsWith('.') &&
+    !/^(?:auth|credentials|secrets?|tokens?|id_rsa)(?:\.|$)|\.(?:pem|pfx|key|p12|kdbx)$/iu.test(name);
+}
+
+function isFileRevision(value         )                        {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const item = value                           ;
+  return typeof item.sha256 === 'string' && /^[0-9a-f]{64}$/u.test(item.sha256) &&
+    ['device','inode','owner','group'].every(key => typeof item[key] === 'string' && /^\d{1,32}$/u.test(item[key]          )) &&
+    ['modified','changed'].every(key => typeof item[key] === 'string' && /^-?\d{1,32}$/u.test(item[key]          )) &&
+    item.inode !== '0' && typeof item.size === 'number' && Number.isSafeInteger(item.size) && item.size >= 0 &&
+    item.size <= MAX_REWIND_FILE_BYTES && typeof item.mode === 'number' && Number.isSafeInteger(item.mode) && item.mode >= 0 && item.mode <= 0o777;
+}
+
+function isRewindFileEvidence(value         )                              {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const item = value                           ;
+  if (item.kind === 'complete' || item.kind === 'incomplete') return Object.keys(item).length === 1;
+  return item.kind === 'file' && Object.keys(item).length === 5 && isRewindFileName(item.name) &&
+    isFileRevision(item.before) && isFileRevision(item.after) && typeof item.previous === 'string' &&
+    item.previous.length <= Math.ceil(MAX_REWIND_FILE_BYTES/3)*4 && /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/u.test(item.previous);
+}
+
+return {MAX_REWIND_TURNS,MAX_REWIND_FILE_BYTES,TURN_BOUNDARY,isRewindId,isChatRewindRequest,isRewindFileName,isFileRevision,isRewindFileEvidence}})();
+registry["packages/contracts/browser-picker"]=(()=>{
+const {isRewindId}=registry["packages/contracts/chat-rewind"];
+                                                                                                 
+
+/** Coordinates are basis points of the frozen viewport, independent of DPI, zoom and dock width. */
+const pickerSpan=10_000
+const maxMarkBytes=128*1024
+const roles=['link','button','heading','image','paragraph','section','table']         
+                                            
+                                                           
+                                                                                       
+                                                   
+                                                                                                                  
+                                                                       
+                                                                    
+                                                                                                                  
+                                                                                                                                                                                
+                                                                                                                  
+                                                                          
+const object=(v        )                            =>!!v&&typeof v==='object'&&!Array.isArray(v)
+const num=(v        ,min       ,max       )            =>typeof v==='number'&&Number.isSafeInteger(v)&&v>=min&&v<=max
+function validBox(value        )                       {
+  return object(value)&&Object.keys(value).length===4&&num(value.x,0,pickerSpan-1)&&num(value.y,0,pickerSpan-1)&&
+    num(value.width,1,pickerSpan-value.x)&&num(value.height,1,pickerSpan-value.y)
+}
+function validMarkTarget(v        )                {
+  return object(v)&&Object.keys(v).length===2&&validBox(v.box)&&roles.some(role=>role===v.role)
+}
+function isBrowserMark(v        )                 {
+  return object(v)&&isRewindId(v.id)&&validBox(v.box)&&num(v.viewportWidth,1,1600)&&num(v.viewportHeight,1,1200)&&
+    typeof v.capturedAt==='string'&&v.capturedAt.length===24&&Number.isFinite(Date.parse(v.capturedAt))&&
+    ((v.kind==='region'&&Object.keys(v).length===6)||(v.kind==='element'&&roles.some(role=>role===v.role)&&
+      (v.order===undefined&&Object.keys(v).length===7||Object.keys(v).length===8&&object(v.order)&&Object.keys(v.order).length===2&&
+        num(v.order.total,1,72)&&num(v.order.ordinal,1,v.order.total))))
+}
+function validPick(v        ,maxNote       )                 {
+  if(!object(v)||!isRewindId(v.id)||!isRewindId(v.tabId)||!isRewindId(v.documentId)||!isRewindId(v.projectId)||!isRewindId(v.conversationId))return false
+  if(v.type==='cancel'||v.type==='begin')return Object.keys(v).length===6
+  const s=v.selection
+  return v.type==='attach'&&Object.keys(v).length===8&&typeof v.note==='string'&&v.note.length<=maxNote&&(v.note===''||!!v.note.trim())&&!v.note.includes('\0')
+    &&object(s)&&Object.keys(s).length===2&&(s.kind==='region'?validBox(s.box):s.kind==='element'&&num(s.index,0,71))
+}
+function validMarkImage(v        )               {
+  return object(v)&&Object.keys(v).length===4&&isRewindId(v.id)&&num(v.width,1,512)&&num(v.height,1,384)&&
+    typeof v.base64==='string'&&v.base64.length>0&&v.base64.length<=4*Math.ceil(maxMarkBytes/3)&&v.base64.length*3/4-(v.base64.endsWith('==')?2:v.base64.endsWith('=')?1:0)<=maxMarkBytes
+}
+function samePick(a          ,b          ){
+  return a.id===b.id&&a.projectId===b.projectId&&a.conversationId===b.conversationId&&a.tabId===b.tabId&&a.documentId===b.documentId
+}
+function hitTarget(targets             ,x       ,y       ){
+  let choice=-1,area=Infinity
+  targets.forEach(({box:b},i)=>{
+    const size=b.width*b.height
+    if(x>=b.x&&x<b.x+b.width&&y>=b.y&&y<b.y+b.height&&size<area){choice=i;area=size}
+  })
+  return choice
+}
+function cropBounds(box              ,width       ,height       )              {
+  if(!validBox(box)||!num(width,1,16384)||!num(height,1,16384))throw Error('Invalid frame')
+  const x=Math.floor(box.x*width/pickerSpan),y=Math.floor(box.y*height/pickerSpan)
+  return {x,y,width:Math.ceil((box.x+box.width)*width/pickerSpan)-x,height:Math.ceil((box.y+box.height)*height/pickerSpan)-y}
+}
+
+/** Geometry in basis points. A protected edge is exclusive at the far boundary. */
+function overlap(a              ,b              ){
+  return a.x<b.x+b.width&&b.x<a.x+a.width&&a.y<b.y+b.height&&b.y<a.y+a.height
+}
+function maskIntersects(box              ,masks                         =[]){
+  return masks.some(m=>overlap(box,m))
+}
+function touchesMask(points                               ,width       ,height       ,masks                         ){
+  if(!masks.length)return false
+  if(width<1||height<1||!points.length)return true
+  return points.some((p,i)=>{
+    const from=points[i-1]??p
+    const x=Math.floor(Math.min(p.x,from.x)*10000/width),y=Math.floor(Math.min(p.y,from.y)*10000/height)
+    return maskIntersects({x,y,width:Math.ceil((Math.max(p.x,from.x)+1)*10000/width)-x,
+      height:Math.ceil((Math.max(p.y,from.y)+1)*10000/height)-y},masks)
+  })
+}
+
+/** Relative to selectable targets of the SAME ROLE in this frozen viewport; not a CSS selector. */
+function roleOrder(targets                      ,index       )          {
+  const target=targets[index]
+  if(!target)throw Error('Missing target')
+  let ordinal=0,total=0
+  targets.forEach((current,i)=>{if(current.role===target.role){total++;if(i<=index)ordinal++}})
+  return {ordinal,total}
+}
+
+return {pickerSpan,maxMarkBytes,roles,validBox,validMarkTarget,isBrowserMark,validPick,validMarkImage,samePick,hitTarget,cropBounds,overlap,maskIntersects,touchesMask,roleOrder}})();
+registry["packages/contracts/browser"]=(()=>{
+const {isBrowserMark,                }=registry["packages/contracts/browser-picker"];
+                                                                                      
+
+                                  
+                     
+             
+              
+                
+                   
+                     
+                        
+                        
+ 
+
+                               
+                  
+                    
+                              
+                          
+                             
+                                            
+ 
+
+                            
+                                                                                                            
+                                                   
+                                                        
+                                                                                   
+                                                                          
+                                                                                     
+
+                                                                    
+
+                                        
+                           
+                    
+                         
+                                                                      
+                
+                           
+                                                                          
+                 
+                         
+ 
+
+                           
+              
+                
+                     
+ 
+
+                                                     
+                                                                                                                            
+  
+
+                                                                                             
+                        
+                     
+                                                                
+                      
+                    
+                
+                 
+ 
+
+                                                                             
+
+                                                                  
+               
+                            
+ 
+
+                                                                                                                    
+
+                                                                                                          
+
+                                                                                  
+                                                                                
+
+const MAX_BROWSER_FILL = 512;
+const MAX_BROWSER_SCROLL_DELTA = 1200;
+const MAX_BROWSER_POINTER_COORDINATE = 16_383;
+const MIN_BROWSER_DRAG_POINTS = 2;
+const MAX_BROWSER_DRAG_POINTS = 32;
+const BROWSER_PRESS_KEYS = ['Enter', 'Escape', 'ArrowUp', 'ArrowDown']         ;
+const MAX_BROWSER_REQUEST_BYTES = 4096;
+const MAX_BROWSER_TABS = 32;
+const MAX_BROWSER_TAB_TITLE_LENGTH = 200;
+const MAX_BROWSER_URL_LENGTH = 2048;
+const MAX_ANNOTATION_NOTE = 800;
+const MAX_ANNOTATION_QUOTE = 500;
+
+                                   
+                
+                     
+ 
+
+function isBrowserTabTarget(value        )                          {
+  if(!value||typeof value!=='object'||Array.isArray(value))return false
+  const {tabId,documentId}=value                          
+  return identity(tabId)&&identity(documentId)
+}
+
+                                                              
+                     
+              
+ 
+
+                                                                
+                       
+ 
+
+                                                      
+                                                                                                                       
+
+                                                                
+                                                                                                                                 
+                                                                        
+
+                                        
+                                     
+                                    
+                                         
+                                         
+
+                                                                                                                        
+                                                                                                                              
+                                                                                                                      
+                                                                                                                            
+                                                                                                                                       
+
+                                                                                
+
+                                                                                              
+
+                                                                                   
+
+                                     
+                                                                                 
+                                                                                                         
+                                
+ 
+
+                                                                                                        
+
+
+                                                                                    
+
+                                                                               
+                
+               
+                 
+                    
+ 
+
+function identity(value         )                  {
+  return typeof value === 'string' && value.length === 36 && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
+}
+
+function validBounds(value         )          {
+  if (!value || typeof value !== 'object') return false;
+  const { x, y, width, height } = value                           ;
+  return [x, y, width, height].every(item => typeof item === 'number' && Number.isInteger(item) && item >= 0 && item <= 16384)
+    && typeof width === 'number' && width > 0 && typeof height === 'number' && height > 0;
+}
+
+function browserNavigationUrl(value         )             {
+  if (typeof value !== 'string' || value.length > MAX_BROWSER_URL_LENGTH || !value.isWellFormed() ||
+      /[\u0000-\u0020\u007f-\u009f\u202a-\u202e\u2066-\u2069\\]/i.test(value)) return null;
+  const authority = /^https?:\/\/([^/?#]+)/i.exec(value)?.[1];
+  if (!authority || authority.includes('@')) return null;
+  try {
+    const url = new URL(value);
+    return (url.protocol === 'http:' || url.protocol === 'https:') && !url.username && !url.password &&
+      url.href.length <= MAX_BROWSER_URL_LENGTH ? url : null;
+  } catch { return null; }
+}
+
+function record(value         )                                   {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isBrowserInputScope(value         )                             {
+  return record(value) && identity(value.projectId) && identity(value.conversationId);
+}
+
+function inputFields(value         ) {
+  if (!record(value) || value.type !== 'input' || !record(value.target) || !record(value.operation) ||
+      !identity(value.target.tabId) || !identity(value.target.documentId)) return;
+  return { target: value.target, operation: value.operation };
+}
+
+function isBrowserNavigationInput   (value   )                                          {
+  const fields = inputFields(value);
+  if (!fields || Object.keys(fields.target).length !== 2 || Object.keys(fields.operation).length !== 2) return false;
+  const { kind, url, tabId } = fields.operation;
+  switch (kind) {
+    case 'navigate': case 'tab-new': return browserNavigationUrl(url) !== null;
+    case 'tab-select': case 'tab-close': return identity(tabId);
+    default: return false;
+  }
+}
+
+function isBrowserScrollInput   (value   )                                      {
+  const fields = inputFields(value);
+  if (!fields || Object.keys(fields.target).length !== 2 || Object.keys(fields.operation).length !== 2) return false;
+  const { kind, deltaY } = fields.operation;
+  return kind === 'scroll' && typeof deltaY === 'number' && Number.isSafeInteger(deltaY) &&
+    deltaY !== 0 && Math.abs(deltaY) <= MAX_BROWSER_SCROLL_DELTA;
+}
+
+function pixel(value         )                  {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= MAX_BROWSER_POINTER_COORDINATE;
+}
+
+function point(value         )                        {
+  return record(value) && Object.keys(value).length === 2 && Object.hasOwn(value, 'x') && Object.hasOwn(value, 'y') &&
+    pixel(value.x) && pixel(value.y);
+}
+
+function isBrowserPointerInput   (value   )                                       {
+  const fields = inputFields(value);
+  if (!fields) return false;
+  const { target, operation } = fields;
+  if (Object.keys(target).length !== 3 || !['tabId', 'documentId', 'screenshotId'].every(name => Object.hasOwn(target, name)) ||
+      !identity(target.screenshotId) || !Object.hasOwn(operation, 'kind')) return false;
+  if (operation.kind === 'click-at') {
+    return Object.keys(operation).length === 3 && Object.hasOwn(operation, 'x') && Object.hasOwn(operation, 'y') &&
+      pixel(operation.x) && pixel(operation.y);
+  }
+  const { points } = operation;
+  return operation.kind === 'drag' && Object.keys(operation).length === 2 && Object.hasOwn(operation, 'points') &&
+    Array.isArray(points) && points.length >= MIN_BROWSER_DRAG_POINTS && points.length <= MAX_BROWSER_DRAG_POINTS &&
+    Array.from(points).every(point);
+}
+
+function isBrowserToolInput(value         )                            {
+  if (isBrowserNavigationInput(value) || isBrowserScrollInput(value) || isBrowserPointerInput(value)) return true;
+  const fields = inputFields(value);
+  if (!fields) return false;
+  const { target, operation } = fields;
+  if (Object.keys(target).length !== 4 || !identity(target.snapshotId) ||
+      typeof target.ref !== 'string' || !/^e[1-9][0-9]{0,2}$/.test(target.ref)) return false;
+  if (operation.kind === 'click') return Object.keys(operation).length === 1;
+  if (operation.kind === 'press') return Object.keys(operation).length === 2 && BROWSER_PRESS_KEYS.some(key => key === operation.key);
+  return operation.kind === 'fill' && Object.keys(operation).length === 2 &&
+    typeof operation.text === 'string' && operation.text.length <= MAX_BROWSER_FILL && !/[\u0000-\u0008\u000B-\u001F]/.test(operation.text);
+}
+
+// Adapted from OpenCode Desktop rpc.ts navigate/Tab response: return the confirmed
+// target with the successful action so a second list operation isn't necessary.
+function confirmedBrowserTarget(request                 ,outcome                    ,value        )                           {
+  if(outcome!=='applied'||!isBrowserNavigationInput(request)||!isBrowserTabTarget(value)||Object.keys(value).length!==2)return
+  const {tabId,documentId}=value;
+  const operation=request.operation;
+  if(operation.kind==='navigate'&& (tabId!==request.target.tabId||documentId===request.target.documentId))return
+  if(operation.kind==='tab-select'&&tabId!==operation.tabId)return
+  if(operation.kind==='tab-new'&&tabId===request.target.tabId)return
+  if(operation.kind==='tab-close'&&tabId===operation.tabId)return
+  return {tabId,documentId}
+}
+
+function isBrowserAnnotationRequest(value         )                                    {
+  if (!value || typeof value !== 'object') return false;
+  const fields = value                           ;
+  return identity(fields.projectId) && identity(fields.conversationId) && typeof fields.note === 'string' &&
+    fields.note.length <= MAX_ANNOTATION_NOTE && fields.note.trim().length > 0 && !fields.note.includes('\0');
+}
+
+function isBrowserAnnotation(value         )                             {
+  // A visual reference can stand alone. A plain page note still needs nonempty text.
+  if(!record(value))return false;
+  const fields                       =value;
+  if(!isBrowserAnnotationRequest(value)&&!(fields.note===''&&isBrowserMark(fields.mark)&&
+      identity(fields.projectId)&&identity(fields.conversationId)))return false;
+  if(fields.mark!==undefined&&(!isBrowserMark(fields.mark)||fields.quote!==undefined))return false;
+  if (!identity(fields.tabId) || !identity(fields.documentId) || typeof fields.url !== 'string' || fields.url.length > 2048 ||
+      typeof fields.title !== 'string' || fields.title.length > 200 ||
+      (fields.quote !== undefined && (typeof fields.quote !== 'string' || fields.quote.length > MAX_ANNOTATION_QUOTE))) return false;
+  try {
+    const url = new URL(fields.url);
+    return (url.protocol === 'http:' || url.protocol === 'https:') && !url.username && !url.password && !url.search && !url.hash;
+  } catch { return false; }
+}
+
+function isBrowserCommand(value         )                          {
+  if (!value || typeof value !== 'object') return false;
+  const command = value                           ;
+  if (command.type === 'layout') {
+    return (command.projectId === null || identity(command.projectId)) &&
+      (command.conversationId === null || identity(command.conversationId)) &&
+      (command.canNavigate === undefined || typeof command.canNavigate === 'boolean') &&
+      (command.canControl === undefined || typeof command.canControl === 'boolean') &&
+      (command.bounds === null || (identity(command.projectId) && validBounds(command.bounds)));
+  }
+  if (!identity(command.projectId)) return false;
+  switch (command.type) {
+    case 'navigate':
+      return typeof command.url === 'string' && command.url.length > 0 && command.url.length <= MAX_BROWSER_URL_LENGTH;
+    case 'back': case 'forward': case 'reload': case 'stop': case 'tab.new': return true;
+    case 'tab.select': case 'tab.close': return identity(command.tabId);
+    case 'control': return identity(command.conversationId) && typeof command.enabled === 'boolean';
+    default: return false;
+  }
+}
+
+return {MAX_BROWSER_FILL,MAX_BROWSER_SCROLL_DELTA,MAX_BROWSER_POINTER_COORDINATE,MIN_BROWSER_DRAG_POINTS,MAX_BROWSER_DRAG_POINTS,BROWSER_PRESS_KEYS,MAX_BROWSER_REQUEST_BYTES,MAX_BROWSER_TABS,MAX_BROWSER_TAB_TITLE_LENGTH,MAX_BROWSER_URL_LENGTH,MAX_ANNOTATION_NOTE,MAX_ANNOTATION_QUOTE,isBrowserTabTarget,browserNavigationUrl,isBrowserInputScope,isBrowserNavigationInput,isBrowserScrollInput,isBrowserPointerInput,isBrowserToolInput,confirmedBrowserTarget,isBrowserAnnotationRequest,isBrowserAnnotation,isBrowserCommand}})();
+registry["packages/contracts/capture-status"]=(()=>{
+/**
+ * Main → Core → Pi and back to the timeline. Only these enumerated public codes can cross a
+ * provider boundary. Never relay an Electron exception, tab name, DOM field, stack or URL.
+ */
+const captureMessages={
+  'BRW-306':['На странице виден защищённый ввод.','Снимок недоступен рядом с вводом пароля или одноразового кода. Оставьте текстовую заметку.',
+    'A password or one-time-code field is visible. Add a text note instead.'],
+  'BRW-307':['Панель не видна.','Откройте браузер нужного чата и разверните окно.',
+    'Restore this window and open the Browser panel for this chat.'],
+  'BRW-308':['Окно не в фокусе.','Верните фокус окну Pi Pa для ввода. Обычный снимок видимой вкладки фокуса не требует.',
+    'Focus Pi Pa for pointer input. A visible tab does not need keyboard focus for a screenshot.'],
+  'BRW-309':['Документ изменился.','Проверьте вкладку. Для нового действия получите актуальные tabId и documentId через browser_tabs.',
+    'The tab or document changed. Check the page and get current tabId and documentId with browser_tabs.'],
+  'BRW-310':['Вкладкой управляет пользователь.','Дождитесь окончания разметки или явной передачи управления.',
+    'The user is selecting or controlling this tab. Wait for them to finish or explicitly return control.'],
+  'BRW-311':['Страница не готова.','Дождитесь загрузки страницы в выбранной вкладке.',
+    'Wait for the selected tab to finish loading.'],
+  'BRW-312':['Страница не отдала кадр.','Проверьте, что панель видна и страница отвечает. Изображение не сохранено.',
+    'The page did not return a frame. Check that the panel is visible and responsive. No image was saved.'],
+  'BRW-313':['Области изменились.','Не удалось подтвердить границы встроенных областей. Остановите прокрутку или оставьте текстовую заметку.',
+    'Embedded regions moved or could not be verified. Stop scrolling or use a text note.'],
+  'BRW-314':['Выбрана скрытая область.','Рамка пересекает скрытую вставку. Выберите область рядом с ней.',
+    'Selection overlaps a masked embed. Choose a nearby area.'],
+  'BRW-315':['Слишком большой снимок.','Уменьшите панель или выберите меньший фрагмент.',
+    'Reduce the panel or select a smaller region.'],
+  'BRW-316':['Локальное хранилище заполнено.','Достигнут лимит сохранённых изображений. Используйте текстовую заметку.',
+    'Local capture storage is full. Use a text note.'],
+}         
+                                                     
+const isCaptureIssue=(v        )                  =>typeof v==='string'&&Object.hasOwn(captureMessages,v)
+const captureText=(code             ,locale          ='ru')=>code+' · '+captureMessages[code][locale==='ru'?1:2]
+function captureError(code             ){return new Error(captureText(code))}
+/** Exact match only. A tool cannot append untrusted text to an otherwise valid error. */
+function captureIssue(value        ){
+  const message=value instanceof Error?value.message:value
+  if(typeof message!=='string'||message.length>400)return
+  const code=message.slice(0,7)
+  if(isCaptureIssue(code)&&message===captureText(code))return code
+}
+const captureCatalog=Object.fromEntries(Object.entries(captureMessages).map(([code,m])=>[code,['Браузер',m[0],m[1]]         ]         ))                                                        
+const captureEnglish=Object.fromEntries(Object.entries(captureMessages).map(([code,m])=>[code,m[2]]))                               
+
+return {captureMessages,isCaptureIssue,captureText,captureError,captureIssue,captureCatalog,captureEnglish}})();
+registry["apps/desktop/renderer/ui/execution-overview"]=(()=>{
+                                                                   
+                                                                       
+
+                   
+                                                          
+                                                                          
+                                                                                       
+                                                                 
+const meters=(v      )      =>({input:v.input,output:v.output,cacheRead:v.cacheRead,cacheWrite:v.cacheWrite})
+const memo=new WeakMap                                  ()
+
+/** Only public structural facts. The SDK's private payload is not an input to this projection.
+ * A usage row is cumulative for one turn, not an increment. Never SUM feed rows.
+ * Old snapshots can have an unmatched start; a visible boundary or settled turn closes it. */
+function index(feed                     )            {
+  const cached=memo.get(feed)
+  if(cached)return cached
+  const phases        =[],seen=new Set        (),actions=new Set        ()
+  let active                ,anchor                 ,meter                
+  let next                
+  const sorted=feed.every((e,i)=>!i||e.seq>=feed[i-1].seq)?feed:[...feed].sort((a,b)=>a.seq-b.seq)
+  for(const entry of sorted){
+    if(seen.has(entry.seq))continue
+    seen.add(entry.seq)
+    if(entry.kind==='thinking'){
+      anchor??=entry.seq
+      if(entry.stage==='end'){
+        if(active&&entry.durationMs!==undefined)active.ms=entry.durationMs
+        active=undefined
+      }else if(!active){
+        next={seq:entry.seq,at:entry.occurredAt}
+        phases.push(next)
+        if(entry.stage==='start')active=next
+      }
+      continue
+    }
+    if(entry.kind==='usage'){anchor??=entry.seq;meter=meters(entry)}
+    const action=entry.kind==='tool'&&entry.tool.status==='running'
+    if(action&&entry.kind==='tool')actions.add(entry.tool.id)
+    if(entry.kind==='text'||action||entry.kind==='capture'||entry.kind==='child'||entry.kind==='limit'){
+      if(next)next.next=entry.kind==='tool'?entry.tool.name:entry.kind==='text'?'$text':
+        entry.kind==='capture'?'$capture':entry.kind==='child'?'$child':undefined
+      next=undefined
+    }
+    if(entry.kind!=='prompt'&&(entry.kind!=='state'||entry.status!=='running'))active=undefined
+  }
+  const result={anchor,phases,tools:actions.size,open:!!active,meter}
+  memo.set(feed,result)
+  return result
+}
+function turnEvidence(turn     )         {
+  const base            =turn.feed?index(turn.feed):{phases:[],tools:0,open:false}
+  const meter=turn.activity?.usage??base.meter
+  return {...base,status:turn.status,live:base.open&&turn.status==='running',
+    ...(meter?{meter:meters(meter)}:{})}
+}
+
+/** Projection happens before pagination. Otherwise hidden usage fragments consume hundreds
+ * of empty virtual rows. Prompts (including queued ones), errors and cancellation stay in place. */
+function visibleEvents(turn     )                     {
+  const feed=turn.feed??[]
+  const {anchor}=index(feed)
+  const answer=!!turn.text||feed.some(e=>e.kind==='capture')
+  return feed.filter(e=>{
+    if(e.kind==='thinking'||e.kind==='usage')return e.seq===anchor
+    if(e.kind==='state'&&(e.status==='queued'||e.status==='running'&&(anchor!==undefined||answer)||e.status==='succeeded'&&answer))return false
+    return true
+  })
+}
+
+function quantity(n       ,forms                                ,en       ,ru        ){
+  if(!ru)return n+' '+en+(n===1?'':'s')
+  const k=n%10
+  return n+' '+forms[n%100>=11&&n%100<=14?2:k===1?0:k>=2&&k<=4?1:2]
+}
+function el                                       (tag  ,text        ,cls        ){
+  const node=document.createElement(tag)
+  if(text!==undefined)node.textContent=text
+  if(cls)node.className=cls
+  return node
+}
+function overviewCopy(info         ,locale     ){
+  const ru=locale==='ru'
+  const state=info.live?(ru?'Обрабатывает запрос':'Processing'):
+    info.status==='cancelling'?(ru?'Остановка…':'Stopping…'):
+    info.status==='cancelled'?(ru?'Остановлено':'Stopped'):
+    info.status==='interrupted'?(ru?'Прервано':'Interrupted'):
+    info.status==='failed'?(ru?'Ошибка':'Failed'):
+    info.status==='running'?(ru?'В работе':'In progress'):(ru?'Ход работы':'Activity')
+  const infoLine=[
+    info.phases.length?quantity(info.phases.length,['этап','этапа','этапов'],'phase',ru):'',
+    info.tools?quantity(info.tools,['действие','действия','действий'],'action',ru):'',
+  ].filter(Boolean).join(' · ')
+  return {state,infoLine:infoLine||(ru?'Расход за ход':'Turn usage')}
+}
+/** Stable native disclosure: streaming updates preserve keyboard focus and the user's open state.
+ * This module is used by the React renderer and by the isolated visual entry, not a second view. */
+function mountExecutionOverview(host            ,initial         ,locale     ){
+  const details=el('details',undefined,'pp-progress')
+  const summary=el('summary'),dot=el('span',undefined,'pp-progress-dot')
+  const label=el('strong'),meta=el('span'),chevron=el('span','›','pp-progress-chevron')
+  dot.setAttribute('aria-hidden','true');chevron.setAttribute('aria-hidden','true')
+  summary.append(dot,label,meta,chevron)
+  const body=el('div',undefined,'pp-progress-body')
+  details.append(summary,body)
+  host.replaceChildren(details)
+  let info=initial,lang=locale,dirty=true
+  function renderBody(){
+    if(!details.open||!dirty)return
+    dirty=false
+    const ru=lang==='ru'
+    body.replaceChildren()
+    const rows=el('ol')
+    for(const phase of info.phases){
+      const row=el('li')
+      const when=phase.at?new Date(phase.at).toLocaleTimeString(lang,{hour:'2-digit',minute:'2-digit',second:'2-digit'}):'#'+phase.seq
+      const step=phase.next==='$text'?(ru?'Текст ответа':'Response text'):phase.next==='$capture'?(ru?'Снимок страницы':'Snapshot'):
+        phase.next==='$child'?(ru?'Субагент':'Subagent'):phase.next
+      const duration=phase.ms===undefined?'':phase.ms<1000?phase.ms+(ru?' мс':' ms'):
+        (phase.ms/1000).toLocaleString(lang,{maximumFractionDigits:1})+(ru?' с':' s')
+      row.append(el('time',when),el('span',step?(ru?'Далее: ':'Next: ')+step:
+        phase===info.phases.at(-1)&&info.live?(ru?'Обработка…':'Processing…'):(ru?'Этап обработки':'Processing phase')),el('small',duration))
+      rows.append(row)
+    }
+    if(rows.childElementCount){
+      body.append(el('p',ru?'Pi не передал публичную сводку. Ниже только зафиксированные этапы и действия.':
+        'Pi provided no public summary. Only recorded phases and actions are shown.'),rows)
+    }
+    if(info.meter){
+      const dl=el('dl'),m=info.meter
+      for(const [name,value] of [[ru?'Ввод':'Input',m.input],[ru?'Вывод':'Output',m.output],
+        [ru?'Кэш: чтение':'Cache read',m.cacheRead],[ru?'Кэш: запись':'Cache write',m.cacheWrite]]         ){
+        const pair=el('div')
+        pair.append(el('dt',name),el('dd',value.toLocaleString(lang)))
+        dl.append(pair)
+      }
+      body.append(el('strong',ru?'Токены за ход':'Tokens this turn'),dl)
+    }else if(!rows.childElementCount)body.append(el('p',ru?'Нет данных о расходе.':'No usage reported.'))
+  }
+  function update(value         ,l     ){
+    info=value;lang=l;dirty=true
+    const copy=overviewCopy(info,l)
+    label.textContent=copy.state;meta.textContent=copy.infoLine
+    details.dataset.live=String(info.live)
+    details.dataset.status=info.status
+    renderBody()
+  }
+  details.addEventListener('toggle',renderBody)
+  update(initial,locale)
+  return {update,destroy(){details.removeEventListener('toggle',renderBody);details.remove()}}
+}
+
+return {turnEvidence,visibleEvents,overviewCopy,mountExecutionOverview}})();
+registry["apps/desktop/renderer/ui/annotation-editor"]=(()=>{
+const {hitTarget,maskIntersects,roleOrder,                                              }=registry["packages/contracts/browser-picker"];
+const {MAX_ANNOTATION_NOTE,                  }=registry["packages/contracts/browser"];
+const {captureIssue,captureText}=registry["packages/contracts/capture-status"];
+
+                     
+                              
+              
+               
+                 
+                    
+              
+                             
+                   
+                                                           
+ 
+const roleNames                           ={button:'Кнопка',link:'Ссылка',image:'Картинка',heading:'Заголовок',paragraph:'Абзац',table:'Таблица',section:'Раздел'}
+const clamp=(v       ,lo       ,hi       )=>Math.min(Math.max(v,lo),hi)
+function pointerBox(a      ,b      )              {
+  return {x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),width:Math.abs(a.x-b.x)+1,height:Math.abs(a.y-b.y)+1}
+}
+function moveBox(b              ,dx       ,dy       ,resize        ){
+  if(resize)return {...b,width:clamp(b.width+dx,1,10000-b.x),height:clamp(b.height+dy,1,10000-b.y)}
+  return {...b,x:clamp(b.x+dx,0,10000-b.width),y:clamp(b.y+dy,0,10000-b.height)}
+}
+function localizedIssue(error        ,locale       ){
+  const message=error instanceof Error?error.message.replace(/^Error invoking remote method '[^']+': (Error: )?/,''):error
+  const code=captureIssue(message)
+  return code?captureText(code,locale):undefined
+}
+function el                                       (tag  ,text        ,cls        ){
+  const node=document.createElement(tag)
+  if(text!==undefined)node.textContent=text
+  if(cls)node.className=cls
+  return node
+}
+const ns='http://www.w3.org/2000/svg'
+function rect(svg              ,box              ,style       ){
+  const mark=document.createElementNS(ns,'rect')
+  mark.setAttribute('class',style)
+  mark.setAttribute('vector-effect','non-scaling-stroke')
+  writeBox(mark,box)
+  svg.append(mark)
+  return mark
+}
+function writeBox(mark               ,b              ){
+  for(const key of ['x','y','width','height']         )mark.setAttribute(key,String(b[key]))
+}
+/** One production editor over the frozen viewport. No Electron IPC here: the React boundary
+ * owns the exact project, chat and document and validates the reply before adding a draft. */
+function mountAnnotationEditor(host            ,options        ){
+  const {frame,locale}=options,ru=locale==='ru'
+  const targets=frame.targets,masks=frame.masks??[]
+  let full=options.full,busy=false,closed=false,loaded=false,missed                 
+  let selection          =targets.length?{kind:'element',index:0}:{kind:'region',box:{x:2000,y:2000,width:6000,height:6000}}
+  let drag                                   ,hover=-1
+  const box=()=>selection.kind==='element'?targets[selection.index].box:selection.box
+  const owner=new AbortController(),signal=owner.signal
+  const title=ru?'Аннотация к снимку':'Annotate snapshot'
+  const section=el('section',undefined,'pp-picker')
+  section.setAttribute('aria-label',title)
+  const button=(label       ,action         ,cls='pp-button')=>{
+    const item=el('button',label,cls)
+    item.type='button';item.addEventListener('click',action,{signal})
+    return item
+  }
+  const header=el('div',undefined,'pp-picker-title')
+  const cancel=button(ru?'Отмена · Esc':'Cancel · Esc',()=>{if(!busy)options.onCancel()})
+  header.append(el('strong',title),cancel)
+  const source=el('small',new URL(frame.url).hostname+' · '+(ru?'Управляете вы. Pi на паузе.':'You have control. Pi is paused.'))
+  const tabs=el('div',undefined,'pp-segment')
+  tabs.setAttribute('role','group');tabs.setAttribute('aria-label',ru?'Способ выделения':'Selection mode')
+  function mode(kind                   ){
+    if(busy||selection.kind===kind)return
+    if(kind==='element'&&!targets.length)return
+    drag=undefined;hover=-1;missed=undefined
+    selection=kind==='element'?{kind,index:Number(choices.value)||0}:{kind,box:{...box()}}
+    update()
+  }
+  const element=button(ru?'Элемент':'Element',()=>mode('element'),'')
+  const area=button(ru?'Область':'Region',()=>mode('region'),'')
+  tabs.append(element,area)
+  const hint=el('small',undefined,'pp-picker-hint')
+  const stage=el('div',undefined,'pp-picker-stage')
+  stage.tabIndex=0;stage.setAttribute('role','group')
+  const img=el('img')
+  img.draggable=false;img.alt=ru?'Снимок вкладки':'Tab snapshot'
+  const url=URL.createObjectURL(new Blob([new Uint8Array(frame.bytes)],{type:'image/png'}))
+  const svg=document.createElementNS(ns,'svg')
+  svg.setAttribute('viewBox','0 0 10000 10000');svg.setAttribute('preserveAspectRatio','none');svg.setAttribute('aria-hidden','true')
+  for(const mask of masks)rect(svg,mask,'pp-picker-mask')
+  const focus=rect(svg,box(),'pp-picker-frame')
+  stage.append(img,svg)
+  const choices=el('select')
+  choices.setAttribute('aria-label',ru?'Элемент страницы':'Page element')
+  targets.forEach((t,i)=>{
+    const order=roleOrder(targets,i)
+    const suffix=order.total>1?' '+order.ordinal+(ru?' из ':' of ')+order.total:''
+    const option=el('option',(i+1)+'. '+(ru?roleNames[t.role]:t.role)+suffix+' · '+Math.round(t.box.x/100)+'%, '+Math.round(t.box.y/100)+'%')
+    option.value=String(i)
+    choices.append(option)
+  })
+  choices.addEventListener('change',()=>{
+    if(!busy&&choices.value!==''){missed=undefined;selection={kind:'element',index:Number(choices.value)};hover=-1;update()}
+  },{signal})
+  const range=el('details')
+  range.append(el('summary',ru?'Границы области, %':'Region bounds, %'))
+  const controls=(['x','y','width','height']         ).map(key=>{
+    const row=el('label',ru?{x:'Слева',y:'Сверху',width:'Ширина',height:'Высота'}[key]:key,'pp-picker-range')
+    const slider=el('input'),value=el('span')
+    slider.type='range';slider.min=key==='x'||key==='y'?'0':'1';slider.step='1'
+    slider.addEventListener('input',()=>{
+      if(!busy){selection={kind:'region',box:{...box(),[key]:Number(slider.value)}};update()}
+    },{signal})
+    row.append(slider,value);range.append(row)
+    return (b              )=>{
+      slider.max=String(10000-b[({x:'width',y:'height',width:'x',height:'y'}         )[key]])
+      slider.value=String(b[key]);slider.disabled=busy
+      value.textContent=(b[key]/100).toFixed(1)+'%'
+    }
+  })
+  const info=el('small',undefined,'pp-picker-info')
+  info.setAttribute('role','status')
+  const note=el('textarea')
+  note.spellcheck=true;note.rows=3;note.maxLength=MAX_ANNOTATION_NOTE;note.value=options.initialNote
+  note.placeholder=ru?'Комментарий к выделению (необязательно)':'Optional comment on this selection'
+  note.setAttribute('aria-label',ru?'Замечание':'Note')
+  const warning=el('p',undefined,'pp-picker-warning')
+  warning.setAttribute('role','alert');warning.hidden=true
+  const explain=el('small',ru?'Pi получит описание выделения и ваш комментарий, если он есть. Изображение останется на устройстве.':'Pi receives the selected subject and optional comment. The image stays on this device.')
+  const submit=button('',()=>void attach())
+  function update(){
+    const b=box(),masked=maskIntersects(b,masks),isArea=selection.kind==='region'
+    element.setAttribute('aria-pressed',String(!isArea));area.setAttribute('aria-pressed',String(isArea))
+    element.disabled=!targets.length||busy;area.disabled=busy
+    note.disabled=cancel.disabled=choices.disabled=busy
+    choices.hidden=isArea;range.hidden=!isArea
+    if(selection.kind==='element')choices.value=missed?'':String(selection.index)
+    else controls.forEach(write=>write(b))
+    const instructions=isArea?(ru?'Протяните рамку. Стрелки сдвигают, Shift + стрелки меняют размер.':'Drag a box. Arrows move it, Shift + arrows resize it.'):
+      (ru?'Нажмите на элемент или выберите его в списке.':'Click an element or select it from the list.')
+    hint.textContent=instructions;stage.setAttribute('aria-label',instructions)
+    writeBox(focus,!isArea&&hover>=0?targets[hover].box:b)
+    focus.setAttribute('visibility',missed&&hover<0?'hidden':'visible')
+    stage.dataset.blocked=String(masked||!!missed)
+    info.dataset.blocked=String(masked||full||!!missed)
+    // A valid box next to an embed is ready to use. Never ask the user to select it again.
+    const percent=(n       )=>n<100?'<1':String(Math.round(n/100))
+    const selectionLabel=isArea?(ru?'Область: ':'Region: ')+percent(b.width)+'% × '+percent(b.height)+'%':
+      (ru?'Элемент выбран':'Element selected')
+    const message=full?(ru?'В черновике нет места для ещё одной аннотации.':'The draft already has the maximum number of marks.'):
+      missed?missed:masked?captureText('BRW-314',locale):drag?(ru?'Отпустите, чтобы выбрать область.':'Release to select the region.'):selectionLabel+
+      (masks.length?(ru?' · Скрыто вставок: ':' · Masked embeds: ')+masks.length:'')
+    // Keep the live region quiet while the pointer moves. Announce the final bounds on release.
+    info.setAttribute('aria-busy',String(!!drag))
+    if(info.textContent!==message)info.textContent=message
+    submit.textContent=busy?(ru?'Прикрепляю…':'Attaching…'):(ru?'Прикрепить в чат':'Attach to chat')
+    submit.disabled=busy||!!drag||!loaded||full||!!missed||masked
+    submit.setAttribute('aria-busy',String(busy))
+  }
+  async function attach(){
+    if(closed||busy||drag||!loaded||full||missed||maskIntersects(box(),masks))return
+    busy=true;warning.hidden=true;update()
+    try{await options.onAttach(selection,note.value.trim())}
+    catch(error){
+      if(closed)return
+      warning.textContent=localizedIssue(error,locale)??(ru?'Не удалось прикрепить. Проверьте вкладку и выберите фрагмент заново.':'Could not attach. Check the tab and select again.')
+      warning.hidden=false
+    }finally{if(!closed){busy=false;update()}}
+  }
+  const point=(e             )      =>{
+    const bounds=stage.getBoundingClientRect()
+    return {x:clamp(Math.floor((e.clientX-bounds.left)*10000/bounds.width),0,9999),
+      y:clamp(Math.floor((e.clientY-bounds.top)*10000/bounds.height),0,9999)}
+  }
+  stage.addEventListener('pointerdown',e=>{
+    if(!loaded||busy||e.button!==0||!e.isPrimary)return
+    const p=point(e)
+    if(selection.kind==='element'){
+      const index=hitTarget(targets,p.x,p.y)
+      if(index<0){
+        hover=-1;missed=maskIntersects({...p,width:1,height:1},masks)?captureText('BRW-314',locale):
+          (ru?'Нет элемента в этой точке. Попробуйте «Область».':'No target here. Try Region.')
+        update();return
+      }
+      missed=undefined;hover=-1;selection={kind:'element',index};update()
+    }else{
+      stage.setPointerCapture(e.pointerId)
+      drag={id:e.pointerId,origin:p};update()
+    }
+  },{signal})
+  function move(e             ){
+    if(!loaded||busy)return
+    const p=point(e)
+    if(selection.kind==='element'){
+      const index=hitTarget(targets,p.x,p.y)
+      if(index!==hover){hover=index;focus.setAttribute('visibility',missed&&index<0?'hidden':'visible');writeBox(focus,index<0?box():targets[index].box)}
+    }else if(drag?.id===e.pointerId){
+      selection={kind:'region',box:pointerBox(drag.origin,p)};update()
+    }
+  }
+  stage.addEventListener('pointermove',move,{signal})
+  stage.addEventListener('pointerup',e=>{if(e.pointerId===drag?.id){move(e);drag=undefined;update()}},{signal})
+  stage.addEventListener('lostpointercapture',()=>{if(drag){drag=undefined;update()}},{signal})
+  stage.addEventListener('pointerleave',()=>{hover=-1;focus.setAttribute('visibility',missed?'hidden':'visible');writeBox(focus,box())},{signal})
+  stage.addEventListener('keydown',e=>{
+    if(busy||!['ArrowLeft','ArrowUp','ArrowDown','ArrowRight'].includes(e.key))return
+    e.preventDefault();hover=-1;missed=undefined
+    const d=e.key==='ArrowLeft'||e.key==='ArrowUp'?-1:1
+    if(selection.kind==='element')selection={kind:'element',index:clamp(selection.index+d,0,targets.length-1)}
+    else{
+      const horizontal=e.key==='ArrowLeft'||e.key==='ArrowRight',step=e.altKey?10:100
+      selection={kind:'region',box:moveBox(box(),horizontal?d*step:0,horizontal?0:d*step,e.shiftKey)}
+    }
+    update()
+  },{signal})
+  note.addEventListener('input',()=>{options.onNote(note.value);update()},{signal})
+  note.addEventListener('keydown',e=>{
+    if((e.ctrlKey||e.metaKey)&&e.key==='Enter'&&!e.isComposing){e.preventDefault();void attach()}
+  },{signal})
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&!e.isComposing&&!busy){e.preventDefault();options.onCancel()}
+  },{signal})
+  img.addEventListener('load',()=>{
+    loaded=img.naturalWidth===frame.width&&img.naturalHeight===frame.height
+    if(!loaded){warning.textContent=captureText('BRW-313',locale);warning.hidden=false}
+    update()
+  },{signal})
+  img.addEventListener('error',()=>{warning.textContent=captureText('BRW-312',locale);warning.hidden=false;loaded=false;update()},{signal})
+  // The submit action must not cover the explanation or the end of the comment when
+  // a narrow inspector scrolls (e.g. all four range controls are expanded).
+  const content=el('div',undefined,'pp-picker-scroll')
+  content.append(source,tabs,hint,stage,choices,range,info,note)
+  section.append(header,content,warning,explain,submit)
+  host.replaceChildren(section);img.src=url;update();note.focus({preventScroll:true})
+  return {
+    setFull(value        ){full=value;update()},
+    destroy(){closed=true;owner.abort();URL.revokeObjectURL(url);section.remove()}
+  }
+}
+
+return {roleNames,pointerBox,moveBox,localizedIssue,mountAnnotationEditor}})();
+addEventListener('hashchange',()=>location.reload())
+const probing=location.hash==='#document'
+const template=document.querySelector(probing?'#fixture-template':'#components-template')
+document.body.append(template.content.cloneNode(true))
+if(probing){
+const {maskIntersects}=registry["packages/contracts/browser-picker"];
+const inspect=function inspectProtectedDocument(requireShield) {
+    const width = innerWidth, height = innerHeight;
+    if (!width || !height || document.visibilityState !== 'visible' || !document.body) return {
+        deny: 'hidden'
+    };
+    const result = {
+        width,
+        height,
+        scrollX,
+        scrollY,
+        masks: []
+    };
+    const roots = [
+        document
+    ];
+    let visited = 0;
+    for(let i = 0; i < roots.length; i++){
+        const root = roots[i], nodes = root.querySelectorAll('*');
+        if ((visited += nodes.length) > 40000) return {
+            deny: 'unstable'
+        };
+        for (const node of nodes){
+            if (node.shadowRoot) roots.push(node.shadowRoot);
+            const tag = node.localName;
+            if (tag !== 'iframe' && tag !== 'frame' && tag !== 'fencedframe' && tag !== 'embed' && tag !== 'object' && tag !== 'input' && tag !== 'textarea') continue;
+            const rect = node.getBoundingClientRect();
+            if (!rect.width || !rect.height || rect.right <= 0 || rect.bottom <= 0 || rect.left >= width || rect.top >= height) continue;
+            const style = getComputedStyle(node);
+            if (style.visibility === 'hidden' || style.visibility === 'collapse' || style.display === 'none') continue;
+            if (tag === 'input' || tag === 'textarea') {
+                const hint = [
+                    node.getAttribute('type'),
+                    node.getAttribute('autocomplete'),
+                    node.id,
+                    node.getAttribute('name'),
+                    node.getAttribute('aria-label'),
+                    node.getAttribute('placeholder')
+                ].join(' ');
+                if (/password|passcode|passkey|webauthn|one[-_ ]?time|cc-(?:number|csc)|otp[-_ ]?(?:code|input)|(?:sms|auth)[-_ ]?code|(?:^|[^a-z])(?:otp|pin|mfa|2fa|cvv|cvc|passwd)(?:$|[^a-z])|verification[-_ ]?code|security[-_ ]?code|парол|одноразов|код подтверждени/iu.test(hint)) return {
+                    deny: 'auth'
+                };
+                continue;
+            }
+            if (requireShield && style.opacity !== '0' || result.masks.length >= 64) return {
+                deny: 'unstable'
+            };
+            const x = Math.max(0, Math.floor((rect.left - 3) * 10000 / width));
+            const y = Math.max(0, Math.floor((rect.top - 3) * 10000 / height));
+            const right = Math.min(10000, Math.ceil((rect.right + 3) * 10000 / width));
+            const bottom = Math.min(10000, Math.ceil((rect.bottom + 3) * 10000 / height));
+            result.masks.push({
+                x,
+                y,
+                width: right - x,
+                height: bottom - y
+            });
+        }
+    }
+    return result;
+}
+const picker=()=>(function documentOperation(request, maxItems, maxName) {
+    const registry = globalThis;
+    const blocked = 'script,style,template,noscript,svg,iframe,canvas,[contenteditable],[hidden],[inert],[aria-hidden="true"]';
+    const privateContent = `${blocked},form,input,textarea,select,option,output,[role="textbox"],[role="combobox"],[role="password"]`;
+    const interactive = 'a,button,input,textarea,select,option,label,summary,[contenteditable],[role="button"],[role="link"],[role="textbox"],[role="combobox"],[tabindex]';
+    const body = document.body;
+    function displayable(element) {
+        const style = getComputedStyle(element);
+        return style.display !== 'none' && style.visibility === 'visible' && style.opacity !== '0';
+    }
+    function text(value) {
+        return value.replace(/[\u0000-\u001F\u007F\u202A-\u202E\u2066-\u2069\s]+/g, ' ').trim();
+    }
+    function next(node, root, descend) {
+        if (descend && node.firstChild) return node.firstChild;
+        let ancestor = node;
+        while(ancestor !== null && ancestor !== root && !ancestor.nextSibling)ancestor = ancestor.parentNode;
+        return ancestor === null || ancestor === root ? null : ancestor.nextSibling;
+    }
+    function hitPoint(element) {
+        if (!element.isConnected || element.ownerDocument !== document || element.matches(':disabled') || element.closest(`${blocked},[aria-disabled="true"]`) || document.visibilityState !== 'visible') return null;
+        for(let ancestor = element; ancestor !== null; ancestor = ancestor.parentElement){
+            if (!displayable(ancestor)) return null;
+        }
+        const box = element.getBoundingClientRect();
+        const left = Math.max(0, box.left);
+        const top = Math.max(0, box.top);
+        const right = Math.min(innerWidth, box.right);
+        const bottom = Math.min(innerHeight, box.bottom);
+        if (left >= right || top >= bottom) return null;
+        const x = Math.max(Math.ceil(left), Math.floor((left + right) / 2));
+        const y = Math.max(Math.ceil(top), Math.floor((top + bottom) / 2));
+        if (x >= right || y >= bottom) return null;
+        const hit = document.elementFromPoint(x, y);
+        return hit?.closest(interactive) === element ? {
+            x,
+            y
+        } : null;
+    }
+    function safeLink(raw) {
+        try {
+            const url = new URL(raw, document.baseURI);
+            return (url.protocol === 'http:' || url.protocol === 'https:') && !url.username && !url.password;
+        } catch  {
+            return false;
+        }
+    }
+    function visibleLabel(root) {
+        let value = '';
+        let node = root.firstChild;
+        for(let visited = 0; node && visited < 180 && value.length <= maxName * 2; visited++){
+            const excluded = node instanceof Element && (node.matches(privateContent) || !displayable(node));
+            if (node instanceof Text) value += node.data.slice(0, maxName * 2 + 1 - value.length);
+            node = next(node, root, !excluded);
+        }
+        return node === null && value.length <= maxName * 2 ? value : '';
+    }
+    function referencedLabel(element) {
+        const ids = (element.getAttribute('aria-labelledby') ?? '').trim().split(/\s+/, 4);
+        return text(ids.map((id)=>{
+            const label = id ? document.getElementById(id) : null;
+            return label && !label.matches(privateContent) && !label.closest(blocked) && displayable(label) ? visibleLabel(label) : '';
+        }).join(' '));
+    }
+    function describe(element) {
+        if (!(element instanceof HTMLElement)) return null;
+        const ariaLabel = element.getAttribute('aria-label');
+        if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) {
+            const type = element instanceof HTMLInputElement ? element.type : 'textarea';
+            if (![
+                'text',
+                'search',
+                'textarea'
+            ].includes(type) || element.readOnly) return null;
+            const label = element.labels?.[0];
+            const visible = label && displayable(label) ? text(visibleLabel(label)) : '';
+            const name = referencedLabel(element) || visible || text(ariaLabel ?? element.placeholder);
+            const field = `${element.name} ${element.id} ${element.autocomplete} ${ariaLabel ?? ''} ${element.placeholder} ${name}`;
+            if (!name || name.length > maxName || /password|passphrase|secret|token|one-time-code|otp|webauthn|credit.card|cc-|cvv|парол|секрет|токен/i.test(field)) return null;
+            return {
+                element,
+                name,
+                role: 'textbox',
+                operation: 'fill',
+                identity: type
+            };
+        }
+        if (element instanceof HTMLAnchorElement) {
+            if (!element.hasAttribute('href') || !safeLink(element.href) || element.hasAttribute('download') || element.target && element.target !== '_self') return null;
+            const name = text(visibleLabel(element)) || text(ariaLabel ?? '');
+            return name && name.length <= maxName ? {
+                element,
+                name,
+                role: 'link',
+                operation: 'click',
+                identity: element.href
+            } : null;
+        }
+        if (!(element instanceof HTMLButtonElement)) return null;
+        const name = text(visibleLabel(element)) || text(ariaLabel ?? '');
+        if (!name || name.length > maxName) return null;
+        const form = element.form;
+        if (element.type !== 'submit' || form === null) {
+            return {
+                element,
+                name,
+                role: 'button',
+                operation: 'click',
+                identity: element.type
+            };
+        }
+        const url = element.hasAttribute('formaction') ? element.formAction : form.action;
+        const target = element.hasAttribute('formtarget') ? element.formTarget : form.target;
+        if (!safeLink(url) || target && target !== '_self') return null;
+        return {
+            element,
+            name,
+            role: 'button',
+            operation: 'click',
+            identity: `submit:${element.getAttribute('formmethod') ?? form.method}:${url}`
+        };
+    }
+    function choiceKey(entry) {
+        const comparableName = entry.name.normalize('NFKC').replace(/\p{Cf}/gu, '').toLowerCase();
+        return `${entry.operation}:${comparableName}`;
+    }
+    function visibleChoices(root) {
+        const choices = new Map();
+        const controls = root.querySelectorAll('input,textarea,a[href],button');
+        if (controls.length > 3200) return null;
+        for (const control of controls){
+            const entry = describe(control);
+            if (!entry || !hitPoint(entry.element)) continue;
+            const key = choiceKey(entry);
+            choices.set(key, choices.has(key) ? null : entry);
+        }
+        return choices;
+    }
+    if (request.kind === 'target') {
+        const store = registry.__pipaInputRefs;
+        const entry = store?.id === request.snapshotId ? store.refs.get(request.ref) : undefined;
+        if (!entry) return 'stale_ref';
+        const point = hitPoint(entry.element);
+        if (!point) return 'stale_ref';
+        const current = describe(entry.element);
+        const operation = request.operation;
+        if (!current || current.name !== entry.name || current.operation !== (operation.kind === 'press' ? 'fill' : operation.kind) || current.identity !== entry.identity || !body || visibleChoices(body)?.get(choiceKey(current))?.element !== entry.element) return 'stale_ref';
+        if (operation.kind === 'click') return point;
+        const element = entry.element;
+        if (!(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)) return 'stale_ref';
+        if ((operation.kind === 'press' || request.focused) && document.activeElement !== element) return 'stale_ref';
+        if (operation.kind === 'press') return point;
+        const value = operation.text;
+        if (element.maxLength >= 0 && value.length > element.maxLength || /\r/.test(value) || element instanceof HTMLInputElement && /\n/.test(value)) return 'rejected';
+        return request.focused ? {
+            ...point,
+            allSelected: element.selectionStart === 0 && element.selectionEnd === element.value.length
+        } : point;
+    }
+    if (request.kind === 'picker') {
+        const list = [];
+        if (!body || !innerWidth || !innerHeight || body.matches(privateContent) || !displayable(body) || document.visibilityState !== 'visible') return list;
+        let current = body.firstChild;
+        for(let n = 0; current && n < 1800 && list.length < maxItems; n++){
+            const element = current instanceof Element ? current : null;
+            const excluded = element && (element.matches(privateContent) || !displayable(element));
+            current = next(current, body, !excluded);
+            if (!element || excluded) continue;
+            const role = element.matches('a[href],[role="link"]') ? 'link' : element.matches('button,summary,[role="button"]') ? 'button' : element.matches('h1,h2,h3,h4,h5,h6,[role="heading"]') ? 'heading' : element.matches('img,[role="img"]') ? 'image' : element.matches('p,blockquote,li,pre') ? 'paragraph' : element.matches('section,article') ? 'section' : element.matches('table,[role="table"]') ? 'table' : null;
+            if (!role) continue;
+            const rect = element.getBoundingClientRect();
+            const l = Math.max(0, rect.left), t = Math.max(0, rect.top), r = Math.min(innerWidth, rect.right), b = Math.min(innerHeight, rect.bottom);
+            if (r - l < 3 || b - t < 3 || !element.contains(document.elementFromPoint((l + r) / 2, (t + b) / 2))) continue;
+            const x = Math.floor(l / innerWidth * 10000), y = Math.floor(t / innerHeight * 10000);
+            list.push({
+                role,
+                box: {
+                    x,
+                    y,
+                    width: Math.ceil(r / innerWidth * 10000) - x,
+                    height: Math.ceil(b / innerHeight * 10000) - y
+                }
+            });
+        }
+        return list;
+    }
+    if (request.kind === 'annotation') {
+        const selection = getSelection();
+        if (!body || !selection || selection.rangeCount !== 1 || selection.isCollapsed || document.activeElement?.closest(privateContent)) return '';
+        const range = selection.getRangeAt(0);
+        const root = range.commonAncestorContainer;
+        const parent = root instanceof Element ? root : root.parentElement;
+        if (!parent || !body.contains(parent) || parent.closest(privateContent)) return '';
+        for(let ancestor = parent; ancestor !== null; ancestor = ancestor.parentElement){
+            if (!displayable(ancestor)) return '';
+        }
+        let quote = '';
+        let node = root;
+        for(let visited = 0; node && visited < 1800; visited++){
+            const intersects = range.intersectsNode(node);
+            if (intersects && node instanceof Element && (node.matches(privateContent) || !displayable(node))) return '';
+            if (intersects && node instanceof Text && quote.length < 500) {
+                const from = node === range.startContainer ? range.startOffset : 0;
+                const to = Math.min(node === range.endContainer ? range.endOffset : node.length, from + 500 - quote.length);
+                quote += node.data.slice(from, to);
+            }
+            node = next(node, root, intersects);
+        }
+        return node === null ? text(quote) : '';
+    }
+    const refs = new Map();
+    registry.__pipaInputRefs = {
+        id: request.snapshotId,
+        refs
+    };
+    if (!body || body.matches(privateContent) || document.documentElement.matches(privateContent) || !displayable(body) || !displayable(document.documentElement)) return [];
+    const items = [];
+    if (request.includeTargets) {
+        const choices = visibleChoices(body);
+        for (const entry of choices?.values() ?? []){
+            if (entry === null) continue;
+            const ref = `e${refs.size + 1}`;
+            refs.set(ref, entry);
+            items.push({
+                role: entry.role,
+                name: entry.name,
+                ref
+            });
+            if (refs.size >= 24) break;
+        }
+    }
+    const semantic = 'h1,h2,h3,h4,h5,h6,a,button,summary,th,td,[role="heading"],[role="link"],[role="button"],[role="cell"]';
+    let node = body.firstChild;
+    for(let visited = 0; node && visited < 3200 && items.length < maxItems; visited++){
+        const excluded = node instanceof Element && (node.matches(privateContent) || !displayable(node));
+        if (node instanceof Text) {
+            const name = text(node.data.slice(0, maxName * 2)).slice(0, maxName);
+            if (name) {
+                const parent = node.parentElement?.closest(semantic);
+                const ariaRole = parent?.getAttribute('role');
+                const tag = parent?.tagName;
+                const role = ariaRole === 'heading' || ariaRole === 'link' || ariaRole === 'button' || ariaRole === 'cell' ? ariaRole : /^H[1-6]$/.test(tag ?? '') ? 'heading' : tag === 'A' ? 'link' : tag === 'BUTTON' || tag === 'SUMMARY' ? 'button' : tag === 'TH' || tag === 'TD' ? 'cell' : 'text';
+                items.push({
+                    role,
+                    name
+                });
+            }
+        }
+        node = next(node, body, !excluded);
+    }
+    return items;
+})(JSON.parse("{\"kind\":\"picker\"}"), 72, 180)
+const output=document.querySelector('output'),container=document.querySelector('#field')
+const tick=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
+async function verify(){
+  const style=document.createElement('style');style.textContent="iframe,frame,embed,object,fencedframe,input[type=password i],input[autocomplete*=password i],input[autocomplete*=one-time-code i]{\n  opacity:0!important;transition:none!important;animation:none!important;filter:none!important;box-shadow:none!important;\n}"
+  document.head.append(style)
+  try{
+    await tick()
+    const plan=inspect(true),targets=picker()
+    if(plan.deny){output.textContent='Отказ: '+plan.deny;return}
+    const free=targets.filter(t=>!maskIntersects(t.box,plan.masks))
+    output.textContent='Масок: '+plan.masks.length+' · Заголовок рядом: '+(free.some(t=>t.role==='heading')?'доступен':'нет')+' · Доступных целей: '+free.length
+  }finally{style.remove()}
+}
+document.querySelector('#normal').onclick=()=>{container.replaceChildren();void verify()}
+document.querySelector('#credential').onclick=()=>{
+  const input=document.createElement('input');input.autocomplete='one-time-code';input.readOnly=true
+  input.placeholder='Пустое тестовое поле';container.replaceChildren(input);void verify()
+}
+
+}else{
+const {mountExecutionOverview,turnEvidence,visibleEvents}=registry["apps/desktop/renderer/ui/execution-overview"];
+const {mountAnnotationEditor}=registry["apps/desktop/renderer/ui/annotation-editor"];
+const $=q=>document.querySelector(q)
+const feed=[]
+let seq=1
+for(const [id,name] of ['browser_tabs','browser_snapshot','browser_screenshot'].entries()){
+  feed.push({seq:seq++,kind:'thinking',stage:'start',occurredAt:1764586835000+id*6000},
+    {seq:seq++,kind:'thinking',stage:'end',durationMs:1135+id*440},
+    {seq:seq++,kind:'tool',tool:{id,name,status:'running'}},{seq:seq++,kind:'tool',tool:{id,name,status:'succeeded'}},
+    {seq:seq++,kind:'usage',input:1850+id*110,output:21+id*10,cacheRead:20+id*5,cacheWrite:0})
+}
+feed.push({seq:seq++,kind:'thinking',stage:'start',occurredAt:1764586858000})
+const turn=status=>({id:'test',status,text:status==='succeeded'?'OK':'',
+  feed:status==='succeeded'?[...feed,{seq:seq++,kind:'text',start:0,end:2}]:feed})
+const card=mountExecutionOverview($('#slot'),turnEvidence(turn('succeeded')),'ru')
+for(const [button,status] of [['stream','running'],['stop','cancelled'],['finish','succeeded']]){
+  $('#'+button).onclick=()=>card.update(turnEvidence(turn(status)),'ru')
+}
+const meta=v=>v.kind==='thinking'||v.kind==='usage'
+$('#report').textContent=feed.filter(meta).length+' служебных записей → '+visibleEvents(turn('succeeded')).filter(meta).length+' строка. Все вызовы остаются в ленте.'
+$('#theme').onclick=()=>{
+  const light=document.documentElement.dataset.mantineColorScheme!=='light'
+  document.documentElement.dataset.mantineColorScheme=light?'light':'dark'
+  $('#theme').textContent=light?'Тёмная тема':'Светлая тема'
+}
+$('#width').onclick=()=>{$('#width').textContent=$('main').classList.toggle('narrow')?'Обычная ширина':'285 px'}
+const canvas=document.createElement('canvas')
+canvas.width=800;canvas.height=420
+const g=canvas.getContext('2d')
+g.fillStyle='#f7f8fb';g.fillRect(0,0,800,420)
+g.fillStyle='#223449';g.font='600 35px sans-serif';g.fillText('Галерея',42,68)
+g.fillStyle='#6987aa';g.fillRect(41,104,423,239)
+g.fillStyle='#e3edff';g.beginPath();g.arc(335,165,32,0,Math.PI*2);g.fill()
+g.fillStyle='#405a7a';g.beginPath();g.moveTo(41,303);g.lineTo(144,168);g.lineTo(277,290);g.lineTo(365,225);g.lineTo(464,315);g.lineTo(464,343);g.lineTo(41,343);g.fill()
+g.fillStyle='#223449';g.font='23px sans-serif';g.fillText('Тестовый кадр',42,378)
+g.fillStyle='#5c5c5c';g.fillRect(510,105,250,231)
+const frame={width:800,height:420,url:'https://example.org/gallery',
+  bytes:new Uint8Array(await (await new Promise(r=>canvas.toBlob(r))).arrayBuffer()),
+  targets:[{role:'heading',box:{x:400,y:550,width:2400,height:1440}},{role:'image',box:{x:510,y:2470,width:5300,height:5700}}],
+  masks:[{x:6375,y:2500,width:3125,height:5500}]}
+mountAnnotationEditor($('#editor'),{frame,locale:'ru',initialNote:'',full:false,
+  onNote(){},onCancel(){$('#action').textContent='Отмена (проверка события)'},
+  async onAttach(selection,note){$('#action').textContent='Локальный обработчик: '+(selection.kind==='region'?'область':'элемент')+', символов: '+note.length+'. Сообщение не отправлено.'}
+})
+
+}
+</script></body></html>

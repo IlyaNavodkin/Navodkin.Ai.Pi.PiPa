@@ -1,0 +1,18 @@
+.wf-metrics { color: var(--muted); font-size: .82rem; font-variant-numeric: tabular-nums; margin: .35rem 0; }
+.wf-metrics summary, .wf-inspection summary { cursor: pointer; color: var(--text); }
+.wf-token-parts { display: flex; flex-wrap: wrap; gap: .45rem 1rem; margin-block: .5rem; }
+.wf-token-parts b { font-weight: 600; color: var(--text); }
+.workflow-steps .wf-metrics + button { margin: 0 .4rem .3rem 0; }
+.wf-inspection { display: grid; grid-template-columns: minmax(0, 1fr); gap: .65rem; font-size: .9rem; color: var(--text); overflow-wrap: anywhere; }
+.wf-inspection p, .wf-inspection small { margin: 0; color: var(--muted); }
+.wf-inspection > button { justify-self: start; }
+.wf-input-source { padding: .7rem; border: 1px solid var(--border); border-radius: .45rem; }
+.wf-inspection pre { max-height: 28vh; overflow: auto; margin: .35rem 0; padding: .55rem; background: var(--background); white-space: pre-wrap; overflow-wrap: anywhere; font: .85rem/1.5 Consolas, monospace; }
+.wf-inspection .wf-partial { padding-inline-start: .55rem; border-inline-start: 3px solid var(--pipa-waiting); }
+.wf-change-list { padding: 0; margin: 0; list-style: none; max-height: 28vh; overflow: auto; }
+.wf-change-list li { display: grid; grid-template-columns: 6rem minmax(0, 1fr); align-items: baseline; gap: .4rem; border-top: 1px solid var(--border); padding-block: .28rem; }
+.wf-change-list span { font-size: .82rem; color: var(--muted); }
+.wf-change-list span[data-change=deleted] { color: var(--error); }
+.wf-change-list span[data-change=added] { color: var(--accent); }
+.wf-change-list button { background: transparent; padding: .2rem; border: none; color: var(--text); text-align: start; cursor: pointer; overflow-wrap: anywhere; font-family: Consolas, monospace; }
+.wf-change-list button:hover, .wf-change-list button[aria-pressed=true] { background: var(--surface-raised); text-decoration: underline; }

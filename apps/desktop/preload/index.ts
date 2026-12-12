@@ -9,6 +9,8 @@ const bridge: DesktopWindowBridge = {
     ipcRenderer.on('pipa:notice',onNotice)
     return ()=>{ipcRenderer.removeListener('pipa:notice',onNotice)}
   },
+  platform:process.platform,
+  setTitlebarTheme:scheme=>ipcRenderer.invoke('pipa:titlebar-theme',scheme),
   setInterfaceLocale: locale=>ipcRenderer.invoke('pipa:interface-locale',locale),
   request: (request) => ipcRenderer.invoke('pipa:request', request),
   copyMessageText:text=>ipcRenderer.invoke('pipa:copy-message-text',text),

@@ -1,10 +1,36 @@
 .workspace { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100dvh; }
 .titlebar {
-  display:grid; grid-template-columns:minmax(0,1fr) min(37vw,638px) minmax(0,1fr);
-  align-items:center; padding-inline:14px; min-height:48px;
-  border-bottom:1px solid var(--border); background:var(--sidebar);
+  /* Electron supplies the usable strip in CSS pixels, including left-side controls. */
+  --fallback-left:0px;
+  --fallback-right:0px;
+  --left:env(titlebar-area-x,var(--fallback-left));
+  --free:env(titlebar-area-width,calc(100vw - var(--fallback-left) - var(--fallback-right)));
+  --right:max(0px,calc(100vw - var(--left) - var(--free)));
+  padding-left:var(--left);
+  padding-right:var(--right);
+  background:var(--sidebar);
+  border-bottom:1px solid var(--border);
+  container:window-title / inline-size;
 }
-.workbench-brand { display:flex; align-items:center; gap:8px; min-width:0; white-space:nowrap; }
+.titlebar[data-platform=darwin] {--fallback-left:86px}
+.titlebar:is([data-platform=win32],[data-platform=linux]) {--fallback-right:144px}
+.pp-title-row {
+  --island:min(37vw,638px);
+  display:grid;
+  grid-template-columns: minmax(0,calc((100vw - var(--island)) / 2 - var(--left) - 14px)) var(--island) minmax(0,1fr);
+  align-items:center;
+  min-height:max(47px,env(titlebar-area-height,0px));
+  padding:0 14px;
+  app-region:drag;
+  user-select:none;
+}
+.pp-title-row :is(button,.pp-history,.dock-controls,.theme-switch) {app-region:no-drag}
+.pp-history {display:flex;gap:2px;padding-right:8px;border-right:1px solid var(--pipa-input)}
+.pp-history button {display:grid;place-items:center;width:30px;height:29px;padding:0;border:0;border-radius:8px;background:transparent;color:var(--text)}
+.pp-history button:disabled {opacity:.35}
+.pp-history button:hover:enabled {background:var(--pp-selected)}
+.pp-history button:first-child svg {transform:rotate(180deg)}
+.workbench-brand { display:flex; align-items:center; gap:8px; min-width:0; margin-right:52px; white-space:nowrap; }
 .product-name { font-weight:720; font-size:16px; letter-spacing:-.035em; }
 .brand-logo { flex:none; color:var(--text); }
 .brand-logo-hex { fill:var(--sidebar); stroke:currentColor; stroke-width:2; }
@@ -14,7 +40,7 @@
 .theme-switch { display:flex; gap:2px; padding-inline-start:8px; border-left:1px solid var(--pipa-input); }
 .titlebar .button { min-height:29px; width:30px; padding:0; border:0; font-size:14px; border-radius:8px; color:var(--muted); background:transparent; }
 .titlebar .button:hover,.titlebar .button[aria-pressed=true] { color:var(--text); background:var(--pp-selected); }
-.pp-system-notice { grid-column:1/-1; justify-self:center; padding:3px 0; }
+.pp-system-notice { width:fit-content;max-width:100%;margin-inline:auto; padding:3px 0; }
 .pp-island {
   align-self:start; position:relative; isolation:isolate; display:flex; align-items:center; justify-content:space-between;
   height:43px; padding:0 12px 2px 18px; background:var(--pp-island); gap:8px;
@@ -39,15 +65,21 @@
 .pp-session-dot[data-tone=error] {background:var(--error)}
 .pp-session-menu { max-height:60vh; overflow:auto; }
 .pp-session-menu bdi { display:block; font-weight:600; overflow-wrap:anywhere; }
-@media(max-width:1050px) {
-  .titlebar {grid-template-columns:minmax(0,1fr) 46vw minmax(0,1fr)}
-  .workbench-brand .workbench-crumb {display:none}
-}
-@media(max-width:700px) {
-  .titlebar {grid-template-columns:84px minmax(0,1fr) 84px;padding-inline:8px}
-  .pp-island {border-radius:0 0 19px 19px;padding:0 8px;gap:3px}
-  .pp-island::before,.pp-island::after,.pp-session-kind {display:none}
+@container window-title (max-width:950px) {
+  .pp-title-row {grid-template-columns:80px minmax(0,1fr) 80px;padding-inline:8px}
+  .workbench-brand {margin-right:0}
+  .workbench-brand .workbench-crumb,.pp-island::before,.pp-island::after {display:none}
+  .pp-island {border-radius:0 0 17px 17px;padding:0 8px;gap:4px;min-width:0}
   .pp-island .theme-switch {padding-left:4px}
+  .pp-history {padding-right:4px}
+}
+@container window-title (max-width:590px) {
+  .pp-title-row {grid-template-columns:34px minmax(0,1fr) 66px;padding-inline:6px}
+  .product-name,.pp-session-kind {display:none}
+  .pp-island {padding-inline:4px;gap:2px}
+  .pp-session-title {gap:3px;padding:0 2px;font-size:12px}
+  .pp-history button,.titlebar .button {width:26px}
+  .pp-history,.theme-switch {gap:0}
 }
 .workspace-grid { isolation: isolate; position: relative; display: grid; grid-template-columns: var(--dock-left) minmax(0, 1fr) var(--dock-right); min-block-size: 0; }
 .workspace-stage { grid-area: 1 / 2; display: grid; min-width: 0; min-height: 0; overflow: hidden; }
@@ -82,6 +114,12 @@
 .sidebar-search { margin-block-end: .5rem; }
 .sidebar-search input { background: var(--background); color: var(--text); border-color: var(--border); }
 .sidebar-search input::placeholder { color: var(--muted); }
+.pp-settings-sidebar {height:100%;overflow:auto;gap:14px}
+.pp-settings-sidebar nav {display:grid;gap:3px}
+.pp-settings-sidebar .pipa-quiet-action {display:flex;align-items:center;text-align:left;gap:10px;min-height:34px;padding:7px 10px;border-radius:8px;color:var(--text)}
+.pp-settings-sidebar .pipa-quiet-action[aria-current=page] {background:var(--pp-fill);font-weight:600}
+.pp-settings-sidebar .settings-back {margin-top:auto}
+.pp-settings-sidebar .settings-back svg {transform:rotate(180deg)}
 .sidebar-nav { display: grid; gap: .15rem; margin-top: auto; padding-top: .6rem; border-top: 1px solid var(--border); }
 .sidebar-nav .button { justify-content: flex-start; width: 100%; border-color: transparent; }
 .sidebar-nav .button[aria-current=page] { background: var(--surface-raised); color: var(--accent); }

@@ -13,6 +13,8 @@ export interface DesktopWindowBridge extends DesktopBridge {
   components():Promise<import('../main/components').ComponentReport>
   setNoticePrefs(prefs:import('../../../packages/contracts/notices').NoticePrefs):Promise<void>
   onNotice(listener:(event:import('../../../packages/contracts/notices').NoticePresentation)=>void):()=>void
+  readonly platform:string
+  setTitlebarTheme(scheme:'light'|'dark'):Promise<void>
   setInterfaceLocale(locale:'ru'|'en'):Promise<void>
   copyMessageText(text:string):Promise<boolean>
   revealSkill(selection:SkillRevealCommand):Promise<boolean>

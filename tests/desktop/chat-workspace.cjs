@@ -7,6 +7,35 @@ const {_electron}=require('playwright-core')
 const {createPiFixture,fixtureModels}=require('../../spikes/pi/r04.cjs')
 const repo=resolve(__dirname,'../..')
 
+async function checkTitlebar(page){
+  const checks=await page.evaluate(()=>{
+    const bar=document.querySelector('.titlebar')
+    const bounds=selector=>bar.querySelector(selector).getBoundingClientRect()
+    const area=navigator.windowControlsOverlay?.getTitlebarAreaRect()
+    function clear(left,right){
+      const logo=bounds('.brand-logo'),island=bounds('.pp-island'),docks=bounds('.dock-controls')
+      return logo.left>=left-1&&logo.right<=island.left&&island.right<=docks.left&&docks.right<=right+1
+    }
+    const island=bounds('.pp-island')
+    const result={
+      reserved:area?.width>0&&area.width<innerWidth&&clear(area.left,area.right),
+      centered:innerWidth<1200||Math.abs(island.left+island.right-innerWidth)<2,
+      draggable:getComputedStyle(bar.querySelector('.pp-title-row')).webkitAppRegion==='drag',
+      interactive:[...bar.querySelectorAll('button')].every(el=>getComputedStyle(el).webkitAppRegion==='no-drag'),
+    }
+    // Exercise left and split control strips even on a right-hand Windows desktop.
+    for(const [left,right] of [[90,0],[66,72]]){
+      bar.style.setProperty('--left',left+'px')
+      bar.style.setProperty('--right',right+'px')
+      result['insets-'+left]=clear(left,innerWidth-right)
+    }
+    bar.style.removeProperty('--left')
+    bar.style.removeProperty('--right')
+    return result
+  })
+  for(const [key,value] of Object.entries(checks))assert.ok(value,key)
+}
+
 async function test(){
   const root=await mkdtemp(join(tmpdir(),'pi-pa-chat-')),project=join(root,'Studio Atlas')
   const errors=[]
@@ -28,6 +57,8 @@ async function test(){
     await app.evaluate(({dialog},folder)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[folder]})},project)
     await button('Светлая').click()
     await page.locator('.brand-logo').waitFor()
+    const back=button('Назад по разделам'),forward=button('Вперёд по разделам')
+    assert.ok(await back.isDisabled()&&await forward.isDisabled())
     await button('Выбрать папку').click()
     const input=page.getByRole('textbox',{name:'Сообщение для Pi',exact:true})
     await input.waitFor()
@@ -84,6 +115,7 @@ async function test(){
     await button('Тёмная').click()
     await page.locator('html[data-mantine-color-scheme=dark]').waitFor()
     await shot('dark')
+    await checkTitlebar(page)
     await page.locator('.pp-thinking button').click()
     await page.locator('.pp-thinking-text').waitFor()
     await page.locator('[data-feed=tool-result] summary').click()
@@ -98,7 +130,29 @@ async function test(){
     }
     await switchChat('План релиза')
     assert.equal(await input.inputValue(),'')
-    await switchChat('Поиск по задачам')
+    const heading=name=>page.getByRole('heading',{name,exact:true}).waitFor()
+    await back.click()
+    await heading('Поиск по задачам')
+    assert.equal(await input.inputValue(),'Сохрани этот черновик')
+    await forward.press('Enter')
+    await heading('План релиза')
+    await back.click()
+    await heading('Поиск по задачам')
+    for(const name of ['Расход токенов','Журнал','Архив сессий'])assert.equal(await button(name).count(),0)
+    await button('Настройки').click()
+    await heading('Настройки')
+    assert.ok(await forward.isDisabled())
+    await button('Расход токенов').click()
+    await button('Расход токенов').and(page.locator('[aria-current=page]')).waitFor()
+    await button('Журнал').click()
+    await heading('Ошибки и диагностика')
+    await back.click()
+    await button('Расход токенов').and(page.locator('[aria-current=page]')).waitFor()
+    await forward.click()
+    await heading('Ошибки и диагностика')
+    await button('Выйти из настроек').click()
+    await heading('Поиск по задачам')
+    assert.equal(fixture.count,3)
     assert.equal(await input.inputValue(),'Сохрани этот черновик')
     await button('Прикрепить к чату').click()
     await button('Закрыть предпросмотр').click()
@@ -118,6 +172,15 @@ async function test(){
     await page.locator('.project-file-preview').waitFor({state:'hidden'})
     assert.ok(await open.evaluate(node=>document.activeElement===node))
     assert.equal(await input.inputValue(),'Сохрани этот черновик')
+    await page.locator('.main .viewport').evaluate(el=>{el.scrollTop=70})
+    await switchChat('План релиза')
+    await back.click()
+    await heading('Поиск по задачам')
+    await page.waitForFunction(()=>Math.abs(document.querySelector('.main .viewport').scrollTop-70)<2)
+    assert.equal(await input.inputValue(),'Сохрани этот черновик')
+    await size(480,740)
+    await page.waitForFunction(()=>innerWidth===480)
+    await checkTitlebar(page)
     await size(1920,1080)
     await page.locator('.workspace:not([data-compact])').waitFor()
     await page.evaluate(()=>localStorage.setItem('pipa.ui.layout.v1',JSON.stringify({
@@ -129,7 +192,7 @@ async function test(){
     await noOverflow()
     await shot('restored')
     assert.deepEqual(errors,[])
-    console.log('Verified project chat, mascot phases, reduced motion, tool, streaming, theme, session menu, file snapshot and compact drawer.')
+    console.log('Verified titlebar bounds, history, settings, project chat, mascot phases, reduced motion, tool, streaming, theme, session menu, file snapshot and compact drawer.')
   }catch(e){if(page&&!page.isClosed())await shot('failed');throw e}
   finally{await app?.close();await fixture?.close();await rm(root,{recursive:true,force:true,maxRetries:4})}
 }

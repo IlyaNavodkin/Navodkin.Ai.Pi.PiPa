@@ -16,6 +16,9 @@ interface WorkspaceLayoutProps {
   contextOpenRequest?: number
   contextTitle: string
   screenName: string
+  settingsOpen: boolean
+  onBack?: () => void
+  onForward?: () => void
   session?: ReactNode
   projectName?: string
   warning?: ReactNode
@@ -49,7 +52,7 @@ function readLayout(): Layout {
   }
 }
 
-export function WorkspaceLayout({ navigation, context, contextHost, contextOpenRequest, contextTitle, screenName, session, projectName, warning, children }: WorkspaceLayoutProps) {
+export function WorkspaceLayout({ navigation, context, contextHost, contextOpenRequest, contextTitle, screenName, settingsOpen, onBack, onForward, session, projectName, warning, children }: WorkspaceLayoutProps) {
   const { locale, text: { layout: labels } } = useInterfaceLocale()
   const [layout, setLayout] = useState(readLayout)
   const [width, setWidth] = useState(() => window.innerWidth)
@@ -95,6 +98,12 @@ export function WorkspaceLayout({ navigation, context, contextHost, contextOpenR
     dock === 'navigation' ? clampedNavigation : clampedContext
   const maxWidth = (dock: Dock) => available - (shown(opposite(dock)) ? dockWidth(opposite(dock)) : 0)
 
+  function visit(action:()=>void) {
+    setDrawer(null)
+    setExpanded(null)
+    action()
+  }
+
   function toggle(dock: Dock) {
     if(expanded){
       setExpanded(null)
@@ -131,7 +140,7 @@ export function WorkspaceLayout({ navigation, context, contextHost, contextOpenR
         style={compact&&open?{width:dockWidth(dock)}:undefined}>
           <section className="dock" hidden={!open} aria-label={labels.panel(dock)}>
             <header className="dock-head">
-              <span className="dock-title">{dock === 'navigation' ? (locale==='ru'?'Сессии':'Sessions') : contextTitle}</span>
+              <span className="dock-title">{dock === 'navigation' ? (settingsOpen?(locale==='ru'?'Настройки':'Settings'):(locale==='ru'?'Сессии':'Sessions')) : contextTitle}</span>
               <button type="button" className="dock-icon" title={maximizeLabel} aria-label={maximizeLabel+' · '+labels[dock]}
                 aria-pressed={expanded===dock} onClick={()=>setExpanded(expanded===dock?null:dock)}>
                 <svg width="15" height="15" viewBox="0 0 16 16" stroke="currentColor" fill="none" aria-hidden="true">
@@ -191,18 +200,30 @@ export function WorkspaceLayout({ navigation, context, contextHost, contextOpenR
         if(expanded){event.preventDefault();setExpanded(null)}
         else if(compact&&drawer){event.preventDefault();setDrawer(null)}
       }}>
-      <header className="titlebar">
-        <div className="workbench-brand">
-          <BrandLogo/><span className="product-name">Pi Pa</span>
-          {projectName&&<bdi className="workbench-crumb" title={projectName}>{projectName}</bdi>}
-        </div>
-        <div className="pp-island">
-          {session??<span className="pp-island-screen workbench-crumb">{screenName}</span>}
-          <ThemeSwitch />
-        </div>
-        <div className="dock-controls" role="group" aria-label={labels.panels}>
-          <Button ref={element => { dockToggle.current.navigation = element }} className="button button-small button-quiet" variant="default" aria-pressed={shown('navigation')} aria-label={labels.navigation} title={labels.navigation} onClick={() => toggle('navigation')}><Icon name="navigation" size={17}/></Button>
-          <Button ref={element => { dockToggle.current.context = element }} className="button button-small button-quiet" variant="default" aria-pressed={shown('context')} aria-label={labels.context} title={labels.context} onClick={() => toggle('context')}><Icon name="context" size={17}/></Button>
+      <header className="titlebar" data-platform={window.piPa?.platform}>
+        <div className="pp-title-row">
+          <div className="workbench-brand">
+            <BrandLogo/><span className="product-name">Pi Pa</span>
+            {projectName&&<bdi className="workbench-crumb" title={projectName}>{projectName}</bdi>}
+          </div>
+          <div className="pp-island">
+            <div className="pp-history" role="group" aria-label={locale==='ru'?'История переходов':'Workspace history'}>
+              <button type="button" disabled={!onBack} onClick={()=>onBack&&visit(onBack)}
+                aria-label={locale==='ru'?'Назад по разделам':'Back in workspace'} title={locale==='ru'?'Назад':'Back'}>
+                <Icon name="chevron-right" size={16}/>
+              </button>
+              <button type="button" disabled={!onForward} onClick={()=>onForward&&visit(onForward)}
+                aria-label={locale==='ru'?'Вперёд по разделам':'Forward in workspace'} title={locale==='ru'?'Вперёд':'Forward'}>
+                <Icon name="chevron-right" size={16}/>
+              </button>
+            </div>
+            {session??<span className="pp-island-screen workbench-crumb">{screenName}</span>}
+            <ThemeSwitch />
+          </div>
+          <div className="dock-controls" role="group" aria-label={labels.panels}>
+            <Button ref={element => { dockToggle.current.navigation = element }} className="button button-small button-quiet" variant="default" aria-pressed={shown('navigation')} aria-label={labels.navigation} title={labels.navigation} onClick={() => toggle('navigation')}><Icon name="navigation" size={17}/></Button>
+            <Button ref={element => { dockToggle.current.context = element }} className="button button-small button-quiet" variant="default" aria-pressed={shown('context')} aria-label={labels.context} title={labels.context} onClick={() => toggle('context')}><Icon name="context" size={17}/></Button>
+          </div>
         </div>
         {warning&&<div className="pp-system-notice">{warning}</div>}
       </header>

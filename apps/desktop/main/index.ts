@@ -65,10 +65,18 @@ function assertMainFrame(event: IpcMainInvokeEvent): BrowserWindow {
   return mainWindow
 }
 
+function titleBarOverlay(dark:boolean) {
+  return {height:47, color:dark?'#1a1b1e':'#ffffff', symbolColor:dark?'#f3f3f5':'#151619'}
+}
+
 async function openWindow(): Promise<void> {
   Menu.setApplicationMenu(null)
   const window = new BrowserWindow({
     title: 'Pi Pa',
+    titleBarStyle: 'hidden',
+    ...(process.platform==='darwin'
+      ? {titleBarOverlay:true,trafficLightPosition:{x:14,y:16}}
+      : {titleBarOverlay:titleBarOverlay(nativeTheme.shouldUseDarkColors)}),
     icon: join(__dirname, '../renderer/pi-pa.png'),
     width: 1340,
     height: 820,
@@ -86,6 +94,12 @@ async function openWindow(): Promise<void> {
   })
 
   mainWindow = window
+  ipcMain.handle('pipa:titlebar-theme',(event,scheme:unknown)=>{
+    assertMainFrame(event)
+    if(process.platform!=='darwin' && (scheme==='dark'||scheme==='light')) {
+      window.setTitleBarOverlay(titleBarOverlay(scheme==='dark'))
+    }
+  })
   let editLocale:'ru'|'en'='ru';
   attachEditMenu(window,rendererUrl,()=>editLocale);
   const notices=nativeNotices(window,()=>editLocale,projectId=>core?.reportFault('APP-003',projectId))

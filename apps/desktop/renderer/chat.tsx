@@ -58,6 +58,8 @@ export type ChatForkState =
   | { status: 'ready'; conversation: Conversation; error?: string }
 
 interface ChatProps {
+  viewportRef: RefObject<HTMLDivElement|null>
+  readingPosition?: {chatId:string;top:number}
   project: Project | undefined
   conversation: Conversation | undefined
   onStartChat?(mode: ConversationMode, agentRevisionId?: string): Promise<string|undefined>
@@ -132,7 +134,8 @@ export function Chat(props: ChatProps) {
   const composerInput = useRef<HTMLTextAreaElement>(null)
   const mention = useFileMention({input:composerInput,projectId:props.project?.id,scope:props.conversation?.id??props.project?.id,
     text:props.draft,files:props.files,onChange:props.onDraftChange,onAttach:props.onAttachFile})
-  const viewport = useRef<HTMLDivElement>(null)
+  const viewport = props.viewportRef
+  const restoredPosition=useRef<ChatProps['readingPosition']>(undefined)
   const placedSearch=useRef<string|undefined>(undefined)
   const placedUnread=useRef<string|undefined>(undefined)
   const searchTarget = useRef<HTMLLIElement>(null)
@@ -249,6 +252,19 @@ export function Chat(props: ChatProps) {
     setCompactOpen(false)
     setCompactError(undefined)
   }, [conversationId])
+
+  useLayoutEffect(() => {
+    const position=props.readingPosition
+    if(position && position!==restoredPosition.current && position.chatId===conversationId &&
+       !props.loading && !props.historyLoading && !highlighted && history.length && viewport.current){
+      restoredPosition.current=position
+      anchorEntered.current=conversationId
+      followLatest.current=false
+      viewport.current.scrollTop=position.top
+      setAway(true)
+      virtual.onScroll()
+    }
+  },[conversationId,props.readingPosition,props.loading,props.historyLoading,highlighted,history.length])
 
   useLayoutEffect(() => {
     if (!conversationId || props.loading || highlighted || anchorEntered.current === conversationId || !props.turns.length) return

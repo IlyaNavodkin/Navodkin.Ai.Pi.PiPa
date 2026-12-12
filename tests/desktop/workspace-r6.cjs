@@ -63,10 +63,16 @@ async function size(app,width,height){
     await page.getByRole('menuitem',{name:'Удалить из списка…',exact:true}).click();
     await page.getByRole('dialog').getByRole('button',{name:'Убрать в архив',exact:true}).click();
     await row1.waitFor({state:'hidden'});
+    assert.equal(await page.getByRole('button',{name:'Назад по разделам',exact:true}).isDisabled(),true,
+      'history skips the archived chat and the empty project placeholder');
+    await left(page).getByRole('button',{name:'Настройки',exact:true}).click();
     await left(page).getByRole('button',{name:'Архив сессий',exact:true}).click();
-    await page.getByRole('dialog').getByRole('button',{name:'Вернуть',exact:true}).click();
-    await row1.and(page.locator('[data-pinned=true]')).waitFor();
+    const archived=page.getByRole('dialog').getByRole('button',{name:'Вернуть',exact:true});
+    await archived.click();
+    await archived.waitFor({state:'hidden'});
     await page.keyboard.press('Escape');
+    await left(page).getByRole('button',{name:'Выйти из настроек',exact:true}).click();
+    await row1.and(page.locator('[data-pinned=true]')).waitFor();
 
     const input=page.getByRole('textbox',{name:'Сообщение для Pi',exact:true});
     await input.fill('Synthetic sentence for local spelling');

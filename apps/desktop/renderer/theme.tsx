@@ -1,4 +1,5 @@
 import { Button, localStorageColorSchemeManager, useComputedColorScheme, useMantineColorScheme } from '@mantine/core'
+import { useEffect } from 'react'
 import { Icon } from './ui/lucide'
 import { useInterfaceLocale } from './locale-provider'
 
@@ -13,6 +14,9 @@ export function setInitialColorScheme(): void {
 export function ThemeSwitch() {
   const { text: { theme: labels } } = useInterfaceLocale()
   const colorScheme = useComputedColorScheme('light', { getInitialValueInEffect: false })
+  useEffect(()=>{
+    void window.piPa?.setTitlebarTheme?.(colorScheme).catch(()=>undefined)
+  },[colorScheme])
   const { setColorScheme } = useMantineColorScheme({ keepTransitions: true })
   return (
     <div className="theme-switch" role="group" aria-label={labels.group}>

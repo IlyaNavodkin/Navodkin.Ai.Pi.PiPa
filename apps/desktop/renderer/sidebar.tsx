@@ -7,6 +7,7 @@ import type {ShelfEntry,ShelfKind,ShelfRequest} from '../../../packages/contract
 import type {WorkflowRunSummary} from '../../../packages/contracts/workflow-run'
 import {searchHistory,type HistorySearchResult} from './history-search'
 import {interfaceMessages} from './locale-messages'
+import {inSettings} from './workspace-history'
 import {useInterfaceLocale} from './locale-provider'
 import {ProjectFold} from './ui/project-fold'
 import {PaneTabs} from './ui/pane-tabs'
@@ -235,12 +236,42 @@ export function Sidebar(props:SidebarProps){
     </>
   }
 
-  if(props.screen==='settings')return <aside className="sidebar pipa-session-sidebar" aria-label={labels.screens.settings}>
-    <nav aria-label={labels.screens.settings} style={{display:'grid',gap:4}}>
-      <button type="button" aria-current={props.memoryOpen?undefined:'page'} className="pipa-quiet-action" onClick={()=>props.onSelectScreen('settings')}>{locale==='ru'?'Основные':'General'}</button>
-      {props.onManageStorage&&<button type="button" aria-current={props.memoryOpen?'page':undefined} className="pipa-quiet-action" onClick={props.onManageStorage}>{locale==='ru'?'Память чатов':'Chat storage'}</button>}
+  if(inSettings(props.screen))return <aside className="sidebar pp-settings-sidebar" aria-label={labels.screens.settings}>
+    <nav aria-label={labels.screens.settings}>
+      <button type="button" aria-current={props.screen==='settings'&&!props.memoryOpen?'page':undefined} className="pipa-quiet-action" onClick={()=>props.onSelectScreen('settings')}>
+        <Icon name="controls" size={15}/>{locale==='ru'?'Основные':'General'}
+      </button>
+      {props.onManageStorage&&<button type="button" aria-current={props.memoryOpen?'page':undefined} className="pipa-quiet-action" onClick={props.onManageStorage}>
+        <Icon name="inbox" size={15}/>{locale==='ru'?'Память чатов':'Chat storage'}
+      </button>}
+      {(['usage','logs'] as const).map(screen=><button type="button" key={screen} className="pipa-quiet-action"
+        aria-current={props.screen===screen?'page':undefined} onClick={()=>props.onSelectScreen(screen)}>
+        <Icon name={icons[screen]} size={15}/>{labels.screens[screen]}
+      </button>)}
+      <button type="button" className="pipa-quiet-action" onClick={()=>{setError(undefined);setShowArchive(true)}}><Icon name="clock" size={15}/>{actions.removed}</button>
     </nav>
-    <button type="button" className="pipa-quiet-action settings-back" onClick={props.onExitSettings}>{locale==='ru'?'Выйти из настроек':'Back to workspace'}</button>
+    <button type="button" className="pipa-quiet-action settings-back" onClick={props.onExitSettings}>
+      <Icon name="chevron-right" size={15}/>{locale==='ru'?'Выйти из настроек':'Back to workspace'}
+    </button>
+    {showArchive&&<Modal opened centered title={actions.removed} onClose={()=>{if(!busy)setShowArchive(false)}} withCloseButton={!busy}>
+      <div className="pipa-shelf-dialog">
+        {!archived.length&&!props.hiddenProjects.length&&<p>{actions.none}</p>}
+        {props.hiddenProjects.length>0&&<>
+          <strong>{t.hidden}</strong>
+          <ul className="pipa-archive-list">{props.hiddenProjects.map(item=><li key={item.id}>
+            <div><bdi>{item.title}</bdi><small>{item.root}</small></div>
+            <button type="button" className="pipa-quiet-action" disabled={busy||props.navigationDisabled}
+              onClick={()=>{setShowArchive(false);setQuery('');props.onRestoreProject(item.id)}}>{actions.restore}</button>
+          </li>)}</ul>
+        </>}
+        {error&&<p className="error-text" role="alert">{error}</p>}
+        <ul className="pipa-archive-list">{archived.map(item=><li key={shelfKey(item.kind,item.id)}>
+          <div><bdi>{item.title}</bdi><small>{props.projects.find(project=>project.id===item.projectId)?.title} · {item.kind==='chat'?t.chats:t.runs}</small></div>
+          <button type="button" className="pipa-quiet-action" disabled={busy||props.navigationDisabled}
+            onClick={()=>prepare(item.kind,item.projectId,item.id,item.title,'restore')}>{actions.restore}</button>
+        </li>)}</ul>
+      </div>
+    </Modal>}
   </aside>
   return <aside className="sidebar pipa-session-sidebar" aria-label={labels.projectsAndChats}>
     <header className="pipa-sidebar-top">
@@ -296,11 +327,10 @@ export function Sidebar(props:SidebarProps){
       ]}/>
     </div>
     <nav className="sidebar-nav pipa-sidebar-foot" aria-label={labels.sections}>
-      {(['runs','requests','agents','workflows','usage','logs','settings'] as const).map(screen=><button type="button" key={screen} className="pipa-quiet-action"
+      {(['runs','requests','agents','workflows','settings'] as const).map(screen=><button type="button" key={screen} className="pipa-quiet-action"
         aria-current={props.screen===screen?'page':undefined} onClick={()=>props.onSelectScreen(screen)}>
         <Icon name={icons[screen]} size={15}/>{labels.screens[screen]}
       </button>)}
-      <button type="button" className="pipa-quiet-action" onClick={()=>{setError(undefined);setShowArchive(true)}}><Icon name="clock" size={15}/>{actions.removed}</button>
     </nav>
     {confirm&&<Modal opened centered title={actions.archive} onClose={()=>{if(!busy)setConfirm(undefined)}} closeOnClickOutside={false}
       closeOnEscape={!busy} withCloseButton={!busy}>
@@ -309,25 +339,6 @@ export function Sidebar(props:SidebarProps){
         {error&&<p className="error-text" role="alert">{error}</p>}
         <div className="pipa-shelf-dialog-actions"><button type="button" className="button" data-autofocus disabled={busy} onClick={()=>setConfirm(undefined)}>{actions.cancel}</button>
         <button type="button" className="button button-primary" disabled={busy} onClick={()=>{void change(confirm.request)}}>{actions.confirm}</button></div>
-      </div>
-    </Modal>}
-    {showArchive&&<Modal opened centered title={actions.removed} onClose={()=>{if(!busy)setShowArchive(false)}} withCloseButton={!busy}>
-      <div className="pipa-shelf-dialog">
-        {!archived.length&&!props.hiddenProjects.length&&<p>{actions.none}</p>}
-        {props.hiddenProjects.length>0&&<>
-          <strong>{t.hidden}</strong>
-          <ul className="pipa-archive-list">{props.hiddenProjects.map(item=><li key={item.id}>
-            <div><bdi>{item.title}</bdi><small>{item.root}</small></div>
-            <button type="button" className="pipa-quiet-action" disabled={busy||props.navigationDisabled}
-              onClick={()=>{setShowArchive(false);setQuery('');props.onRestoreProject(item.id)}}>{actions.restore}</button>
-          </li>)}</ul>
-        </>}
-        {error&&<p className="error-text" role="alert">{error}</p>}
-        <ul className="pipa-archive-list">{archived.map(item=><li key={shelfKey(item.kind,item.id)}>
-          <div><bdi>{item.title}</bdi><small>{props.projects.find(project=>project.id===item.projectId)?.title} · {item.kind==='chat'?t.chats:t.runs}</small></div>
-          <button type="button" className="pipa-quiet-action" disabled={busy||props.navigationDisabled}
-            onClick={()=>prepare(item.kind,item.projectId,item.id,item.title,'restore')}>{actions.restore}</button>
-        </li>)}</ul>
       </div>
     </Modal>}
   </aside>

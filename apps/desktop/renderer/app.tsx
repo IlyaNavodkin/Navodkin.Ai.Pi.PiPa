@@ -1,4 +1,5 @@
 import {forgetMark} from './browser-selection'
+import {inSettings,useWorkspaceHistory} from './workspace-history'
 import {useProjectList} from './use-project-list'
 import type {ChatImage} from '../../../packages/contracts/chat-image'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
@@ -126,7 +127,7 @@ export function App() {
   const [screen, setScreen] = useState<WorkspaceScreen>('chats')
   const [storage,setStorage]=useState<{id?:string}>()
   function showStorage(id?:string){selectScreen('settings');setStorage({id})}
-  const backFromSettings=useRef<WorkspaceScreen>('chats')
+  const [readingPosition,setReadingPosition]=useState<{chatId:string;top:number}>()
   const [runTarget, setRunTarget] = useState<{ projectId: string; runId: string; chatId?: string }>()
   const [navTab,setNavTab]=useState<NavTab>(()=>{try{return localStorage.getItem('pipa.ui.sessions.v1')==='runs'?'runs':'chats'}catch{return 'chats'}})
   useEffect(()=>{try{localStorage.setItem('pipa.ui.sessions.v1',navTab)}catch{/* continue with the live choice */}},[navTab])
@@ -271,9 +272,38 @@ export function App() {
   const canAttachFile = connected && project && !navigationBusy && !submitting && !conversation?.managedWorkflowRunId && !conversation?.managedSubagentId && !conversation?.runtimeBlocked &&
     !chatTurns.some(turn => turn.status === 'interrupted')
 
+  const visits=useWorkspaceHistory({
+    screen,tab:navTab,projectId:project?.id,storage,run:screen==='runs'?runTarget:undefined,
+    chatId:screen==='chats'?conversationId:undefined,turnId:screen==='chats'?historyTarget?.turnId:undefined,
+  },item=>{
+    if(item.projectId && !projectList.visible.some(p=>p.id===item.projectId))return false
+    if(item.screen==='chats'&&!item.projectId&&project)return false
+    if(item.screen==='chats'&&!item.chatId&&conversations.some(c=>
+      c.projectId===item.projectId&&!c.managedWorkflowRunId&&!c.managedSubagentId))return false
+    if(item.chatId && !conversations.some(c=>c.id===item.chatId&&c.projectId===item.projectId))return false
+    if(item.storage?.id && !allConversations.some(c=>c.id===item.storage?.id))return false
+    if(item.run && (shelf.get(shelfKey('run',item.run.runId))?.archived ||
+      !sessions.state.runs.some(run=>run.id===item.run?.runId && run.projectId===item.projectId)))return false
+    return true
+  },item=>{
+    navigationEpoch.current++
+    setWorktreeSource(undefined)
+    setBrowserRequest(undefined)
+    setFileOpenRequest(undefined)
+    if(item.projectId)projectList.select(item.projectId,item.chatId)
+    setHistoryTarget(item.turnId?{turnId:item.turnId,key:navigationEpoch.current}:undefined)
+    setReadingPosition(item.chatId&&item.scrollTop!==undefined?{chatId:item.chatId,top:item.scrollTop}:undefined)
+    setStorage(item.storage)
+    setRunTarget(item.run)
+    setNavTab(item.tab)
+    setScreen(item.screen)
+  })
+  const exitSettings=visits.exitSettings??(()=>selectScreen('chats'))
+
   function selectScreen(next: WorkspaceScreen) {
+    visits.remember()
+    setReadingPosition(undefined)
     setStorage(undefined)
-    if(next==='settings'&&screen!=='settings')backFromSettings.current=screen
     navigationEpoch.current++
     setWorktreeSource(undefined)
     setRunTarget(undefined)
@@ -284,6 +314,8 @@ export function App() {
   }
 
   function selectConversation(projectId: string, conversationId?: string, turnId?: string) {
+    visits.remember()
+    setReadingPosition(undefined)
     setStorage(undefined)
     navigationEpoch.current++
     setWorktreeSource(undefined)
@@ -579,7 +611,10 @@ export function App() {
 
   return (
     <WorkspaceLayout
-      screenName={text.sidebar.screens[screen]}
+      screenName={storage?(locale==='ru'?'Память чатов':'Chat storage'):text.sidebar.screens[screen]}
+      settingsOpen={inSettings(screen)}
+      onBack={connected&&!navigationBusy?visits.back:undefined}
+      onForward={connected&&!navigationBusy?visits.forward:undefined}
       projectName={screen==='chats'?project?.title:undefined}
       session={screen==='chats'&&conversation?<SessionTitle current={conversation} chats={menuChats}
         states={chatBadges} onSelect={selectConversation} disabled={!connected||navigationBusy}/>:undefined}
@@ -598,9 +633,9 @@ export function App() {
           selectedProjectId={project?.id} selectedConversationId={conversationId} selectedRunId={runTarget?.runId}
           runs={sessions.state.runs} runError={sessions.state.runError} shelf={shelf} reads={seen}
           tab={navTab} onTab={setNavTab} screen={screen} navigationDisabled={!connected||navigationBusy}
-          onExitSettings={()=>selectScreen(backFromSettings.current)}
+          onExitSettings={exitSettings}
           onSelectScreen={selectScreen} onOpenProject={openProject}
-          onSelectProject={id=>{if(navTab==='runs'){projectList.select(id);setRunTarget(undefined)}else selectConversation(id)}}
+          onSelectProject={id=>{if(navTab==='runs'){visits.remember();projectList.select(id);setRunTarget(undefined)}else selectConversation(id)}}
           onCreateWorktree={project?()=>setWorktreeSource({project,epoch:++navigationEpoch.current}):undefined}
           onNewChat={()=>{void newChat()}}
           onNewAgentChat={()=>showAgentPicker()}
@@ -670,7 +705,7 @@ export function App() {
         <WorkflowRuns key={runTarget?.runId ?? project?.id} project={project} projects={projects}
           revisions={actualRevisions} initialChatId={runTarget?.chatId} onSelectRun={openWorkflowRun}
           initialRunId={runTarget && runTarget.projectId === project?.id ? runTarget.runId : undefined}
-          onWorkflows={() => setScreen('workflows')} onRequests={() => setScreen('requests')}
+          onWorkflows={() => selectScreen('workflows')} onRequests={() => selectScreen('requests')}
           onOpenChat={(id, chatId, turnId) => { void openWorkflowChat(id, chatId, turnId) }} />
         {error && <p role="alert" className="app-error">{error}</p>}
       </Suspense>}
@@ -682,7 +717,7 @@ export function App() {
         <Insights key={screen} screen={screen} projects={projects} connected={connected}/>
       </Suspense>}
       {screen==='settings'&&(storage?<ChatMemory key={storage.id??'all'} initialId={storage.id}
-        onClose={()=>selectScreen(storage.id?backFromSettings.current:'settings')}
+        onClose={storage.id?exitSettings:()=>selectScreen('settings')}
         onChanged={()=>{setHistoryTarget(undefined);setReload(n=>n+1);sessions.refresh()}}/>:
         <WorkspaceSettings connected={connected} components={components.panel} onMemory={()=>showStorage()}/>)}
       {screen === 'chats' && (
@@ -703,6 +738,7 @@ export function App() {
           } : undefined}
           onMemory={conversationId?()=>showStorage(conversationId):undefined}
           onStartChat={(mode,agent)=>newChat(agent,mode)}
+          viewportRef={visits.viewport} readingPosition={readingPosition}
           highlightTurnId={historyTarget?.turnId}
           agentLabel={pinnedRevision ? `${pinnedRevision.name} · v${pinnedRevision.number}` : conversation?.agentRevisionId ? chatMessages[locale].pinnedRevision : undefined}
           onOpenQuestions={connected && (genericWork||pinnedRevision?.settings.piTools.includes(ASK_HUMAN_CAPABILITY))

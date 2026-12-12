@@ -28,7 +28,13 @@ async function exerciseAgents(page, live) {
   await page.getByRole('group', {name:'Форма'}).getByRole('button', {name:'Звезда'}).click();
   await page.getByRole('group', {name:'Глаза'}).getByRole('button', {name:'Зрачки'}).click();
   await saveAndPublish(page, 1);
+  if(await page.evaluate(()=>window.piPa.region || new Intl.Locale(navigator.language).region)){
+    await page.waitForFunction(()=>document.querySelector('.pp-flag img')?.naturalWidth > 0);
+  }
 
+  if (process.env.PIPA_CHAT_SHOTS) {
+    await page.screenshot({path:require('node:path').join(__dirname,'../../.npm-cache',process.env.PIPA_CHAT_SHOTS+'-agents.png'),animations:'disabled'});
+  }
   await require('./shell-actions.cjs').startAgentChat(page);
   const picker = page.getByRole('dialog', { name: 'Новый чат с агентом' });
   await picker.getByLabel('Ревизия для чата').selectOption({ label: `${name} · v1` });

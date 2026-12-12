@@ -10,6 +10,7 @@ const bridge: DesktopWindowBridge = {
     return ()=>{ipcRenderer.removeListener('pipa:notice',onNotice)}
   },
   platform:process.platform,
+  region:process.argv.find(arg=>arg.startsWith('--pipa-region='))?.split('=')[1],
   setTitlebarTheme:scheme=>ipcRenderer.invoke('pipa:titlebar-theme',scheme),
   setInterfaceLocale: locale=>ipcRenderer.invoke('pipa:interface-locale',locale),
   request: (request) => ipcRenderer.invoke('pipa:request', request),

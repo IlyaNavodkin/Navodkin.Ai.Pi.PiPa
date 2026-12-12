@@ -6,6 +6,7 @@ const renderer = path('./apps/desktop/renderer/')
 
 export default defineConfig({
   root: renderer,
+  define: { __PIPA_PREVIEW_REGION__: JSON.stringify(new Intl.Locale(Intl.DateTimeFormat().resolvedOptions().locale).region ?? '') },
   server: {
     host: '127.0.0.1', port: 5173, strictPort: true, cors: false,
     fs: { allow: [renderer, path('./packages/contracts/'), path('./node_modules/'), path('./scripts/dev-ui/')] },

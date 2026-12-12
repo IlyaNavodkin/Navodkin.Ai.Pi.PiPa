@@ -83,6 +83,7 @@ async function openWindow(): Promise<void> {
     show: false,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
+      additionalArguments: ['--pipa-region=' + app.getLocaleCountryCode()],
       sandbox: true,
       contextIsolation: true,
       nodeIntegration: false,

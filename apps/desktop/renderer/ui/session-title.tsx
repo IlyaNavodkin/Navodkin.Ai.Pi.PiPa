@@ -1,3 +1,4 @@
+import { countryFlag } from './flags.js'
 import { Menu } from '@mantine/core'
 import { useEffect, useRef, useState } from 'react'
 import type { AgentDefinition, Conversation } from '../../../../packages/contracts'
@@ -49,7 +50,7 @@ function Pocket({agents,paused}:{agents:readonly AgentDefinition[];paused:boolea
     {agents.slice(page*size,(page+1)*size).map(({id,draft},i)=>
       <span className="pp-pal" key={id} style={{animationDelay:-i*.61+'s'}}>
         <Mascot name={draft.name} avatar={draft.avatar} tone={draft.avatarTone} appearance={draft.appearance} active={!paused}/>
-        <i>{['●','✦','♥'][i%3]}</i>
+        {i===0&&countryFlag?<i className="pp-flag"><img src={countryFlag} alt=""/></i>:<i>{['●','✦','♥'][i%3]}</i>}
       </span>)}
   </span>
 }

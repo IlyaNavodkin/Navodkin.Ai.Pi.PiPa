@@ -3,6 +3,8 @@
     "target": "ES2024",
     "module": "Node16",
     "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
     "jsx": "react-jsx",

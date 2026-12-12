@@ -23,12 +23,12 @@
 .pp-ack,.pp-activity-strip .pipa-composer-activity {display:flex;align-items:center;gap:6px;overflow-wrap:anywhere}
 .pp-activity-strip .pipa-composer-activity::before {display:inline-block;content:'';border-radius:50%;background:var(--pipa-unread);width:6px;height:6px}
 .pipa-feed-detail[open] summary span svg {transform:none}
-.pipa-feed-detail summary span svg,.pp-turn-cost summary svg {vertical-align:middle;margin-inline-end:4px;color:var(--muted)}
+.pipa-feed-detail summary span svg {vertical-align:middle;margin-inline-end:4px;color:var(--muted)}
 .pipa-answer-stream .message-body {line-height:1.63}
 .pp-trace {min-width:0}
 .pp-trace .pipa-feed-detail {background:transparent;border-color:transparent}
 .pp-trace .pipa-feed-detail[open] {background:var(--surface);border-color:var(--border)}
-.pp-trace summary:hover,.pp-turn-cost summary:hover {background:var(--pipa-row-hover);border-radius:6px}
+.pp-trace summary:hover {background:var(--pipa-row-hover);border-radius:6px}
 .pp-trace summary strong {font-weight:550}
 .pp-trace summary code {font: .78rem var(--pipa-mono);color:var(--muted)}
 .pp-trace .pp-trace-hint {font-size:.775rem;color:var(--muted)}
@@ -39,11 +39,6 @@
 .pp-trace .pipa-audit-values section {padding:9px 10px}
 .pp-trace .pipa-audit-values section pre {max-height:16rem;overflow:auto}
 .pp-child-entry {margin:.3rem 0 0 .6rem;display:inline-flex;gap:5px;align-items:center;flex-wrap:wrap;color:var(--pipa-unread);padding:.42rem .6rem;border:1px solid var(--pipa-popover-border);border-radius:8px;max-width:95%;overflow-wrap:anywhere}
-.pp-turn-cost {color:var(--muted);font-size:.75rem;line-height:1.5;min-width:0}
-.pp-turn-cost summary {cursor:pointer;list-style:none;padding:4px 8px}
-.pp-turn-cost summary svg:last-child {margin-left:5px}
-.pp-turn-cost[open] summary svg:last-child {transform:rotate(90deg)}
-.pp-turn-cost p {margin:0 8px 2px;overflow-wrap:anywhere}
 .pp-source {overflow:hidden;border-radius:var(--pipa-radius);background:var(--surface);border:1px solid var(--border)}
 .pp-source .pipa-code-toolbar {font-size:.77rem;padding:5px 8px;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--border)}
 .pp-source .pipa-code-toolbar button {font-size:inherit}

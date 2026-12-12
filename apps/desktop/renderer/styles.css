@@ -94,20 +94,6 @@ button:disabled { cursor: default; opacity: .48; }
   background: var(--sidebar);
 }
 
-.sidebar-title {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: .5rem;
-  margin: 0 0 .75rem;
-}
-
-.sidebar-title h2 {
-  margin: 0;
-  font-size: .9rem;
-  font-weight: 650;
-}
-
 .project-list, .chat-list { list-style: none; margin: 0; padding: 0; }
 .project-list { display: grid; gap: .25rem; }
 
@@ -153,7 +139,6 @@ button:disabled { cursor: default; opacity: .48; }
 .button-primary { border-color: var(--accent); background: var(--accent); color: var(--accent-text); }
 .button-primary:hover:not(:disabled) { border-color: var(--primary-hover); background: var(--primary-hover); color: var(--accent-text); }
 .button-quiet { background: transparent; }
-.button-block { width: 100%; margin-bottom: 1.125rem; }
 .button-small { padding: .125rem .375rem; min-height: 1.75rem; }
 
 .sidebar-empty, .muted { color: var(--muted); }
@@ -335,7 +320,6 @@ button:disabled { cursor: default; opacity: .48; }
 
 @media (max-width: 33rem) {
   .titlebar { padding-block: .625rem; }
-  .sidebar-title, .button-block { margin-bottom: .5rem; }
   .chat-heading { min-height: 3.75rem; }
   .composer { padding-bottom: .75rem; }
   .empty-state { padding-block: 1rem; }

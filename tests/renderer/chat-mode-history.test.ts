@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Conversation, ConversationModeChange, Turn } from '../../packages/contracts';
-import { chatTimeline } from '../../apps/desktop/renderer/chat-history';
+import { presentChatFeed } from '../../apps/desktop/renderer/chat-feed';
 import { initialWorkspace, updateWorkspace } from '../../apps/desktop/renderer/workspace-state';
 
 const initial:Conversation={id:'chat',projectId:'project',title:'Chat',mode:'work',modeVersion:0};
@@ -10,9 +10,10 @@ const ask:ConversationModeChange={conversationId:initial.id,seq:4,previousMode:'
 
 test('timeline inserts confirmed mode markers chronologically without assigning an invented mode to legacy messages',()=>{
   const turns=[turn('legacy'),turn('work',{mode:'work',historySeq:3}),turn('queued',{status:'queued',historySeq:5}),turn('ask',{mode:'ask',historySeq:6})];
-  const merged=chatTimeline(turns,[ask]);
+  // The live feed orders queued messages by their recorded receipt as well.
+  const merged=presentChatFeed(turns,[ask]);
   assert.deepEqual(merged.map(row=>'turn'in row?`${row.turn.id}:${row.turn.mode??'unrecorded'}`:`changed:${row.change.mode}`),
-    ['legacy:unrecorded','work:work','changed:ask','ask:ask','queued:unrecorded']);
+    ['legacy:unrecorded','work:work','changed:ask','queued:unrecorded','ask:ask']);
   assert.equal(merged[0]&&'turn'in merged[0]&&merged[0].turn,turns[0]);
 });
 

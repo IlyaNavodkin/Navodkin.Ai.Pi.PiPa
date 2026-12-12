@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import { app, WebContentsView, nativeImage, session, type BrowserWindow, type Certificate, type Event, type Session, type WebContents } from 'electron'
 import { browserNavigationUrl,formState, isBrowserAnnotationRequest, isBrowserNavigationInput, isBrowserPointerInput, isBrowserScrollInput,isBrowserSaveInput,
-  isBrowserToolInput, MAX_ANNOTATION_NOTE, MAX_ANNOTATION_QUOTE, MAX_BROWSER_POINTER_COORDINATE, MAX_BROWSER_TABS } from '../../../packages/contracts/browser'
+  isBrowserToolInput, MAX_ANNOTATION_NOTE, MAX_ANNOTATION_QUOTE, MAX_BROWSER_TABS } from '../../../packages/contracts/browser'
 import type {
   BrowserAnnotation,
   BrowserAnnotationRequest,

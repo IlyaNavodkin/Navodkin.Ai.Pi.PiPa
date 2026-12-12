@@ -6,11 +6,11 @@ import { InterfaceLocaleProvider } from './locale-provider'
 import { colorSchemeManager, setInitialColorScheme } from './theme'
 import './styles.css'
 import './workspace.css'
-import './workbench-r4.css'
-import './orca-tokens-r6.css'
-import './workspace-r6.css'
-import './composer-r7.css'
-import './ui/workspace-r9.css'
+import './workbench.css'
+import './theme-tokens.css'
+import './sessions.css'
+import './composer.css'
+import './ui/activity.css'
 
 const root = document.getElementById('root')
 if (root === null) throw new Error('Renderer root is missing')

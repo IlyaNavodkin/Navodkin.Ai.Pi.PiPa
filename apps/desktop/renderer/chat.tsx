@@ -374,8 +374,8 @@ export function Chat(props: ChatProps) {
           {props.project && <p className="project-path" title={props.project.root}>{props.project.root}</p>}
         </div>
         {props.conversation && <div className="chat-heading-status">
-          {props.agentLabel && <span className="demo-chip" aria-label={labels.agentRevision}>{props.agentLabel}</span>}
-          {subagentChat && <span className="demo-chip">{labels.subagentChat}</span>}
+          {props.agentLabel && <span className="chat-badge" aria-label={labels.agentRevision}>{props.agentLabel}</span>}
+          {subagentChat && <span className="chat-badge">{labels.subagentChat}</span>}
           {props.onReturnToRun && <Button className="button button-small" variant="default" onClick={props.onReturnToRun}>
             {locale === 'ru' ? 'К запуску' : 'Back to run'}
           </Button>}

@@ -1,6 +1,6 @@
 import { fork, type ChildProcess } from 'node:child_process'
 import type { CoreRequest, CoreResponse, CoreValue, DesktopEvent, DesktopRequest, DesktopValue, ProfileBackupRequest, ProfileSnapshot, Project } from '../../../packages/contracts'
-import type { BrowserInputRequest, BrowserInputResult, BrowserInputScope, BrowserObservation, BrowserObserveReply, BrowserObserveRequest } from '../../../packages/contracts/browser'
+import type { BrowserInputRequest, BrowserInputResult, BrowserInputScope, BrowserObservation, BrowserObserveRequest } from '../../../packages/contracts/browser'
 import type { ArtifactExportBytesRequest, ArtifactExportContent } from '../../../packages/contracts/artifacts'
 import type { TerminalProjectRequest } from '../../../packages/contracts/terminal'
 

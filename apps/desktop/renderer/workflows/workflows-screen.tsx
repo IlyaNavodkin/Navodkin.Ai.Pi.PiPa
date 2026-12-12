@@ -12,21 +12,12 @@ import { insertionEdge, insertAgent } from './workflow-insert'
 import { draftDifferences, type WorkflowWorkspace } from './workflow-drafts'
 import type { WorkflowRevision } from '../../../../packages/contracts/workflow'
 import {
-  connectError, kindLabels, newWorkflow, validateWorkflow, type AgentRevision, type Branch, type MockWorkflow,
+  connectError, kindLabels, newWorkflow, validateWorkflow, type AgentRevision, type Branch, type NewWorkflow,
   type NodeKind, type WorkflowGraph,
 } from './workflow-model'
 import './workflows.css'
 
-export { createExampleWorkflows } from './workflow-model'
-export type { MockWorkflow } from './workflow-model'
 export type { WorkflowWorkspace } from './workflow-drafts'
-
-interface WorkflowsScreenProps {
-  workflows: MockWorkflow[]
-  onChange: (workflows: MockWorkflow[]) => void
-  revisions: readonly AgentRevision[]
-  inspectorHost?: HTMLElement | null
-}
 
 type UpdateGraph = (update: (graph: WorkflowGraph) => WorkflowGraph) => void
 type WorkflowEntry = { id: string; draft: WorkflowGraph; draftVersion?: number; revisions: readonly { id?: string; number: number; draftVersion?: number }[] }
@@ -379,24 +370,11 @@ function WorkflowEditor({ workflow, graph, recovery, onEdit, onSave, onOpenRevis
   )
 }
 
-export function WorkflowsScreen({ workflows, onChange, revisions, inspectorHost }: WorkflowsScreenProps) {
-  return <WorkflowLibrary
-    workflows={workflows} revisions={revisions} inspectorHost={inspectorHost}
-    onCreate={async (entry) => { onChange([...workflows, entry]); return entry }}
-    onSave={async (entry, draft, publish) => {
-      const number = (entry.revisions.at(-1)?.number ?? 0) + 1
-      const saved = { ...entry, draft, revisions: publish ? [...entry.revisions, { number, graph: structuredClone(draft) }] : entry.revisions }
-      onChange(workflows.map(item => item.id === saved.id ? saved : item))
-      return saved
-    }}
-  />
-}
-
 interface WorkflowLibraryProps<W extends WorkflowEntry> {
   onLaunch?: WorkflowEditorProps['onLaunch']
   workspace?: [WorkflowWorkspace, React.Dispatch<React.SetStateAction<WorkflowWorkspace>>]
   workflows: readonly W[]
-  onCreate(entry: MockWorkflow): Promise<W>
+  onCreate(entry: NewWorkflow): Promise<W>
   onSave(workflow: W, graph: WorkflowGraph, publish: boolean, baseVersion?: number): Promise<W>
   onPublish?(saved: W): Promise<W>
   onOpenRevision?(id: string): Promise<WorkflowRevision>
@@ -490,7 +468,7 @@ export function WorkflowLibrary<W extends WorkflowEntry>({ workflows, workspace,
         onCopy: async id => {
           const suffix = locale === 'ru' ? ' — копия' : ' — copy'
           const name = (current.graph.name.trim() || text.unnamed).slice(0, 80 - suffix.length).replace(/[\uD800-\uDBFF]$/u, '') + suffix
-          const saved = await onCreate({ id, draft: { ...current.graph, name }, revisions: [] })
+          const saved = await onCreate({ id, draft: { ...current.graph, name } })
           clearDraft(current.graph, saved.id)
         },
       } : undefined}

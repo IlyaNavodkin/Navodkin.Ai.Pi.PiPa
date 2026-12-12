@@ -18,68 +18,22 @@ export interface AgentRevision {
   settings?: Pick<AgentSettings, 'piTools'> & Partial<Pick<AgentSettings, 'mcpTools'>>
 }
 
-export interface MockWorkflow {
+export interface NewWorkflow {
   id: string
   draft: WorkflowGraph
-  revisions: Array<{ number: number; graph: WorkflowGraph }>
 }
 
 function node(id: string, kind: NodeKind, x: number, y: number, label = kindLabels[kind], detail = ''): WorkflowNode {
   return { id, kind, position: { x, y }, label, detail }
 }
 
-export function newWorkflow(name: string): MockWorkflow {
+export function newWorkflow(name: string): NewWorkflow {
   const start = node('start', 'start', 0, 0)
   const end = node('end', 'end', 280, 0)
   return {
     id: crypto.randomUUID(),
     draft: { name, nodes: [start, end], edges: [{ id: 'initial', source: start.id, target: end.id, branch: 'next' }] },
-    revisions: [],
   }
-}
-
-export function createExampleWorkflows(revisions: readonly AgentRevision[] = []): MockWorkflow[] {
-  const revision = revisions[0]
-  const agent = revision ? {
-    ...node('review', 'agent', 192, 116, 'Ревью изменений', 'Проверь diff и отметь, требуется ли доработка.'),
-    agentRevisionId: revision.id,
-    resultFormat: 'verdict' as const,
-  } : null
-  const first: WorkflowGraph = {
-    name: 'Проверка изменений',
-    nodes: [
-      node('start', 'start', 0, 116, 'Начать проверку'),
-      ...(agent ? [agent] : []),
-      { ...node('decision', 'condition', agent ? 392 : 204, 116, 'Можно принять?', 'Изменения готовы к принятию.'),
-        predicate: { source: { type: 'run_input' }, operator: 'contains', value: 'готово' } },
-      node('accepted', 'end', agent ? 608 : 425, 32, 'Принято'),
-      node('returned', 'end', agent ? 608 : 425, 204, 'На доработку'),
-    ],
-    edges: [
-      { id: 'start-next', source: 'start', target: agent ? 'review' : 'decision', branch: 'next' },
-      ...(agent ? [{ id: 'review-next', source: 'review', target: 'decision', branch: 'next' as const }] : []),
-      { id: 'decision-yes', source: 'decision', target: 'accepted', branch: 'yes' },
-      { id: 'decision-no', source: 'decision', target: 'returned', branch: 'no' },
-    ],
-  }
-  const second: WorkflowGraph = {
-    name: 'Ручное подтверждение',
-    nodes: [
-      node('start', 'start', 0, 96),
-      node('approval', 'approval', 234, 96, 'Проверка человеком', 'Подтвердите результат проверки.'),
-      node('approved', 'end', 480, 12, 'Утверждено'),
-      node('rejected', 'end', 480, 184, 'Отклонено'),
-    ],
-    edges: [
-      { id: 'ask', source: 'start', target: 'approval', branch: 'next' },
-      { id: 'approval-approve', source: 'approval', target: 'approved', branch: 'approve' },
-      { id: 'approval-reject', source: 'approval', target: 'rejected', branch: 'reject' },
-    ],
-  }
-  return [
-    { id: 'review-changes', draft: first, revisions: [{ number: 1, graph: structuredClone(first) }] },
-    { id: 'manual-approval', draft: second, revisions: [] },
-  ]
 }
 
 export function connectError(graph: WorkflowGraph, sourceId: string, targetId: string, branch: Branch): 'incompatible' | 'duplicate' | 'cycle' | null {

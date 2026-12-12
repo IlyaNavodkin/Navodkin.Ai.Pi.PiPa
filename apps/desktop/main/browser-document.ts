@@ -12,7 +12,6 @@ type DocumentRequest =
   | { kind: 'annotation' }
   | { kind: 'picker' }
 
-export type BrowserDocumentTarget = { x: number; y: number; allSelected?: boolean } | 'stale_ref' | 'rejected'
 
 // Electron accepts source text rather than arguments for isolated-world scripts.
 // Only this fixed function is executable. Request strings are encoded as JSON data.

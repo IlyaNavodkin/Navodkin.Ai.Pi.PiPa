@@ -18,7 +18,7 @@ for(const path of [dom+'ui/execution-overview',dom+'ui/annotation-editor',
   ...['browser','browser-picker','chat-rewind','files','capture-status'].map(m=>contracts+m)]){
   route(path,stripTypeScriptTypes(readFileSync(root+path+'.ts','utf8')),'text/javascript')
 }
-const css=['orca-tokens-r6','ui/surfaces','ui/observation','browser-selection'].map(f=>readFileSync(root+dom+f+'.css','utf8')).join('\n')
+const css=['theme-tokens','ui/surfaces','ui/observation','browser-selection'].map(f=>readFileSync(root+dom+f+'.css','utf8')).join('\n')
 route('controls.css',css,'text/css')
 route('',`<!doctype html><html lang="ru"><meta charset="utf-8">
 <title>Pi Pa R10 · Проверка компонентов</title>

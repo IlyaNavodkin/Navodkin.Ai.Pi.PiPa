@@ -1,10 +1,6 @@
 import type { ProjectWorktree, ProjectWorktreeRejection } from '../../../packages/contracts/project-worktree'
 import type { InterfaceLocale } from './locale'
 
-export const projectWorktreeAction = {
-  ru: 'Создать Git worktree', en: 'Create Git worktree',
-} satisfies Record<InterfaceLocale, string>
-
 const ru = {
   title: 'Отдельное рабочее дерево Git',
   source: 'Исходный проект',

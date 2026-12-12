@@ -45,7 +45,6 @@ export const agentEditorText = {
     tones: { fern: 'Зелёный', dusk: 'Синий', clay: 'Терракотовый', iris: 'Сиреневый' },
     models: 'Модель и рассуждение', model: 'Модель', thinking: 'Глубина рассуждения',
     defaultModel: 'Модель Pi по умолчанию', modelUnavailable: 'недоступна', unavailable: 'недоступно',
-    fastModel: 'Быстрая модель · пример', codingModel: 'Модель для кода · пример',
     refreshModels: 'Обновить модели', loadingModels: 'Загружаем доступные модели Pi…',
     noModels: 'Pi не вернул список доступных моделей. Можно сохранить модель по умолчанию.',
     noThinking: 'Эта модель не поддерживает настройку глубины рассуждения.',
@@ -53,7 +52,7 @@ export const agentEditorText = {
       xhigh: 'Очень высокий', max: 'Максимальный' },
     instructions: 'Инструкции', systemInstructions: 'Системные инструкции',
     instructionsHint: 'Опишите задачу агента, ограничения и формат результата',
-    revisions: 'Опубликованные ревизии', revisionThinking: 'Рассуждение', noTools: 'Без инструментов', noServers: 'Без серверов',
+    revisions: 'Опубликованные ревизии', revisionThinking: 'Рассуждение', noTools: 'Без инструментов',
   },
   en: {
     main: 'Overview', name: 'Agent name', nameHint: 'For example, Documentation reviewer',
@@ -62,7 +61,6 @@ export const agentEditorText = {
     tones: { fern: 'Green', dusk: 'Blue', clay: 'Terracotta', iris: 'Lilac' },
     models: 'Model and reasoning', model: 'Model', thinking: 'Reasoning effort',
     defaultModel: 'Pi default model', modelUnavailable: 'unavailable', unavailable: 'unavailable',
-    fastModel: 'Fast model · example', codingModel: 'Coding model · example',
     refreshModels: 'Refresh models', loadingModels: 'Loading Pi models…',
     noModels: 'Pi did not return available models. The default model can be saved.',
     noThinking: 'This model does not support a reasoning effort setting.',
@@ -70,14 +68,14 @@ export const agentEditorText = {
       xhigh: 'Very high', max: 'Maximum' },
     instructions: 'Instructions', systemInstructions: 'System instructions',
     instructionsHint: 'Describe the task, constraints and expected result',
-    revisions: 'Published revisions', revisionThinking: 'Reasoning', noTools: 'No tools', noServers: 'No servers',
+    revisions: 'Published revisions', revisionThinking: 'Reasoning', noTools: 'No tools',
   },
 }
 
 export const agentToolText = {
   ru: {
     access: 'Доступ агента', production: 'В Work действует выбранная ревизия. В Ask остаются только разрешённые чтение, поиск и вопросы.',
-    demo: 'Переключатели сохраняют настройки макета.', presets: 'Наборы инструментов Pi', readOnly: 'Чтение', files: 'Работа с файлами',
+    presets: 'Наборы инструментов Pi', readOnly: 'Чтение файлов', files: 'Чтение и запись',
     pi: 'Инструменты Pi', browser: 'Общий браузер', observe: 'Просмотр общей вкладки',
     observeHint: 'Просмотр текущей вкладки, переходы по адресам и действия с вкладками в этом чате.',
     input: 'Управляемый ввод Pi',
@@ -89,12 +87,10 @@ export const agentToolText = {
     descriptions: { read: 'Чтение файлов', grep: 'Поиск по содержимому', find: 'Поиск файлов', ls: 'Список файлов и папок',
       edit: 'Изменение файлов в выбранном проекте.', write: 'Создание и перезапись файлов в выбранном проекте.',
       powershell: 'Запуск команд из папки проекта с правами текущего пользователя Windows. Команды могут обращаться к другим папкам и сети.' },
-    mcp: { docs: { label: 'Документация', description: 'Демонстрационный сервер поиска' },
-      repository: { label: 'Репозиторий', description: 'Демонстрационный сервер Git' } },
   },
   en: {
     access: 'Agent permissions', production: 'Work uses the selected revision. Ask keeps only allowed read, search and question tools.',
-    demo: 'These switches apply to the demo.', presets: 'Pi tool presets', readOnly: 'Read only', files: 'File editing',
+    presets: 'Pi tool presets', readOnly: 'Read files', files: 'Read and write',
     pi: 'Pi tools', browser: 'Shared browser', observe: 'View shared tab',
     observeHint: 'View the current tab, navigate to addresses, and manage tabs in this chat.',
     input: 'Allow Pi browser input',
@@ -106,7 +102,5 @@ export const agentToolText = {
     descriptions: { read: 'Read files', grep: 'Search file contents', find: 'Find files', ls: 'List files and folders',
       edit: 'Edit files in the selected project.', write: 'Create and overwrite files in the selected project.',
       powershell: 'Run commands from the project folder with the current Windows user’s permissions. Commands can access other folders and the network.' },
-    mcp: { docs: { label: 'Documentation', description: 'Demo search server' },
-      repository: { label: 'Repository', description: 'Demo Git server' } },
   },
 }

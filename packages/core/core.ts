@@ -12,7 +12,7 @@ import { mkdirSync, realpathSync, statSync } from 'node:fs';
 import { lstat, mkdir, realpath } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { basename, isAbsolute, join, relative, sep, win32 } from 'node:path';
-import { configurationNeedsChoice, AGENT_PI_TOOLS, AGENT_PROJECT_TOOLS, ASK_HUMAN_CAPABILITY, BROWSER_INPUT_CAPABILITY, BROWSER_NAVIGATION_CAPABILITY, BROWSER_TOOL_CAPABILITY, PI_THINKING_LEVELS, type AgentSettings, type Conversation, type ConversationConfig, type ConversationMode, type ConversationForkResult, type CoreRequest, type CoreValue, type DesktopEvent, type DesktopRequest, type DesktopValue, type PiActivity, type PiModel, type ProfileBackupRequest, type ProfileSnapshot, type Turn } from '../contracts';
+import { configurationNeedsChoice, AGENT_PI_TOOLS, AGENT_PROJECT_TOOLS, ASK_HUMAN_CAPABILITY, BROWSER_INPUT_CAPABILITY, BROWSER_NAVIGATION_CAPABILITY, BROWSER_TOOL_CAPABILITY, PI_THINKING_LEVELS, type AgentSettings, type Conversation, type ConversationMode, type ConversationForkResult, type CoreRequest, type CoreValue, type DesktopEvent, type DesktopRequest, type DesktopValue, type PiActivity, type PiModel, type ProfileBackupRequest, type ProfileSnapshot, type Turn } from '../contracts';
 import type { BrowserInputOutcome, BrowserInputRequest, BrowserInputScope } from '../contracts/browser';
 import type { ArtifactExportBytesRequest, ArtifactExportContent } from '../contracts/artifacts';
 import type { RecoveryInbox } from '../contracts/recovery-inbox';

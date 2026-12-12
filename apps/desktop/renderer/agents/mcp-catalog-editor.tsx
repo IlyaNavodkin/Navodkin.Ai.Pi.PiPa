@@ -21,7 +21,7 @@ async function requestMcp<Kind extends McpValue['kind']>(command: McpRequest, ki
   return value
 }
 
-export function useMcpCatalog(enabled: boolean) {
+export function useMcpCatalog() {
   const [tools, setTools] = useState<McpToolGrant[]>([])
   const [status, setStatus] = useState<CatalogStatus>('loading')
   const requestId = useRef(0)
@@ -37,9 +37,9 @@ export function useMcpCatalog(enabled: boolean) {
   }, [])
 
   useEffect(() => {
-    if (enabled) void refresh()
+    void refresh()
     return () => { ++requestId.current }
-  }, [enabled, refresh])
+  }, [refresh])
 
   function remember(tool: McpToolGrant) {
     setTools(current => current.some(entry => entry.id === tool.id)

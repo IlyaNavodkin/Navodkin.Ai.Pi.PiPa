@@ -10,7 +10,7 @@ export function presentChatFeed(turns:readonly Turn[],changes:readonly Conversat
   const sortable:Array<{seq:number;turn?:Turn;entry?:FeedEntry;change?:ConversationModeChange}>=[]
   for(const turn of turns){
     if(turn.feed?.length){
-      // A migrated running turn may have a late R6 event but no R6 submission timestamp.
+      // A migrated turn can have later events without a recorded prompt.
       if(!turn.feed.some(event=>event.kind==='prompt'))sortable.push({seq:turn.historySeq??0,turn})
       for(const entry of visibleEvents(turn))sortable.push({seq:entry.seq,turn,entry})
     }else sortable.push({seq:turn.historySeq??0,turn})

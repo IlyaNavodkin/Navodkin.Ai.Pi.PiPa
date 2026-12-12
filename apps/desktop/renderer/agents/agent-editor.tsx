@@ -39,7 +39,7 @@ interface AgentEditorProps {
   nameError: string | null
   focusName?: boolean
   disabled?: boolean
-  modelSource?: AgentModelSource
+  modelSource: AgentModelSource
   onChange(next: AgentSettings): void
 }
 
@@ -50,18 +50,13 @@ export interface AgentModelSource {
   onRefresh(): void
 }
 
-function supportsThinking(model: string, modelSource: AgentModelSource | undefined): boolean {
-  return modelSource === undefined || model === 'default' || modelSource.models.some((candidate) => (
+function supportsThinking(model: string, modelSource: AgentModelSource): boolean {
+  return model === 'default' || modelSource.models.some((candidate) => (
     candidate.id === model && candidate.thinking
   ))
 }
 
-function modelChoices(model: string, modelSource: AgentModelSource | undefined, text: typeof agentEditorText.ru) {
-  if (modelSource === undefined) return [
-    { value: 'default', label: text.defaultModel, disabled: false },
-    { value: 'fast', label: text.fastModel, disabled: false },
-    { value: 'coding', label: text.codingModel, disabled: false },
-  ]
+function modelChoices(model: string, modelSource: AgentModelSource, text: typeof agentEditorText.ru) {
   const choices: { value: string; label: string; disabled?: boolean }[] = [
     { value: 'default', label: text.defaultModel },
     ...modelSource.models.map(({ id, name }) => ({ value: id, label: name === id ? id : `${name} · ${id}` })),
@@ -145,16 +140,14 @@ export function AgentSettingsEditor({ settings, nameError, focusName, disabled, 
       <section className="agent-editor-section" aria-labelledby="agent-model-heading">
         <div className="agent-editor-section-heading">
           <h3 id="agent-model-heading">{text.models}</h3>
-          {modelSource && (
-            <Button
-              className="button button-small button-quiet agent-tool-preset"
-              variant="default"
-              disabled={disabled || modelSource.loading}
-              onClick={modelSource.onRefresh}
-            >
-              {text.refreshModels}
-            </Button>
-          )}
+          <Button
+            className="button button-small button-quiet agent-tool-preset"
+            variant="default"
+            disabled={disabled || modelSource.loading}
+            onClick={modelSource.onRefresh}
+          >
+            {text.refreshModels}
+          </Button>
         </div>
         <div className="agent-model-fields">
           <NativeSelect
@@ -175,14 +168,14 @@ export function AgentSettingsEditor({ settings, nameError, focusName, disabled, 
             onChange={(event) => onChange({ ...settings, thinking: event.currentTarget.value })}
           />
         </div>
-        {modelSource?.loading && <p className="agent-context-note" role="status">{text.loadingModels}</p>}
-        {!modelSource?.loading && modelSource?.error && (
+        {modelSource.loading && <p className="agent-context-note" role="status">{text.loadingModels}</p>}
+        {!modelSource.loading && modelSource.error && (
           <p className="agent-context-note agent-error-text" role="alert">{modelSource.error}</p>
         )}
-        {modelSource && !modelSource.loading && !modelSource.error && modelSource.models.length === 0 && (
+        {!modelSource.loading && !modelSource.error && modelSource.models.length === 0 && (
           <p className="agent-context-note">{text.noModels}</p>
         )}
-        {modelSource && !canThink && modelSource.models.some(({ id }) => id === settings.model) && (
+        {!canThink && modelSource.models.some(({ id }) => id === settings.model) && (
           <p className="agent-context-note">{text.noThinking}</p>
         )}
       </section>
@@ -209,10 +202,9 @@ function updateOption(values: readonly string[], value: string, checked: boolean
 export function AgentToolsEditor({
   settings,
   disabled = false,
-  production,
   mcpCatalog,
   onChange,
-}: Pick<AgentEditorProps, 'settings' | 'disabled' | 'onChange'> & { production: boolean; mcpCatalog?: ReturnType<typeof useMcpCatalog> }) {
+}: Pick<AgentEditorProps, 'settings' | 'disabled' | 'onChange'> & { mcpCatalog: ReturnType<typeof useMcpCatalog> }) {
   const { locale } = useInterfaceLocale()
   const text = agentToolText[locale]
   const checkboxClasses = { label: 'agent-tool-label', description: 'agent-tool-description' }
@@ -220,13 +212,13 @@ export function AgentToolsEditor({
   function setFileTools(write: boolean) {
     const selected = [...AGENT_PI_TOOLS, ...(write ? ['edit', 'write'] : [])]
     const other = settings.piTools.filter(id => !AGENT_PI_TOOLS.some(tool => tool === id) && id !== 'edit' && id !== 'write')
-    onChange({ ...settings, piTools: production ? [...selected, ...other] : selected })
+    onChange({ ...settings, piTools: [...selected, ...other] })
   }
   return (
     <aside className="agent-tools" aria-labelledby="agent-tools-title">
       <h3 id="agent-tools-title">{text.access}</h3>
       <p className="agent-context-note">
-        {production ? text.production : text.demo}
+        {text.production}
       </p>
       <div className="agent-tool-presets" role="group" aria-label={text.presets}>
         <Button
@@ -235,7 +227,7 @@ export function AgentToolsEditor({
           disabled={disabled}
           onClick={() => setFileTools(false)}
         >
-          {production ? (locale === 'ru' ? 'Чтение файлов' : 'Read files') : text.readOnly}
+          {text.readOnly}
         </Button>
         <Button
           className="button button-small button-quiet agent-tool-preset"
@@ -243,7 +235,7 @@ export function AgentToolsEditor({
           disabled={disabled}
           onClick={() => setFileTools(true)}
         >
-          {production ? (locale === 'ru' ? 'Чтение и запись' : 'Read and write') : text.files}
+          {text.files}
         </Button>
       </div>
       <fieldset className="agent-tool-group">
@@ -266,7 +258,7 @@ export function AgentToolsEditor({
           )
         })}
       </fieldset>
-      {production && <fieldset className="agent-tool-group">
+      <fieldset className="agent-tool-group">
         <legend>{text.browser}</legend>
         <Checkbox
           classNames={checkboxClasses}
@@ -288,15 +280,15 @@ export function AgentToolsEditor({
           checked={settings.piTools.includes(BROWSER_INPUT_CAPABILITY)}
           onChange={event => onChange({ ...settings, piTools: updateOption(settings.piTools, BROWSER_INPUT_CAPABILITY, event.currentTarget.checked) })}
         />
-      </fieldset>}
-      {production && <fieldset className="agent-tool-group">
+      </fieldset>
+      <fieldset className="agent-tool-group">
         <legend>{text.interaction}</legend>
         <Checkbox classNames={checkboxClasses} label={text.ask}
           description={text.askHint}
           disabled={disabled} checked={settings.piTools.includes(ASK_HUMAN_CAPABILITY)}
           onChange={event => onChange({ ...settings, piTools: updateOption(settings.piTools, ASK_HUMAN_CAPABILITY, event.currentTarget.checked) })} />
-      </fieldset>}
-      {production && <fieldset className="agent-tool-group">
+      </fieldset>
+      <fieldset className="agent-tool-group">
         <legend>{text.delegation}</legend>
         <Checkbox
           classNames={checkboxClasses}
@@ -309,26 +301,9 @@ export function AgentToolsEditor({
             piTools: updateOption(settings.piTools, SUBAGENT_CAPABILITY, event.currentTarget.checked),
           })}
         />
-      </fieldset>}
-      {mcpCatalog && <McpToolSelection catalog={mcpCatalog} selected={settings.mcpTools} disabled={disabled}
-        onChange={mcpTools => onChange({ ...settings, mcpTools })} />}
-      {!production && <fieldset className="agent-tool-group">
-        <legend>MCP <span>· {settings.mcpTools.length}</span></legend>
-        {Object.entries(text.mcp).map(([id, { label, description }]) => (
-          <Checkbox
-            key={id}
-            label={label}
-            description={description}
-            checked={settings.mcpTools.includes(id)}
-            disabled={disabled}
-            classNames={checkboxClasses}
-            onChange={(event) => onChange({
-              ...settings,
-              mcpTools: updateOption(settings.mcpTools, id, event.currentTarget.checked),
-            })}
-          />
-        ))}
-      </fieldset>}
+      </fieldset>
+      <McpToolSelection catalog={mcpCatalog} selected={settings.mcpTools} disabled={disabled}
+        onChange={mcpTools => onChange({ ...settings, mcpTools })} />
     </aside>
   )
 }
@@ -336,14 +311,12 @@ export function AgentToolsEditor({
 export function AgentRevisions({
   revisions,
   modelSource,
-  exportEnabled,
   mcpGrants,
   skills,
 }: {
   revisions: readonly AgentRevision[]
-  modelSource?: AgentModelSource
-  exportEnabled?: boolean
-  mcpGrants?: readonly McpToolGrant[]
+  modelSource: AgentModelSource
+  mcpGrants: readonly McpToolGrant[]
   skills?: { projectId?: string }
 }) {
   const { locale } = useInterfaceLocale()
@@ -375,9 +348,7 @@ export function AgentRevisions({
             <dt>{agentToolText[locale].pi}</dt>
             <dd>{settings.piTools.length ? settings.piTools.join(', ') : text.noTools}</dd>
             <dt>MCP</dt>
-            <dd>{mcpGrants ? <McpRevisionTools ids={settings.mcpTools} tools={mcpGrants} /> : settings.mcpTools.length
-              ? Object.entries(agentToolText[locale].mcp).filter(([id]) => settings.mcpTools.includes(id)).map(([, tool]) => tool.label).join(', ')
-              : text.noServers}</dd>
+            <dd><McpRevisionTools ids={settings.mcpTools} tools={mcpGrants} /></dd>
             {skills && !!settings.skillSnapshotIds?.length && <>
               <dt>{skillMessages[locale].pinned}</dt>
               <dd>{expanded.has(id) && <SkillRevisionList key={skills.projectId ?? ''} projectId={skills.projectId}
@@ -385,7 +356,7 @@ export function AgentRevisions({
             </>}
             {settings.instructions && <><dt>{text.instructions}</dt><dd className="agent-revision-instructions">{settings.instructions}</dd></>}
           </dl>
-          {exportEnabled && <RevisionExport request={{ kind: 'agent', revisionId: id }} />}
+          <RevisionExport request={{ kind: 'agent', revisionId: id }} />
         </details>
       ))}
     </section>

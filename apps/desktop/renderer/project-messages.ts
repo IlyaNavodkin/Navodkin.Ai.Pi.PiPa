@@ -8,9 +8,6 @@ type RevertOutcome = Exclude<ProjectRevertPreview['status'], 'ready'> | ProjectR
 const ru = {
   context: {
     tools: 'Инструменты контекста', files: 'Файлы', browser: 'Браузер', diff: 'Diff', terminal: 'Терминал',
-    example: 'Пример данных', demoFiles: 'Файлы демо-проекта', demoAddress: 'atlas-notes / обзор',
-    demoBrowserDescription: 'Темы, заметки и быстрый поиск по рабочим материалам.',
-    demoBrowserPlaceholder: 'Здесь появится общая вкладка Electron.', demoDiff: 'README.md · изменения', demoTerminal: 'Пример вывода',
   },
   files: {
     region: 'Файлы проекта', path: 'Путь к папке', parent: 'К родительской папке', refresh: 'Обновить файлы',
@@ -70,9 +67,6 @@ const ru = {
 const en: typeof ru = {
   context: {
     tools: 'Context tools', files: 'Files', browser: 'Browser', diff: 'Diff', terminal: 'Terminal',
-    example: 'Sample data', demoFiles: 'Demo project files', demoAddress: 'atlas-notes / overview',
-    demoBrowserDescription: 'Topics, notes, and quick search across project materials.',
-    demoBrowserPlaceholder: 'The shared Electron tab opens here.', demoDiff: 'README.md · changes', demoTerminal: 'Sample output',
   },
   files: {
     region: 'Project files', path: 'Folder path', parent: 'Go to parent folder', refresh: 'Refresh files',

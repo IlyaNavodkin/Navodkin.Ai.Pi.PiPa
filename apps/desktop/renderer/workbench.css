@@ -29,29 +29,7 @@
 .pipa-project-fold bdi { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pipa-project-count { margin-inline-start: auto; font-size: .74rem; font-variant-numeric: tabular-nums; color: var(--muted); }
 .project-list [data-slot="accordion-content"] { padding-inline-start: .4rem; margin-inline-start: .62rem; border-inline-start: 1px solid var(--border); }
-.pipa-attention-chat { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 100%; height: 100%; }
-.pipa-attention-context { min-height: 0; }
-.pipa-attention-context > .workspace-context { height: 100%; }
-.pipa-project-recent { padding: .45rem .55rem .5rem; border-bottom: 1px solid var(--border); max-height: min(42vh, 23rem); overflow: auto; }
-.pipa-workflow-list { padding: .55rem; }
-.pipa-attention-header { display: flex; justify-content: space-between; gap: .25rem; align-items: center; min-height: 1.65rem; font-size: .8rem; }
-.pipa-attention-header strong { font-weight: 620; }
-.pipa-attention-list { display: grid; gap: .28rem; list-style: none; padding: 0; margin: .2rem 0 0; }
-.pipa-attention-list li { min-width: 0; }
-.pipa-attention-row {
-  display: grid; align-items: start; justify-items: start; text-align: start; gap: .18rem;
-  width: 100%; padding: .3rem .44rem;
-  background: transparent; color: var(--text); border: 1px solid transparent; border-radius: .38rem;
-  font: inherit; font-size: .83rem; cursor: pointer;
-}
-.pipa-attention-row:hover:not(:disabled) { background: var(--surface); }
-.pipa-attention-row[aria-current=true] { border-color: var(--border); background: var(--surface-raised); }
-.pipa-attention-row:disabled, .pipa-text-button:disabled { cursor: default; opacity: .58; }
-.pipa-attention-title { display: flex; align-items: center; gap: .45rem; max-width: 100%; }
-.pipa-attention-title bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pipa-attention-meta { display: flex; align-items: center; gap: .42rem; flex-wrap: wrap; }
-.pipa-attention-meta small, .pipa-side-note { color: var(--muted); }
-.pipa-side-note { font-size: .79rem; margin: .33rem 0; }
+.pipa-text-button:disabled { cursor: default; opacity: .58; }
 .pipa-text-button, .pipa-jump-latest {
   border: 1px solid transparent; border-radius: .32rem; font: inherit; font-size: .78rem;
   padding: .25rem .4rem; color: var(--accent); background: transparent; cursor: pointer;
@@ -116,13 +94,6 @@
 .pipa-draft-confirm { border: 1px solid var(--border); border-radius: .3rem; padding: .3rem .44rem; }
 .pipa-draft-confirm p { flex: 1 1 12rem; margin: 0; font-size: .82rem; }
 .pipa-draft-confirm small { display: block; color: var(--muted); }
-.pipa-left-status {
-  min-width: 1.15rem; display: flex; align-items: center; justify-content: flex-end; gap: .35rem; padding-inline-end: .38rem;
-}
-.pipa-left-status .pipa-status-label {
-  position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden;
-  clip-path: inset(50%); white-space: nowrap;
-}
 .pipa-status-badge[data-tone=done] .pipa-status-indicator { border-width: 0 1px 1px 0; border-radius: 0; transform: rotate(45deg); }
 .pipa-project-fold:disabled { opacity: .63; }
 .pipa-files-controls { flex-wrap: wrap; justify-content: flex-end; }

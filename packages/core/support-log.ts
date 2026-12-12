@@ -2,11 +2,11 @@ import {createHash} from 'node:crypto';
 import {lstatSync} from 'node:fs';
 import {join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
-import {isErrorCode,type ErrorCode,type LogPage,type LogQuery} from '../contracts/insights';
+import {isErrorCode,isLoggedTool,type ErrorCode,type LogPage,type LogQuery} from '../contracts/insights';
 
 // Independent from the state DB, so pruning never erases audit evidence or user messages.
 // One connection, DELETE journal, fixed 4 KiB pages. Reserve room for an entire rollback
-// journal AND index overhead inside the 1 GB decimal budget. No WAL, no raw payload column.
+// journal AND index overhead inside the 500 MB decimal budget. No WAL, no raw payload column.
 const pageSize=4096,capacity=128*1024*1024;
 const projectKey=(id:string|undefined)=>id?createHash('sha256').update(id).digest('hex'):'';
 export function requestCode(type:string):ErrorCode{
@@ -29,9 +29,10 @@ export class SupportLog{
     this.max=Number.isInteger(limit)&&limit>0&&limit<=250_000?limit:250_000;
     try{
       const path=join(profile,'diagnostics.sqlite');
+      let bytes=0;
       for(const suffix of ['','-journal','-shm','-wal']){
         const stat=lstatSync(path+suffix,{throwIfNoEntry:false});
-        if(stat&&(!stat.isFile()||stat.nlink!==1||stat.size>capacity))throw Error('Unsafe diagnostic store');
+        if(stat&&(!stat.isFile()||stat.nlink!==1||stat.size>capacity||(bytes+=stat.size)>500_000_000))throw Error('Unsafe diagnostic store');
       }
       const db=this.db=new DatabaseSync(path);
       db.exec(`PRAGMA page_size=4096; PRAGMA max_page_count=32768; PRAGMA journal_mode=DELETE;
@@ -43,21 +44,29 @@ export class SupportLog{
       if(db.prepare('PRAGMA page_size').get()?.page_size!==pageSize||
         db.prepare('PRAGMA max_page_count').get()?.max_page_count!==capacity/pageSize||
         db.prepare('PRAGMA journal_mode').get()?.journal_mode!=='delete')throw Error('Invalid diagnostic limits');
+      const columns=db.prepare('PRAGMA table_info(diagnostic)').all();
+      for(const name of ['trace','tool'])if(!columns.some(c=>c.name===name))
+        db.exec('ALTER TABLE diagnostic ADD COLUMN '+name+' TEXT');
       this.remaining=this.max-Number(db.prepare('SELECT count(*) n FROM diagnostic').get()?.n);
     }catch{this.degraded=true;this.close();}
   }
   close(){try{this.db?.close();}catch{this.degraded=true;}this.db=undefined;}
-  record(code:ErrorCode,projectId?:string){
+  record(code:ErrorCode,projectId?:string,detail?:{turnId:string;tool:string}){
     const db=this.db;
     if(!db||!isErrorCode(code))return;
     try{
-      if(this.remaining<=0){
+      // Leave space for index splits even for profiles with many distinct projects.
+      const pressure=this.remaining%512===0&&
+        Number(db.prepare('PRAGMA page_count').get()?.page_count)-Number(db.prepare('PRAGMA freelist_count').get()?.freelist_count)>capacity/pageSize*0.85;
+      if(this.remaining<=0||pressure){
         // Batched eviction; subsequent writes reuse the freelist instead of VACUUMing the database.
-        const retain=Math.floor(this.max*0.9);
+        const retain=Math.floor((this.max-Math.max(0,this.remaining))*0.9);
         db.prepare('DELETE FROM diagnostic WHERE seq <= (SELECT seq FROM diagnostic ORDER BY seq DESC LIMIT 1 OFFSET ?)').run(retain);
         this.remaining=this.max-retain;
       }
-      db.prepare('INSERT INTO diagnostic(at,project,code) VALUES(?,?,?)').run(Date.now(),projectKey(projectId),code);
+      const trace=detail?.turnId?projectKey(detail.turnId).slice(0,12):null;
+      db.prepare('INSERT INTO diagnostic(at,project,code,trace,tool) VALUES(?,?,?,?,?)')
+        .run(Date.now(),projectKey(projectId),code,trace,isLoggedTool(detail?.tool)?detail.tool:null);
       this.remaining--;
     }catch{this.degraded=true;}
   }
@@ -70,10 +79,11 @@ export class SupportLog{
       if(request.code){params.push(request.code);where.push('code=?');}
       const n=Number.isSafeInteger(limit)?Math.max(1,Math.min(100,limit)):100;
       out.bytes=Number(db.prepare('PRAGMA page_count').get()?.page_count)*pageSize;
-      const rows=db.prepare(`SELECT seq,at,code FROM diagnostic WHERE ${where.join(' AND ')} ORDER BY seq DESC LIMIT ?`).all(...params,n+1);
-      for(const {code,at,seq} of rows){
+      const rows=db.prepare(`SELECT seq,at,code,trace,tool FROM diagnostic WHERE ${where.join(' AND ')} ORDER BY seq DESC LIMIT ?`).all(...params,n+1);
+      for(const {code,at,seq,tool,trace} of rows){
         if(isErrorCode(code)&&typeof at==='number'&&Number.isSafeInteger(at)&&at>0&&at<=8640000000000000&&typeof seq==='number'&&Number.isSafeInteger(seq))
-          out.entries.push({code,at,seq});
+          out.entries.push({code,at,seq,...isLoggedTool(tool)?{tool}:{},
+            ...typeof trace==='string'&&/^[0-9a-f]{12}$/.test(trace)?{trace}:{}});
       }
       out.more=out.entries.length>n;out.entries.length=Math.min(out.entries.length,n);
     }catch{out.degraded=this.degraded=true;}

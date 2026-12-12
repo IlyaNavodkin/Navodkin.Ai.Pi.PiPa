@@ -54,6 +54,7 @@ interface Tab {
   findId?: number
   id: string
   view: WebContentsView
+  readSnapshotId?:string
   documentId: string
   url: string
   error: string | null
@@ -380,7 +381,7 @@ export class BrowserRuntime {
       if(!url)throw captureError('BRW-317')
       url.search='';url.hash=''
       const options=request.screenshot
-      if('snapshotId' in options&&page.snapshot?.id!==options.snapshotId)throw captureError('BRW-319')
+      if('snapshotId' in options&&page.snapshot?.id!==options.snapshotId)throw captureError('BRW-323')
       return captureRegion(wc,options,true,()=>!signal?.aborted&&this.desktop?.headless.resolve(request)===page,
         {tabId:page.id,documentId:page.documentId,title:caption(wc.getTitle(),200),url:url.href})
     }
@@ -449,7 +450,8 @@ export class BrowserRuntime {
     try {
       const options=request.screenshot
       if(capture&&options&&options.mode!=='viewport'){
-        if('snapshotId' in options&&this.#snapshotRefs?.id!==options.snapshotId)throw captureError('BRW-319')
+        // Manual input invalidates interaction refs, but a read can still remeasure the same node.
+        if('snapshotId' in options&&tab.readSnapshotId!==options.snapshotId)throw captureError('BRW-323')
         const current=()=>!signal?.aborted&&revision===this.#revision&&this.#actualBounds===bounds&&
           this.#visibleScope(request,request.target)===tab&&tab.view.webContents.getZoomFactor()===zoom
         const shot=await captureRegion(tab.view.webContents,options,false,current,{...metadata,tabId:tab.id})
@@ -471,6 +473,7 @@ export class BrowserRuntime {
         }
       }
       if (observation.kind === 'snapshot' && observation.snapshotId) {
+        tab.readSnapshotId=observation.snapshotId
         this.#snapshotRefs = { id: observation.snapshotId, tab, documentId, items: observation.items }
       }
       return { ...observation, userRevision: project.userRevision }
@@ -1045,6 +1048,7 @@ export class BrowserRuntime {
   }
 
   #invalidate(tab: Tab, preserveNavigation = false): void {
+    tab.readSnapshotId=undefined
     tab.documentId = randomUUID()
     if (this.#layout?.project.activeTabId === tab.id){
       const restore=this.picker.frozen
@@ -1793,7 +1797,7 @@ export class BrowserRuntime {
       return {
         id: tab.id, documentId:tab.documentId,
         url: tab.url,
-        title: live ? caption(contents.getTitle(), 120)||tab.saved?.entries[tab.saved.index]?.title||'' : '',
+        title: live ? caption(contents.getTitle(), 4096)||tab.saved?.entries[tab.saved.index]?.title||'' : '',
         zoom:live?Math.round((contents.getZoomFactor?.()??1)*100):100,device:tab.device??'auto',matches:tab.matches,
         loading: tab.loading,
         canGoBack: live && contents.navigationHistory.canGoBack(),

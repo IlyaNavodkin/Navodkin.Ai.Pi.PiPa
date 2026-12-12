@@ -4,7 +4,7 @@ import type {BrowserAnnotation,BrowserBounds,BrowserInputScope,BrowserTabTarget}
 /** Coordinates are basis points of the frozen viewport, independent of DPI, zoom and dock width. */
 export const pickerSpan=10_000
 export const maxMarkBytes=128*1024
-export const roles=['link','button','heading','image','paragraph','section','table'] as const
+export const roles=['link','button','heading','image','paragraph','section','table','textbox','combobox'] as const
 export type ElementRole=typeof roles[number]
 export type MarkTarget={box:BrowserBounds;role:ElementRole}
 export type Selection=({kind:'region';box:BrowserBounds}|{kind:'element';index:number})

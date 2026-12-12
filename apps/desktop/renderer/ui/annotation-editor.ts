@@ -15,7 +15,7 @@ type Options={
   onAttachMany?:(items:PickItem[])=>Promise<void>
   remaining?:number
 }
-export const roleNames:Record<ElementRole,string>={button:'Кнопка',link:'Ссылка',image:'Картинка',heading:'Заголовок',paragraph:'Абзац',table:'Таблица',section:'Раздел'}
+export const roleNames:Record<ElementRole,string>={button:'Кнопка',link:'Ссылка',image:'Картинка',heading:'Заголовок',paragraph:'Абзац',table:'Таблица',section:'Раздел',textbox:'Поле ввода',combobox:'Поле со списком'}
 const clamp=(v:number,lo:number,hi:number)=>Math.min(Math.max(v,lo),hi)
 export function pointerBox(a:Point,b:Point):BrowserBounds{
   return {x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),width:Math.abs(a.x-b.x)+1,height:Math.abs(a.y-b.y)+1}

@@ -3,6 +3,14 @@
  * provider boundary. Never relay an Electron exception, tab name, DOM field, stack or URL.
  */
 export const captureMessages={
+  'BRW-322':['Несколько видимых элементов.','Уточните путь из аннотации или выберите один элемент через browser_snapshot.',
+    'Multiple visible matches. Use the exact annotation selector or one browser_snapshot ref.'],
+  'BRW-323':['Ссылка на элемент устарела.','Получите новую пару snapshotId и ref через browser_snapshot для текущей страницы.',
+    'Element reference expired. Get a fresh snapshotId and ref from browser_snapshot.'],
+  'BRW-324':['Элемент переместился.','Дождитесь окончания анимации и снова выберите элемент.',
+    'The element moved during capture. Wait for the layout to settle and select it again.'],
+  'BRW-325':['Элемент скрыт.','Выберите видимый элемент или сделайте снимок видимой части страницы.',
+    'The matched elements are hidden. Select a visible element or capture the viewport.'],
   'BRW-319':['Элемент не найден.','Обновите ссылку на элемент или укажите точный CSS-селектор одной видимой цели.',
     'Refresh the element reference or use a unique CSS selector for one rendered element.'],
   'BRW-317':['Фоновая страница недоступна.','Страница закрыта, изменилась или не успела загрузиться. Проверьте адрес и ход.',

@@ -47,9 +47,17 @@ function dimensions(){
 function locate(selector:string){
   try{
     const nodes=document.querySelectorAll(selector)
-    if(nodes.length!==1)return
-    const node=nodes[0],box=node.getBoundingClientRect()
-    if(!box.width||!box.height||getComputedStyle(node).visibility!=='visible')return
+    if(!nodes.length)return
+    let visible:Element|undefined
+    for(const node of nodes){
+      if(!node.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}))continue
+      const box=node.getBoundingClientRect()
+      if(!box.width||!box.height)continue
+      if(visible)return 'ambiguous'
+      visible=node
+    }
+    if(!visible)return 'hidden'
+    const box=visible.getBoundingClientRect()
     return {x:box.x+scrollX,y:box.y+scrollY,width:box.width,height:box.height}
   }catch{return}
 }
@@ -70,6 +78,9 @@ async function elementBounds(wc:WebContents,options:Extract<ScreenshotOptions,{m
   const code='selector' in options?'('+locate.toString()+')('+JSON.stringify(options.selector)+')':
     browserDocumentCode({kind:'bounds',snapshotId:options.snapshotId,ref:options.ref,...(background&&{offscreen:true})})
   const box=await run(wc,code)
+  if(box==='ambiguous')throw captureError('BRW-322')
+  if(box==='hidden')throw captureError('BRW-325')
+  if(box==='stale_ref')throw captureError('BRW-323')
   if(!box||![box.x,box.y,box.width,box.height].every(Number.isFinite)||box.width<=0||box.height<=0)throw captureError('BRW-319')
   const x=Math.max(0,Math.floor(box.x)),y=Math.max(0,Math.floor(box.y))
   return {x,y,width:Math.ceil(box.x+box.width)-x,height:Math.ceil(box.y+box.height)-y}
@@ -108,7 +119,7 @@ export async function captureRegion(wc:WebContents,options:ScreenshotOptions|Hea
     })
     confirmPlan(before,checkedPlan(await run(wc,protectionCode(true,false,clip))))
     if(JSON.stringify(initial)!==JSON.stringify(await measure(wc)))throw captureError('BRW-313')
-    if(selection?.mode==='element'&&JSON.stringify(clip)!==JSON.stringify(await elementBounds(wc,selection,background)))throw captureError('BRW-319')
+    if(selection?.mode==='element'&&JSON.stringify(clip)!==JSON.stringify(await elementBounds(wc,selection,background)))throw captureError('BRW-324')
     assertCurrent()
     let image=nativeImage.createFromBuffer(Buffer.from(data,'base64'))
     const size=image.getSize(1)

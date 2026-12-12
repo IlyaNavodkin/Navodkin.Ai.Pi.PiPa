@@ -36,7 +36,9 @@ function describe(this:Node){
     chain.unshift(part)
     if(node===document.body)break
   }
-  const role=element.matches('a')?'link':element.matches('button,[role=button]')?'button':
+  const role=element.matches('[role=combobox],select')?'combobox':
+    element.matches('textarea,input:not([type]),input[type=text],input[type=search],[role=textbox]')?'textbox':
+    element.matches('a')?'link':element.matches('button,[role=button]')?'button':
     element.matches('h1,h2,h3,h4,h5,h6')?'heading':element.matches('p')?'paragraph':
     element.matches('img,svg')?'image':element.matches('table')?'table':'section'
   return {path:chain.join(' > '),target:{box,role}}

@@ -85,6 +85,24 @@ test('R9 Core managed step: SDK observation is attributed once to model, agent, 
     assert.doesNotMatch(JSON.stringify(log),/NEVER_STORE|fake-id/)
   }finally{await core.close()}
 })
+test('Diagnostics upgrade old profiles and correlate browser failures without storing raw IDs or custom names',t=>{
+  const dir=root(t),path=join(dir,'diagnostics.sqlite'),db=new DatabaseSync(path)
+  db.exec("CREATE TABLE diagnostic(seq INTEGER PRIMARY KEY AUTOINCREMENT,at INTEGER NOT NULL,project TEXT NOT NULL,code TEXT NOT NULL) STRICT;INSERT INTO diagnostic VALUES(1,1,'','BRW-309')")
+  db.close()
+  const log=new SupportLog(dir),turnId='PRIVATE_TURN'
+  log.record('BRW-322','PRIVATE_PROJECT',{turnId,tool:'browser_screenshot'})
+  log.record('BRW-323','PRIVATE_PROJECT',{turnId,tool:'PRIVATE_TOOL'})
+  log.close()
+  const again=new SupportLog(dir)
+  const [a,b,c]=again.read({type:'logs.read'}).entries
+  again.close()
+  assert.equal(a.tool,undefined)
+  assert.match(a.trace,/^[0-9a-f]{12}$/)
+  assert.equal(a.trace,b.trace)
+  assert.equal(b.tool,'browser_screenshot')
+  assert.deepEqual(c,{seq:1,at:1,code:'BRW-309'})
+  assert.ok(!readFileSync(path).includes('PRIVATE_'))
+})
 test('R9 logs: capped physical database, real eviction, paging after reopen, project scoping and fail-soft I/O',t=>{
   const dir=root(t),log=new SupportLog(dir,121),secret='NEVER_STORE'
   for(let i=0;i<520;i++)log.record(i%2?'BRW-303':'WF-401',i%2?secret:'other')
@@ -95,10 +113,10 @@ test('R9 logs: capped physical database, real eviction, paging after reopen, pro
   assert.equal(older.entries[0].seq,420)
   assert.deepEqual(log.recent(secret),['BRW-303']);assert.deepEqual(log.recent('other'),['WF-401'])
   assert.deepEqual(log.read({type:'logs.read',projectId:secret,code:'WF-401'}).entries,[])
-  assert.ok(page.bytes<=page.capacity&&page.capacity*2<1e9);log.close()
+  assert.ok(page.bytes<=page.capacity&&page.capacity*2<500_000_000);log.close()
   const reopened=new SupportLog(dir)
   assert.deepEqual(reopened.recent(secret),['BRW-303']);reopened.close()
-  assert.ok(readdirSync(dir).reduce((n,s)=>n+statSync(join(dir,s)).size,0)<1e9)
+  assert.ok(readdirSync(dir).reduce((n,s)=>n+statSync(join(dir,s)).size,0)<500_000_000)
   assert.ok(!readFileSync(join(dir,'diagnostics.sqlite')).includes(secret))
   const unavailable=join(dir,'not-a-directory');writeFileSync(unavailable,'x')
   const bad=new SupportLog(unavailable);bad.record('APP-001');assert.equal(bad.read({type:'logs.read'}).degraded,true);bad.close()

@@ -1,3 +1,4 @@
+import {CopyText} from './ui/copy-text'
 import {Disclosure} from './ui/surfaces'
 import {captureEnglish} from "../../../packages/contracts/capture-status"
 import {useEffect,useMemo,useState,type CSSProperties} from 'react'
@@ -121,12 +122,17 @@ export function Insights({screen,projects,connected}:{screen:View;projects:reado
       </Panel>
     </div>}
     {data?.kind==='logs'&&<Panel title={ru?'Ошибки и диагностика':'Errors and diagnostics'} action={<span className="pp-note">{round(data.bytes)} / {round(data.capacity)} MiB</span>}>
-      <p className="pp-note">{ru?'Только время и код события. Содержимое чатов, адреса, команды и токены здесь не сохраняются. Агентам с правом чтения в начале каждого хода доступны последние коды их проекта.':
-        'Only time and event codes. No chat content, URLs, commands or tokens. At each new prompt, agents with read permission get recent project codes.'}</p>
+      <p className="pp-note">{ru?'Метка связывает ошибки одного ответа. Журнал со служебными файлами занимает до 500 МБ. Старые записи удаляются автоматически. Чаты, адреса и ключи в журнал не попадают.':
+        'Matching IDs group errors from one reply. Logs including temporary files stay under 500 MB. Older entries expire automatically. No chat text, URLs or keys.'}</p>
+      {!!data.entries.length&&<div className="pp-toolbar">
+        <CopyText text={data.entries.map(row=>[new Date(row.at).toISOString(),row.code,row.tool,row.trace,ru?errors[row.code][1]:faultEnglish[row.code]].filter(Boolean).join(' · ')).join('\n')}/>
+        <span className="pp-note">{ru?'Записи на этой странице':'Entries on this page'}</span>
+      </div>}
       {data.degraded&&<p role="alert">LOG-801 · {ru?errors['LOG-801'][2]:faultEnglish['LOG-801']}</p>}
       {data.entries.length?<div className="pp-table-scroll" tabIndex={0}><table className="pp-table pp-logs">
         <thead><tr><th>{ru?'Время':'Time'}</th><th>{ru?'Код':'Code'}</th><th>{ru?'Что проверить':'What to check'}</th></tr></thead>
-        <tbody>{data.entries.map(row=><tr key={row.seq}><td>{new Date(row.at).toLocaleString(locale)}</td><td><code>{row.code}</code></td>
+        <tbody>{data.entries.map(row=><tr key={row.seq}><td>{new Date(row.at).toLocaleString(locale)}</td><td><code>{row.code}</code>
+          {row.tool&&<><br/>{row.tool}</>}{row.trace&&<><br/><small className="pp-note">#{row.trace}</small></>}</td>
           <td>{ru?<><strong>{errors[row.code][1]}</strong><br/>{errors[row.code][2]}</>:faultEnglish[row.code]}</td></tr>)}</tbody>
       </table></div>:!data.degraded&&<p className="pp-empty">{ru?'По этому фильтру записей нет.':'No records match this filter.'}</p>}
       {(pages.length>0||data.more)&&<div className="pp-toolbar"><button type="button" className="pp-button" disabled={!pages.length} onClick={()=>setPages(p=>p.slice(0,-1))}>{ru?'Новее':'Newer'}</button>

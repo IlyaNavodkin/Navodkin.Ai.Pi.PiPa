@@ -185,15 +185,17 @@ function documentOperation(request: DocumentRequest, maxItems: number, maxName: 
     const store = registry.__pipaInputRefs
     const entry = store?.id === request.snapshotId ? store.refs.get(request.ref) : undefined
     if (!entry) return 'stale_ref'
-    const point = hitPoint(entry.element)
-    if (!point) return 'stale_ref'
     const current = describe(entry.element)
     if(request.kind==='bounds'){
-      if(!current||current.identity!==entry.identity||current.name!==entry.name||current.operation!==entry.operation||
-        !body||visibleChoices(body)?.get(choiceKey(current))?.element!==entry.element)return 'stale_ref'
+      // A screenshot reads the original DOM node. It needs geometry, not a clickable centre.
+      if(!entry.element.isConnected||!current||current.identity!==entry.identity||current.name!==entry.name||
+        current.operation!==entry.operation)return 'stale_ref'
+      if(!entry.element.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}))return 'hidden'
       const box=entry.element.getBoundingClientRect()
       return {x:box.x+scrollX,y:box.y+scrollY,width:box.width,height:box.height}
     }
+    const point = hitPoint(entry.element)
+    if (!point) return 'stale_ref'
     const operation = request.operation
     if (!current || current.name !== entry.name || current.operation!==entry.operation ||
         (operation.kind!=='hover'&&operation.kind!=='drop'&&current.operation !== (operation.kind === 'press' ? 'fill' : operation.kind)) ||

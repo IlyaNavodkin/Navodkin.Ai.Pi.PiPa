@@ -43,7 +43,8 @@ test('selection uses inner visible target and rounds outwards at image edges; re
   for(const valid of [{type:'begin',...s},{type:'cancel',...s},cmd,{...cmd,selection:{kind:'region',box:targets[0].box}}])assert.ok(validPick(valid,800))
   for(const invalid of [{note:' '},{note:'a'.repeat(801)},{selection:{kind:'element',index:72}},{selection:{kind:'region',box:{...targets[0].box,x:1}}},{bytes:1}])
     assert.ok(!validPick({...cmd,...invalid},800))
-  assert.ok(!validMarkTarget({...targets[0],role:'textbox'}))
+  for(const role of ['textbox','combobox'])assert.ok(validMarkTarget({...targets[0],role}))
+  assert.ok(!validMarkTarget({...targets[0],role:'password'}))
 })
 
 test('only the note is editable after selection; metadata and crop stay bound to one chat and one document',()=>{

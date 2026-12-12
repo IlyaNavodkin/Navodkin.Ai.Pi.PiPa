@@ -12,7 +12,7 @@ const repo=resolve(__dirname,'../..');
 const ask=(page,input)=>page.evaluate(input=>window.piPa.request(input),input);
 const fixtureText='Pi Pa R8 local page';
 const images=!process.argv.includes('--text'),extended=!images||process.argv.includes('--vision');
-const fixture='<!doctype html><meta name="viewport" content="width=device-width"><title>R8 local</title><style>h1{margin:0}body{margin:0;height:2200px}button,#bottom{position:absolute;width:100px;left:40px}button{top:80px;height:50px}#bottom{top:1900px;height:80px;background:#1177cc}</style><h1>'+fixtureText+'</h1><button>Test control</button><div id="bottom"></div>';
+const fixture='<!doctype html><meta name="viewport" content="width=device-width"><title>R8 local</title><style>h1{margin:0}body{margin:0;height:2200px}textarea,#bottom{box-sizing:border-box;position:absolute;width:100px;left:40px}textarea{top:80px;height:50px}#bottom{top:1900px;height:80px;background:#1177cc}</style><h1>'+fixtureText+'</h1><textarea role="combobox" aria-label="Запрос"></textarea><div class="target" hidden></div><div id="bottom" class="target"></div>';
 let server,app,provider;
 const basePromise=mkdtemp(join(tmpdir(),'pipa-r8-desktop-'));
 async function main(){
@@ -24,7 +24,8 @@ async function main(){
   const ready=once(server,'listening');server.listen(0,'127.0.0.1');await ready;
   const url='http://127.0.0.1:'+server.address().port+'/fixture';
   provider=await createPiFixture(base,{compaction:{enabled:false},images,collectImages:true});
-  app=await _electron.launch({executablePath:require('electron'),cwd:repo,args:[repo],env:{...provider.environment,PIPA_PROFILE_DIR:join(base,'profile')}});
+  const exe=process.argv.includes('--app')?resolve(process.argv[process.argv.indexOf('--app')+1]):null
+  app=await _electron.launch({executablePath:exe??require('electron'),cwd:exe?require('node:path').dirname(exe):repo,args:exe?[]:[repo],env:{...provider.environment,PIPA_PROFILE_DIR:join(base,'profile')}});
   const page=await app.firstWindow();page.setDefaultTimeout(20_000);
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
   await app.evaluate(({BrowserWindow,dialog},folder)=>{
@@ -96,19 +97,23 @@ async function main(){
       assert.equal(full.height,1200);
       const region=await shot({mode:'region',clip},'Область');
       assert.deepEqual(region.clip,clip);
-      const selected=await shot({mode:'element',selector:'#bottom'},'Элемент');
+      const selected=await shot({mode:'element',selector:'.target'},'Элемент');
       if(background)await page.getByText(/Осталось снимков в этом ходе/).waitFor();
       assert.deepEqual(selected.clip,clip);
       assert.deepEqual(selected.bytes,region.bytes);
       const pixel=await app.evaluate(({nativeImage},png)=>[...nativeImage.createFromDataURL('data:image/png;base64,'+png).toBitmap().slice(0,4)],region.bytes.toString('base64'));
       assert.deepEqual(pixel,[204,119,17,255]);
-      const found=await tool('browser_find',{...scope,text:'Test control'});
+      const found=await tool('browser_find',{...scope,text:'Запрос'});
       const ref={mode:'element',ref:found.items.find(i=>i.ref).ref,snapshotId:found.snapshotId};
+      if(!background)await app.evaluate(({BrowserWindow})=>{
+        const wc=BrowserWindow.getAllWindows()[0].contentView.children.find(c=>c.webContents).webContents
+        return wc.executeJavaScript('document.body.insertAdjacentHTML("beforeend",\'<span style="position:absolute;inset:80px auto auto 40px;width:100px;height:50px"></span>\')')
+      })
       const control=await shot(ref,'Элемент');
       assert.deepEqual(control.clip,{x:40,y:80,width:100,height:50});
       await tool('browser_snapshot',scope);
-      assert.ok((await tool('browser_screenshot',{...scope,...ref})).error);
-      assert.ok((await tool('browser_screenshot',{...scope,mode:'element',selector:'button,div'})).error);
+      assert.match((await tool('browser_screenshot',{...scope,...ref})).error,/BRW-323/);
+      assert.match((await tool('browser_screenshot',{...scope,mode:'element',selector:'textarea,div'})).error,/BRW-322/);
       const list=await tool('browser_files_list',scope);
       const file=list.files.find(f=>f.id===selected.captureId);
       assert.equal(file?.source,'capture',JSON.stringify(list).slice(0,400));
@@ -145,6 +150,12 @@ async function main(){
     call.reply('Capture checks done');
     await page.getByText('Capture checks done',{exact:true}).waitFor();
     await page.getByText(/Лимит снимков за ход исчерпан/).waitFor({state:'hidden'});
+    const log=await ask(page,{type:'logs.read'})
+    const rows=log.entries.filter(item=>item.tool==='browser_screenshot')
+    assert.ok(rows.some(item=>item.code==='BRW-322'),JSON.stringify(log))
+    assert.ok(rows.some(item=>item.code==='BRW-323'))
+    assert.equal(new Set(rows.map(item=>item.trace)).size,1)
+    assert.match(rows[0].trace,/^[a-f0-9]{12}$/)
     assert.deepEqual(errors,[]);
     console.log('Verified shared and background screenshots, previews, PNG export and '+(images?'image':'text')+' delivery.');
     return;

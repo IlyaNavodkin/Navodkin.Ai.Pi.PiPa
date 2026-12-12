@@ -2,9 +2,10 @@
 import {EventEmitter} from 'node:events'
 import {fixturePng} from './browser-capture-png.mjs'
 const noop=()=>{}
+export const Menu={},clipboard={},dialog={}
 export const app=new EventEmitter()
 export const shell={beeps:0,beep(){this.beeps++}}
-export const session={fromPartition:()=>Object.assign(new EventEmitter(),{setPermissionCheckHandler:noop,setPermissionRequestHandler:noop,
+export const session={fromPartition:()=>Object.assign(new EventEmitter(),{getSpellCheckerLanguages:()=>['ru','en-US'],setPermissionCheckHandler:noop,setPermissionRequestHandler:noop,
   setDevicePermissionHandler:noop,setDisplayMediaRequestHandler:noop})}
 export class Notification extends EventEmitter{
   static supported=true

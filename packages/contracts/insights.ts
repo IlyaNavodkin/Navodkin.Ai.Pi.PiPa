@@ -37,7 +37,10 @@ export const errors = {
 export type ErrorCode=keyof typeof errors;
 export const isErrorCode=(code:unknown):code is ErrorCode=>typeof code==='string'&&Object.hasOwn(errors,code);
 export type LogQuery={type:'logs.read';projectId?:string;code?:ErrorCode;before?:number};
-export type DiagnosticEntry={seq:number;at:number;code:ErrorCode};
+const loggedTools=new Set(['browser_tabs','browser_snapshot','browser_find','browser_wait','browser_screenshot','browser_headless',
+  'browser_fill_form','browser_hover','browser_check','browser_select','browser_click','browser_fill','browser_press','browser_scroll','browser_click_at','browser_drag']);
+export const isLoggedTool=(tool:unknown):tool is string=>typeof tool==='string'&&loggedTools.has(tool);
+export type DiagnosticEntry={seq:number;at:number;code:ErrorCode;trace?:string;tool?:string};
 export type LogPage={kind:'logs';entries:DiagnosticEntry[];more:boolean;bytes:number;capacity:number;degraded:boolean};
 export type InsightsRequest=UsageRequest|LogQuery;
 export function isInsightsRequest(input:unknown):input is InsightsRequest{

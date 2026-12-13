@@ -106,7 +106,7 @@ async function main() {
       executablePath: packaged ?? require('electron'), args: packaged ? [] : [repo], cwd: packaged ? dirname(packaged) : repo,
       env: { ...(configured ? process.env : fixture.environment), PIPA_PROFILE_DIR: profile }, timeout: 20_000,
     });
-    const page = await app.firstWindow();
+    const page = await require('./russian-window.cjs')(app);
     page.setDefaultTimeout(12_000);
     return page;
   }

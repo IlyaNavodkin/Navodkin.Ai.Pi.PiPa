@@ -20,7 +20,7 @@ async function main(){
   const shot=async label=>{if(process.env.PIPA_AGENT_SHOTS)await page.screenshot({path:join(repo,'.npm-cache','r131-'+label+'.png'),animations:'disabled'})}
   async function launch(){
     app=await _electron.launch({executablePath:require('electron'),cwd:repo,args:[repo],env:{...fixture.environment,PIPA_PROFILE_DIR:profile}})
-    page=await app.firstWindow();page.setDefaultTimeout(12000)
+    page=await require('./russian-window.cjs')(app);page.setDefaultTimeout(12000)
     page.on('pageerror',e=>errors.push(e.message))
     await app.evaluate(({dialog,BrowserWindow},folder)=>{
       dialog.showOpenDialog=async()=>({canceled:false,filePaths:[folder]})

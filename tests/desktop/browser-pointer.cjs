@@ -293,7 +293,7 @@ async function main() {
       env.PATH = join(windows, 'System32');
     }
     app = await electron.launch({ executablePath, args: distribution ? [] : [repo], cwd: distribution ?? repo, env, timeout: 20_000 });
-    const page = await app.firstWindow();
+    const page = await require('./russian-window.cjs')(app);
     page.setDefaultTimeout(12_000);
     await exercise(app, page, project, fixture, canvas.url);
     console.log('Electron verified Pi PNG metadata, trusted click and drag on a real canvas, and fresh screenshots after manual input.');

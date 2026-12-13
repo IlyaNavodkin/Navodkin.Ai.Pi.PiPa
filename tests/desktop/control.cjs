@@ -463,7 +463,7 @@ async function main() {
     await once(server, 'listening');
     const origin = `http://127.0.0.1:${server.address().port}`;
     app = await launch();
-    const page = await app.firstWindow();
+    const page = await require('./russian-window.cjs')(app);
     try {
       await exerciseNativeControl(app, origin);
       assert.equal(requestCounts['/popup'], 0);
@@ -479,7 +479,7 @@ async function main() {
       await closeApp(app);
       app = undefined;
       app = await launch();
-      const reopened = await app.firstWindow();
+      const reopened = await require('./russian-window.cjs')(app);
       reopened.setDefaultTimeout(10_000);
       await reopened.getByRole('button', { name: /^This is a local test fixture/ }).click();
       await verifyAnnotation(reopened);

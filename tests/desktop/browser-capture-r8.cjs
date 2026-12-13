@@ -26,7 +26,7 @@ async function main(){
   provider=await createPiFixture(base,{compaction:{enabled:false},images,collectImages:true});
   const exe=process.argv.includes('--app')?resolve(process.argv[process.argv.indexOf('--app')+1]):null
   app=await _electron.launch({executablePath:exe??require('electron'),cwd:exe?require('node:path').dirname(exe):repo,args:exe?[]:[repo],env:{...provider.environment,PIPA_PROFILE_DIR:join(base,'profile')}});
-  const page=await app.firstWindow();page.setDefaultTimeout(20_000);
+  const page=await require('./russian-window.cjs')(app);page.setDefaultTimeout(20_000);
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
   await app.evaluate(({BrowserWindow,dialog},folder)=>{
     dialog.showOpenDialog=async()=>({canceled:false,filePaths:[folder]});

@@ -181,7 +181,7 @@ async function main() {
       executablePath: require('electron'), args: [repo], cwd: repo,
       env: { ...fixture.environment, PIPA_PROFILE_DIR: join(root, 'profile') }, timeout: 20_000,
     });
-    const page = await app.firstWindow();
+    const page = await require('./russian-window.cjs')(app);
     page.setDefaultTimeout(12_000);
     const agentRevisionId = await exportAgent(app, page, output);
     await exportWorkflow(app, page, output, agentRevisionId);

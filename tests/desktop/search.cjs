@@ -51,7 +51,7 @@ async function main() {
       env: { ...process.env, PIPA_PROFILE_DIR: profile },
       timeout: 20_000,
     });
-    const page = await app.firstWindow();
+    const page = await require('./russian-window.cjs')(app);
     page.setDefaultTimeout(8000);
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));

@@ -1,6 +1,6 @@
 /** Exercise the real Electron renderer at a desktop resolution, including on smaller hosts. */
 module.exports = async function workflowWindow(app) {
-  const page = await app.firstWindow()
+  const page = await require('./russian-window.cjs')(app)
   await app.evaluate(({ BrowserWindow }) => {
     const window = BrowserWindow.getAllWindows()[0]
     window.setContentSize(1920, 1080)

@@ -35,7 +35,7 @@ async function visuallyCheck(app,page,width,filename) {
     await mkdir(project);const path=join(project,'note.txt');await writeFile(path,'original text\n');
     fixture=await createPiFixture(base,{toolDefinitions:true});
     app=await _electron.launch({executablePath:require('electron'),args:[repo],cwd:repo,env:{...fixture.environment,PIPA_PROFILE_DIR:profile},timeout:20000});
-    const page=await app.firstWindow();page.setDefaultTimeout(18000);
+    const page=await require('./russian-window.cjs')(app);page.setDefaultTimeout(18000);
     await app.evaluate(({dialog},folder)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[folder]});},project);
     await page.getByRole('button',{name:'Открыть папку',exact:true}).click();
     await page.getByRole('button',{name:'Synthetic project',exact:true}).and(page.locator('[aria-current=true]')).waitFor();

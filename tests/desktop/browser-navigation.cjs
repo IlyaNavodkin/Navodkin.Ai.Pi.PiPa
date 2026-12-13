@@ -702,7 +702,7 @@ async function main() {
       assert.equal(await realpath(installed.root), await realpath(join(distribution, 'resources', 'app')));
       assert.equal(installed.path, env.PATH);
     }
-    const page = await app.firstWindow();
+    const page = await require('./russian-window.cjs')(app);
     page.setDefaultTimeout(12_000);
     if (option === '--history') {
       await exerciseHistory(app,page,project,fixture,site);

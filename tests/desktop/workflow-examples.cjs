@@ -16,7 +16,7 @@ async function main(){
   async function launch(){
     app=await _electron.launch({executablePath:packaged??require('electron'),args:packaged?[]:[root],
       cwd:packaged?dirname(packaged):root,env:{...fixture.environment,PIPA_PROFILE_DIR:join(dir,'profile')}})
-    page=await app.firstWindow()
+    page=await require('./russian-window.cjs')(app)
     page.setDefaultTimeout(10000)
     await page.setViewportSize({width:1280,height:840})
     await button('Настройки').click()

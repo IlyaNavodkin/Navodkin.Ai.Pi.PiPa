@@ -61,7 +61,7 @@ async function main() {
 
   async function launch(profile) {
     app = await electron.launch({
-      executablePath: require('electron'), args: [repo], cwd: repo,
+      executablePath: require('electron'), args: ['--lang=ru', repo], cwd: repo,
       env: { ...environment, PI_CODING_AGENT_DIR: agentDir, PI_OFFLINE: '1', PIPA_PROFILE_DIR: profile }, timeout: 20_000,
     });
     const page = await app.firstWindow();
@@ -85,7 +85,9 @@ async function main() {
   try {
     await Promise.all([mkdir(project), mkdir(agentDir)]);
     const initial = await launch(firstProfile);
-    await enterSettings(initial, 'ru');
+    await enterSettings(initial, 'en');
+    await preference(initial, 'en').getByRole('button', { name: 'Русский' }).click();
+    await assertSettings(initial, 'ru');
     const lightSurface = await chooseTheme(initial, 'ru', 'light');
     await preference(initial, 'ru').getByRole('button', { name: 'English' }).click();
     await assertSettings(initial, 'en');
@@ -112,7 +114,7 @@ async function main() {
     await initial.getByRole('button',{name:'Back to workspace',exact:true}).click();
     await initial.locator('[data-panel=context]').waitFor({state:'visible'});
     await initial.getByRole('tab',{name:words.en.chats,exact:true}).waitFor();
-    await initial.locator('.titlebar').getByText('Pi Pa', { exact: true }).waitFor();
+    await initial.locator('.titlebar').getByRole('button', { name: 'About Pi Pa', exact: true }).waitFor();
     await app.evaluate(({ dialog }, folder) => {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] });
     }, project);
@@ -170,7 +172,7 @@ async function main() {
     await close();
 
     const independent = await launch(independentProfile);
-    await enterSettings(independent, 'ru');
+    await enterSettings(independent, 'en');
     await close();
 
     const reopened = await launch(firstProfile);
@@ -185,7 +187,7 @@ async function main() {
     await enterSettings(returned, 'ru');
     await chooseTheme(returned, 'ru', 'light', false);
 
-    console.log('Verified RU/EN desktop shell and chat, original title and draft, HTML language, both themes, restart persistence and separate profiles.');
+    console.log('Verified English defaults with --lang=ru, RU/EN desktop shell and chat, original title and draft, both themes, and profile language after restart.');
   } finally {
     try { await close(); }
     finally {

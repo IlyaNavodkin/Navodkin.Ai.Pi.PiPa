@@ -1,6 +1,6 @@
 export type InterfaceLocale = 'ru' | 'en'
 
-const defaultLocale: InterfaceLocale = 'ru'
+const defaultLocale: InterfaceLocale = 'en'
 const preferenceKey = 'pipa.ui.locale.v1'
 
 export function isInterfaceLocale(value: unknown): value is InterfaceLocale {

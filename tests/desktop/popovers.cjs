@@ -18,7 +18,7 @@ async function main(){
   try{
     app=await _electron.launch({executablePath:packaged??require('electron'),args:packaged?[]:[root],
       cwd:packaged?dirname(packaged):root,env:{...fixture.environment,PIPA_PROFILE_DIR:join(dir,'profile')}})
-    const page=await app.firstWindow()
+    const page=await require('./russian-window.cjs')(app)
     page.setDefaultTimeout(7500)
     const errors=[]
     page.on('pageerror',e=>errors.push(e.message))

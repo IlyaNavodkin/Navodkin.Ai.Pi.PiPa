@@ -32,7 +32,7 @@ async function until(task,expected){
 async function start(){
   const env={...process.env,PI_OFFLINE:'1',PI_CODING_AGENT_DIR:join(root,'pi'),...fixture?.environment,PIPA_PROFILE_DIR:join(root,'profile')}
   app=await _electron.launch({executablePath:packaged??require('electron'),cwd:packaged?dirname(packaged):repo,args:packaged?[]:[repo],env})
-  page=await app.firstWindow()
+  page=await require('./russian-window.cjs')(app)
   page.setDefaultTimeout(10000)
   page.on('pageerror',error=>errors.push(error.message))
   await app.evaluate(({BrowserWindow,dialog},paths)=>{

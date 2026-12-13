@@ -16,7 +16,7 @@ async function exercise(images) {
   async function launch(){
     app=await _electron.launch({executablePath:require('electron'),args:[repo],cwd:repo,
       env:{...fixture.environment,PIPA_PROFILE_DIR:join(root,'profile')},timeout:20000});
-    page=await app.firstWindow();
+    page=await require('./russian-window.cjs')(app);
     page.setDefaultTimeout(12000);
     page.on('pageerror',error=>errors.push(error.message));
   }

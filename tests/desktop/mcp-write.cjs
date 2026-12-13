@@ -242,7 +242,7 @@ async function main() {
       assert.equal(await realpath(installed.executable), await realpath(executablePath));
       assert.equal(await realpath(installed.root), await realpath(join(distribution, 'resources', 'app')));
     }
-    const page = await app.firstWindow();
+    const page = await require('./russian-window.cjs')(app);
     page.setDefaultTimeout(13_000);
     await app.evaluate(({ dialog }, folder) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] }); }, project);
     await page.getByRole('button', { name: 'Открыть папку' }).click();

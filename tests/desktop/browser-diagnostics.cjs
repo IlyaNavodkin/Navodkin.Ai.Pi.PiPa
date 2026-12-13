@@ -42,7 +42,7 @@ async function main(){
     const origin='http://127.0.0.1:'+server.address().port
     provider=await createPiFixture(base,{compaction:{enabled:false},toolDefinitions:true})
     app=await _electron.launch({executablePath:require('electron'),cwd:repo,args:[repo],env:{...provider.environment,PIPA_PROFILE_DIR:join(base,'profile')}})
-    const page=await app.firstWindow()
+    const page=await require('./russian-window.cjs')(app)
     page.setDefaultTimeout(15000)
     await app.evaluate(({BrowserWindow,dialog},path)=>{
       dialog.showOpenDialog=async()=>({canceled:false,filePaths:[path]})

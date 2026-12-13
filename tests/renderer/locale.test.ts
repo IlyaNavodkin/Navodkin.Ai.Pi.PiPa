@@ -22,19 +22,19 @@ test('locale accepts exactly the supported preference values', () => {
 test('language stays in its profile and survives reloading the preference', () => {
   const original = profileStorage();
   const other = profileStorage();
-  assert.equal(readInterfaceLocale(original), 'ru');
-  assert.equal(saveInterfaceLocale(original, 'en'), true);
   assert.equal(readInterfaceLocale(original), 'en');
-  assert.equal(readInterfaceLocale(other), 'ru');
   assert.equal(saveInterfaceLocale(original, 'ru'), true);
   assert.equal(readInterfaceLocale(original), 'ru');
+  assert.equal(readInterfaceLocale(other), 'en');
+  assert.equal(saveInterfaceLocale(original, 'en'), true);
+  assert.equal(readInterfaceLocale(original), 'en');
 });
 
-test('invalid or inaccessible storage falls back to Russian and reports an unsaved preference', () => {
+test('invalid or inaccessible storage falls back to English and reports an unsaved preference', () => {
   const unavailable = () => { throw new Error('test storage unavailable'); };
-  assert.equal(readInterfaceLocale({ getItem: () => 'de' }), 'ru');
-  assert.equal(readInterfaceLocale({ getItem: unavailable }), 'ru');
-  assert.equal(readInterfaceLocale(undefined), 'ru');
+  assert.equal(readInterfaceLocale({ getItem: () => 'de' }), 'en');
+  assert.equal(readInterfaceLocale({ getItem: unavailable }), 'en');
+  assert.equal(readInterfaceLocale(undefined), 'en');
   assert.equal(saveInterfaceLocale({ setItem: unavailable }, 'en'), false);
   assert.equal(saveInterfaceLocale(undefined, 'en'), false);
 });

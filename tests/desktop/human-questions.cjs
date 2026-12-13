@@ -154,7 +154,7 @@ async function main() {
       executablePath: exe??require('electron'), args: exe?[]:[repo], cwd: exe?dirname(exe):repo,
       env: { ...fixture.environment, PIPA_PROFILE_DIR: profile }, timeout: 20_000,
     });
-    const page = await app.firstWindow();
+    const page = await require('./russian-window.cjs')(app);
     page.setDefaultTimeout(12_000);
     return page;
   }

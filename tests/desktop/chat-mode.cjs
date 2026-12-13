@@ -61,7 +61,7 @@ async function send(page,fixture,index,text,mode){
   const writeTools=['edit','write',...(process.platform==='win32'?['powershell']:[])];let app,fixture;
   async function launch(){
     app=await _electron.launch({executablePath:require('electron'),args:[repo],cwd:repo,env:{...fixture.environment,PIPA_PROFILE_DIR:profile},timeout:20000});
-    const page=await app.firstWindow();page.setDefaultTimeout(16000);return page;
+    const page=await require('./russian-window.cjs')(app);page.setDefaultTimeout(16000);return page;
   }
   async function openChat(page,title){await page.getByRole('button',{name:title,exact:true}).click();await page.getByRole('heading',{name:title,exact:true}).waitFor();}
   try {

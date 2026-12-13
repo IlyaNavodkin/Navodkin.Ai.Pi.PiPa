@@ -97,7 +97,7 @@ async function main() {
   async function launch() {
     app = await electron.launch({ executablePath: require('electron'), args: [repo], cwd: repo,
       env: { ...fixture.environment, PIPA_PROFILE_DIR: profile }, timeout: 20_000 });
-    const page = await app.firstWindow();
+    const page = await require('./russian-window.cjs')(app);
     page.setDefaultTimeout(13_000);
     return page;
   }

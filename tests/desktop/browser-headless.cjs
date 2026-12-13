@@ -70,7 +70,7 @@ async function test(images){
     const url='http://127.0.0.1:'+server.address().port+'/fixture'
     provider=await createPiFixture(base,{compaction:{enabled:false},images,toolDefinitions:true})
     app=await _electron.launch({executablePath:require('electron'),cwd:repo,args:[repo],env:{...provider.environment,PIPA_PROFILE_DIR:join(base,'profile')}})
-    const page=await app.firstWindow()
+    const page=await require('./russian-window.cjs')(app)
     page.setDefaultTimeout(10000)
     const errors=[]
     page.on('pageerror',error=>errors.push(error.message))

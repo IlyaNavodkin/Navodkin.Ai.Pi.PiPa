@@ -15,7 +15,7 @@ async function run(){
     const cwd=resolve(__dirname,'../..')
     app=await _electron.launch({executablePath:require('electron'),cwd,args:[cwd],
       env:{...fixture.environment,PIPA_PROFILE_DIR:join(root,'profile')}})
-    const page=await app.firstWindow()
+    const page=await require('./russian-window.cjs')(app)
     page.setDefaultTimeout(12000)
     await app.evaluate(({dialog,Menu},folder)=>{
       dialog.showOpenDialog=async()=>({canceled:false,filePaths:[folder]})

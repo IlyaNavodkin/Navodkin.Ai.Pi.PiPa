@@ -113,7 +113,7 @@ async function main() {
       executablePath: require('electron'), args: [repo], cwd: repo,
       env: { ...process.env, PIPA_PROFILE_DIR: profile }, timeout: 20_000,
     });
-    const page = await app.firstWindow();
+    const page = await require('./russian-window.cjs')(app);
     page.setDefaultTimeout(12_000);
     page.on('pageerror', failure => errors.push(failure.message));
     page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });

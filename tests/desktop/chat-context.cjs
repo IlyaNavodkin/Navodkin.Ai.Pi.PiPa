@@ -54,10 +54,14 @@ async function exercise(images) {
     await page.locator('.pp-mentions').getByText(/Вложение поддерживает/).waitFor();
     await input().press('Escape');
     assert.equal((await snapshot()).conversations.length,0);
+    await input().fill('@docs');
+    await page.getByRole('option',{name:'docs/'}).waitFor();
+    await input().press('Enter');
+    await page.locator('.composer .pp-chip-label').filter({hasText:'docs'}).waitFor();
     await input().fill('Вопрос @план');
     await page.getByRole('option',{name:'docs/план проекта.txt'}).waitFor();
     await input().press('Enter');
-    await page.locator('.composer .chat-annotation summary').waitFor();
+    await page.locator('.composer .chat-annotation .pp-chip-label').filter({hasText:'план проекта.txt'}).waitFor();
     assert.equal((await input().inputValue()).trim(),'Вопрос');
     await writeFile(path,'новая версия');
     await paste();
@@ -79,6 +83,7 @@ async function exercise(images) {
       const call=await fixture.waitFor(1);
       assert.deepEqual(call.imageUrls,[expected]);
       assert.match(call.users[0],/исходный текст/);
+      assert.match(call.users[0],/@docs\//);
       assert.doesNotMatch(call.users[0],/новая версия|base64/);
       assert.ok(!call.tools.some(t=>t.name.startsWith('browser_')||['edit','write','powershell'].includes(t.name)));
       call.reply('Сверено');
@@ -91,6 +96,7 @@ async function exercise(images) {
       await page.locator('.pipa-usage-menu').getByText('Токены · ввод 4 · вывод 2',{exact:true}).waitFor();
       await app.close();
       await launch();
+      await page.locator('.message-user .pp-chip-label').filter({hasText:'docs'}).waitFor();
       await page.locator('.pp-saved-image summary').click();
       await page.locator('.pp-saved-image img').waitFor();
       assert.equal(await page.locator('.pp-saved-image img').evaluate(img=>img.naturalWidth),96);

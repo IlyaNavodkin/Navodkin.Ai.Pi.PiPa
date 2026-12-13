@@ -1,3 +1,4 @@
+import {withPaths,type DraftFile} from './attachment-chip'
 import {OpenCapture} from './ui/browser-capture-card'
 import type {BrowserCapture} from '../../../packages/contracts/browser-capture'
 import {forgetMark} from './browser-selection'
@@ -7,7 +8,7 @@ import type {ChatImage} from '../../../packages/contracts/chat-image'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { AGENT_PROJECT_TOOLS, ASK_HUMAN_CAPABILITY, BROWSER_INPUT_CAPABILITY, BROWSER_TOOL_CAPABILITY } from '../../../packages/contracts'
 import type { BrowserAnnotation } from '../../../packages/contracts/browser'
-import { MAX_ATTACHED_FILES, type ProjectFileAttachment } from '../../../packages/contracts/files'
+import { MAX_ATTACHED_FILES } from '../../../packages/contracts/files'
 import type { AgentDefinition, AgentSettings, Conversation, ConversationForkResult, ConversationMode, DesktopValue, PiModel, Project, Snapshot, Turn } from '../../../packages/contracts'
 import type { DesktopWindowBridge } from '../preload/types'
 import { AgentChatPicker } from './agent-chat-picker'
@@ -162,8 +163,11 @@ export function App() {
   const [navigationBusy, setNavigationBusy] = useState(false)
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [annotations, setAnnotations] = useState<Record<string, BrowserAnnotation[]>>({})
-  const [attachments, setAttachments] = useState<Record<string, ProjectFileAttachment[]>>({})
+  const [attachments, setAttachments] = useState<Record<string, DraftFile[]>>({})
   const [images,setImages] = useState<Record<string,ChatImage|undefined>>({})
+  type Preference = {model:string;thinking:string;retry?:true}
+  const preferences = useRef(new Map<string,Preference>())
+  const [savingConfigs, setSavingConfigs] = useState<Record<string,Preference>>({})
   const [submitting, setSubmitting] = useState(false)
   const [aborting, setAborting] = useState(false)
   const [forks, setForks] = useState<Record<string, ChatForkState | undefined>>({})
@@ -404,8 +408,10 @@ export function App() {
   }
 
   async function sendMessage(): Promise<void> {
-    if (!connected || !project || conversation?.managedWorkflowRunId || conversation?.managedSubagentId ||
-        draft.trim().length === 0 || sending.current || creatingChat.current || (conversationId && forkLocks(conversationId))) return
+    const message = withPaths(draft,chatFiles)
+    const snapshots = chatFiles.filter(item=>!item.reference)
+    if (!connected || !project || (conversationId && preferences.current.has(conversationId)) || conversation?.managedWorkflowRunId || conversation?.managedSubagentId ||
+        message.trim().length === 0 || sending.current || creatingChat.current || (conversationId && forkLocks(conversationId))) return
     if(chatAnnotations.some(a=>!a.mark&&!a.note.trim())){setError(locale==='ru'?'Заполните или удалите пустую аннотацию.':'Fill in or remove the empty annotation.');return}
     sending.current = true
     setSubmitting(true)
@@ -417,9 +423,9 @@ export function App() {
         type: 'turn.send' as const,
         conversationId: target,
         requestId: crypto.randomUUID(),
-        message: draft,
+        message,
         ...(chatAnnotations.length ? { annotations: chatAnnotations.map(a=>({...a,note:a.note.trim()})) } : {}),
-        ...(chatFiles.length ? { fileAttachments: chatFiles } : {}),
+        ...(snapshots.length ? { fileAttachments: snapshots } : {}),
         ...(chatImage ? { image:chatImage } : {}),
       }
       await window.piPa.request(request)
@@ -437,7 +443,7 @@ export function App() {
     }
   }
 
-  function attachFile(file: ProjectFileAttachment) {
+  function attachFile(file: DraftFile) {
     if (!draftKey || !canAttachFile || file.projectId !== project?.id) return
     setAttachments(previous => {
       const current = previous[draftKey] ?? []
@@ -472,13 +478,30 @@ export function App() {
     }
   }
 
-  async function saveChatConfig(conversationId: string, expectedVersion: number, model: string, thinking: string, retry?: true): Promise<void> {
-    if (forkLocks(conversationId)) throw new Error(labels.forkPending)
+  async function saveChatConfig(conversationId: string, expectedVersion: number, model: string, thinking: string, retry?: true) {
+    const queue = preferences.current
+    const writing = queue.has(conversationId)
+    const choice = {model,thinking,retry}
+    queue.set(conversationId,choice)
+    setSavingConfigs(current=>({...current,[conversationId]:choice}))
+    if(writing)return
     try {
-      const saved = await window.piPa.request({ type: 'conversation.config', conversationId, expectedVersion, model, thinking, ...(retry ? { retry } : {}) }) as Conversation
-      update({ type: 'conversation', conversation: saved })
+      // Only the latest choice matters, but it must use the version returned by Core.
+      while(queue.has(conversationId)){
+        if(forkLocks(conversationId))throw new Error(labels.forkPending)
+        const next=queue.get(conversationId)!
+        const saved=await window.piPa.request({type:'conversation.config',conversationId,expectedVersion,
+          model:next.model,thinking:next.thinking,...(next.retry?{retry:true as const}:{})}) as Conversation
+        update({type:'conversation',conversation:saved})
+        const last=queue.get(conversationId)!
+        if(!saved.config || last===next || (last.model===saved.config.model && last.thinking===saved.config.thinking))break
+        expectedVersion=saved.config.version
+      }
     } catch (failure) {
-      throw new Error(ipcError(failure), { cause: failure })
+      setError(ipcError(failure))
+    } finally {
+      queue.delete(conversationId)
+      setSavingConfigs(current=>{const {[conversationId]:done,...rest}=current;return rest})
     }
   }
 
@@ -808,6 +831,7 @@ export function App() {
             onLoad: () => { if (connected) catalog.ensureModels() },
             onRefresh: () => { void catalog.refreshModels() },
             onSave: saveChatConfig,
+            saving: conversationId ? savingConfigs[conversationId] : undefined,
           }}
           annotations={chatAnnotations}
           files={chatFiles}

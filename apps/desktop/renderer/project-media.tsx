@@ -1,3 +1,4 @@
+import type {DraftFile} from './attachment-chip'
 import { useEffect, useLayoutEffect, useRef, useState, type DragEvent } from 'react'
 import { isProjectFileSegment, isProjectPathShape, MAX_ATTACHED_FILE_CHARACTERS, MAX_ATTACHED_FILES, projectMediaType,
   type ProjectFileAttachment, type ProjectMediaResult } from '../../../packages/contracts/files'
@@ -40,9 +41,8 @@ export function ProjectMedia({result,name}:{result:ProjectMediaResult;name:strin
 }
 
 type Options={
-  conversationId?:string;projectId?:string;draft:string;files?:ProjectFileAttachment[]
-  onDraftChange(value:string):void
-  onAttachFile?(file:ProjectFileAttachment):void
+  conversationId?:string;projectId?:string;files?:ProjectFileAttachment[]
+  onAttachFile?(file:DraftFile):void
   addImage?:(files:File[])=>void
 }
 export function useProjectDrop(options:Options) {
@@ -95,8 +95,10 @@ export function useProjectDrop(options:Options) {
       const name=segments.at(-1)!
       const path=segments.join('/')
       const insertPath=()=>{
-        const {draft,onDraftChange}=latest.current
-        onDraftChange(draft+(draft&&!/\s$/.test(draft)?' ':'')+'@'+(path.includes(' ')?'"'+path+(directory?'/':'')+'"':path+(directory?'/':''))+' ')
+        const files=latest.current.files??[]
+        if(files.some(item=>!item.local&&item.segments.join('/')===path))return
+        if(files.length>=MAX_ATTACHED_FILES){setIssue(labels.attachmentsFull);return}
+        latest.current.onAttachFile?.({projectId,segments,text:'',reference:directory?'folder':'file'})
       }
       const media=projectMediaType(name)
       if(directory||media&&(!media.startsWith('image/')||!options.addImage))return insertPath()

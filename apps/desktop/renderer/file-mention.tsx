@@ -1,3 +1,4 @@
+import type {DraftFile} from './attachment-chip'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { MAX_ATTACHED_FILES, MAX_ATTACHED_FILE_CHARACTERS, type FileSuggestions, type ProjectFileAttachment } from '../../../packages/contracts/files'
 import { useInterfaceLocale } from './locale-provider'
@@ -11,7 +12,7 @@ interface Options {
   text: string
   files?: ProjectFileAttachment[]
   onChange(text: string): void
-  onAttach?(file: ProjectFileAttachment): void
+  onAttach?(file: DraftFile): void
 }
 
 export function useFileMention({input,projectId,scope,text,files,onChange,onAttach}: Options) {
@@ -64,9 +65,13 @@ export function useFileMention({input,projectId,scope,text,files,onChange,onAtta
   async function pick(item:FileSuggestions['matches'][number]) {
     if(!projectId||!onAttach||reading)return
     const path=item.segments.join('/')
-    if(item.directory){replace('@'+path+'/');return}
     if(files?.some(file=>!file.local&&file.segments.join('/')===path)){replace('');return}
     if((files?.length??0)>=MAX_ATTACHED_FILES){setIssue(labels.attachmentsFull);return}
+    if(item.directory){
+      onAttach({projectId,segments:item.segments,text:'',reference:'folder'})
+      replace('')
+      return
+    }
     const epoch=generation.current
     setReading(true);setIssue(undefined)
     try {
@@ -86,7 +91,8 @@ export function useFileMention({input,projectId,scope,text,files,onChange,onAtta
     else if(event.key==='ArrowDown'||event.key==='ArrowUp'){
       if(matches.length)select((index+(event.key==='ArrowDown'?1:-1)+matches.length)%matches.length)
     }else if((event.key==='Enter'&&!event.shiftKey)||(event.key==='Tab'&&!event.shiftKey&&active)){
-      if(active)void pick(active)
+      if(event.key==='Tab'&&active?.directory)replace('@'+active.segments.join('/')+'/')
+      else if(active)void pick(active)
     }else return false
     event.preventDefault()
     return true
@@ -102,7 +108,7 @@ export function useFileMention({input,projectId,scope,text,files,onChange,onAtta
     <p role="status">{issue ?? (reading ? labels.reading : !list ? (locale==='ru'?'Поиск файлов…':'Finding files…') :
       list.issue ? labels.issues[list.issue] : !matches.length ? (locale==='ru'?'Нет совпадений':'No matches') :
       list.truncated ? (locale==='ru'?'Показана часть файлов. Уточните путь.':'Partial results. Refine the path.') :
-      (locale==='ru'?'↑ ↓ Выбор · Enter Добавить · Esc Закрыть':'↑ ↓ Select · Enter Add · Esc Close'))}</p>
+      (locale==='ru'?'↑ ↓ Выбор · Enter Добавить · Tab Открыть папку · Esc Закрыть':'↑ ↓ Select · Enter Add · Tab Open folder · Esc Close'))}</p>
   </div>
   return {popup,keyDown,reading,track:(el:HTMLTextAreaElement)=>{
     setCaret(el.selectionStart===el.selectionEnd?el.selectionStart:undefined)

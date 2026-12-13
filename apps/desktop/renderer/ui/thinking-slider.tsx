@@ -1,4 +1,4 @@
-import type { CSSProperties, Ref } from 'react'
+import { useRef, useState, type CSSProperties, type Ref } from 'react'
 import type { ChatMessages } from '../chat-messages'
 import { Icon } from './lucide'
 import './thinking-slider.css'
@@ -19,8 +19,10 @@ interface Props {
 }
 
 export function ThinkingSlider({inputRef,levels,value,labels,modelName,expanded,disabled,onToggle,onChange}:Props) {
+  const pointer=useRef<number|null>(null)
+  const [preview,setPreview]=useState<Level>()
   const max=levels.length-1
-  const index=Math.max(0,levels.findIndex(level=>level===value))
+  const index=Math.max(0,levels.findIndex(level=>level===(preview??value)))
   const level=levels[index]
   const label=labels.levels[level]
   const intensity=level==='off'||level==='default'?0:index/max
@@ -48,7 +50,24 @@ export function ThinkingSlider({inputRef,levels,value,labels,modelName,expanded,
       <div className="pp-depth-thumb" aria-hidden="true"><i/></div>
       <input ref={inputRef} type="range" min={0} max={max} step={1} value={index} disabled={disabled||!max}
         aria-label={labels.thinking} aria-valuetext={label} data-level={level}
-        onChange={event=>onChange(levels[event.currentTarget.valueAsNumber])}/>
+        onPointerDown={event=>{
+          if(event.button!==0||!event.isPrimary)return
+          pointer.current=event.pointerId
+          event.currentTarget.setPointerCapture(event.pointerId)
+        }}
+        onLostPointerCapture={event=>{
+          if(pointer.current!==event.pointerId)return
+          pointer.current=null
+          const next=levels[event.currentTarget.valueAsNumber]
+          setPreview(undefined)
+          if(next!==value)onChange(next)
+        }}
+        onPointerCancel={()=>{pointer.current=null;setPreview(undefined)}}
+        onChange={event=>{
+          const next=levels[event.currentTarget.valueAsNumber]
+          if(pointer.current===null)onChange(next)
+          else setPreview(next)
+        }}/>
     </div>
   </div>
 }

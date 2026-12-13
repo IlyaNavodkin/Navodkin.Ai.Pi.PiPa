@@ -8,7 +8,7 @@ const { createPiFixture, fixtureModels } = require('../../spikes/pi/r04.cjs');
 
 const repo = resolve(__dirname, '../..');
 const alternate = `${fixtureModels.provider}/${fixtureModels.reasoningModel}`;
-const expected = { version: 1, model: alternate, thinking: 'low' };
+const expected = { model: alternate, thinking: 'low' };
 const firstChat = 'PIPA_SETTINGS_DEFAULT';
 const secondChat = 'PIPA_SETTINGS_OTHER_CHAT';
 const alternatePrompt = 'PIPA_SETTINGS_ALTERNATE';
@@ -70,8 +70,9 @@ async function prompt(page, fixture, index, text, model, thinking) {
 
 async function verifyApplied(page) {
   const conversation = await readConversation(page, firstChat);
-  assert.deepEqual(conversation?.config, expected);
-  assert.deepEqual(conversation?.appliedConfig, expected);
+  assert.ok(conversation?.config?.version>=2);
+  assert.deepEqual(conversation.config,{...expected,version:conversation.config.version});
+  assert.deepEqual(conversation.appliedConfig,conversation.config);
   const form = await openSettings(page);
   await form.locator('.pp-depth-head').filter({ hasText: /R04 reasoning test model/ }).waitFor();
   const text = await form.innerText();
@@ -96,11 +97,12 @@ async function main() {
   const profile = join(root, 'profile');
   const project = join(root, 'project');
   const benchmark = process.argv[2] === '--measure' ? resolve(process.argv[3]) : undefined;
+  const packaged = process.argv[2] === '--app' ? resolve(process.argv[3]) : benchmark;
   let fixture;
   let app;
   async function launch() {
     app = await electron.launch({
-      executablePath: benchmark ?? require('electron'), args: benchmark ? [] : [repo], cwd: benchmark ? dirname(benchmark) : repo,
+      executablePath: packaged ?? require('electron'), args: packaged ? [] : [repo], cwd: packaged ? dirname(packaged) : repo,
       env: { ...fixture.environment, PIPA_PROFILE_DIR: profile }, timeout: 20_000,
     });
     const page = await app.firstWindow();
@@ -163,7 +165,10 @@ async function main() {
     assert.equal(await depth.getAttribute('data-level'),'default');
     for(let step=0;step<3;step++) await depth.press('ArrowRight');
     assert.equal(await depth.getAttribute('data-level'),'low');
-    await form.getByRole('button', { name: 'Сохранить настройки чата', exact: true }).click();
+    assert.equal(await form.locator('button[type=submit]').count(),0);
+    await page.locator('.chat-heading').click();
+    await form.waitFor({state:'detached'});
+    await page.locator('.pipa-model-open[aria-busy=false]').waitFor();
     await page.locator('.pipa-model-open[data-ack=confirmed]').waitFor();
     await verifyApplied(page);
     assert.equal(fixture.count, 1, 'Saving settings must not submit a model request.');

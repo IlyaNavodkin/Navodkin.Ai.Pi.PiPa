@@ -1,3 +1,4 @@
+import {AttachmentChip,messagePaths,type DraftFile} from './attachment-chip'
 import { useProjectDrop } from './project-media'
 import { WorkflowSteer } from './workflows/workflow-steer'
 import { Mascot, ReplyAuthor } from './ui/mascot'
@@ -81,10 +82,10 @@ interface ChatProps {
   connected: boolean
   draft: string
   annotations?: BrowserAnnotation[]
-  files?: ProjectFileAttachment[]
+  files?: DraftFile[]
   image?:ChatImage
   onImage?(image?:ChatImage):void
-  onAttachFile?(file:ProjectFileAttachment):void
+  onAttachFile?(file:DraftFile):void
   agents?:readonly AgentDefinition[]
   agentsLoading?:boolean
   agentsError?:string
@@ -134,6 +135,7 @@ export function Chat(props: ChatProps) {
   const placedUnread=useRef<string|undefined>(undefined)
   const searchTarget = useRef<HTMLLIElement>(null)
   const followLatest = useRef(true)
+  const chatRoot=useRef<HTMLElement>(null)
   const [settingsFor, setSettingsFor] = useState<string>()
   const [bindingPending,setBindingPending]=useState<string>()
   const bindingLock=useRef(false)
@@ -147,8 +149,8 @@ export function Chat(props: ChatProps) {
   const compactRequest = useRef(false)
   const conversationId = props.conversation?.id
   const paste = useImagePaste(conversationId??props.project?.id,props.image,props.onImage)
-  const drop=useProjectDrop({conversationId,projectId:props.project?.id,draft:props.draft,files:props.files,
-    onDraftChange:props.onDraftChange,onAttachFile:props.onAttachFile,addImage:props.onImage?paste.addFiles:undefined})
+  const drop=useProjectDrop({conversationId,projectId:props.project?.id,files:props.files,
+    onAttachFile:props.onAttachFile,addImage:props.onImage?paste.addFiles:undefined})
   const revisionSettings = useMemo(() => new Map(props.agents?.flatMap(agent =>
     agent.revisions.map(revision => [revision.id, revision.settings] as const))), [props.agents])
   const recipient = props.conversation?.agentRevisionId ? revisionSettings.get(props.conversation.agentRevisionId) : undefined
@@ -191,7 +193,7 @@ export function Chat(props: ChatProps) {
   const pickedModel=props.conversation?.appliedConfig?.model??props.conversation?.config?.model??latestUsage?.lastInput?.modelId??props.settings?.inherited?.model
   const model=props.settings?.models.find(value=>value.id===pickedModel)
   const textOnly=hasImages&&phase==='confirmed'&&model?.vision===false
-  const canSend = !textOnly && !paste.busy && !drop.reading && !mention.reading && !changingBinding&&!rewindBusy && !changingMode && !configPaused && props.connected && !interrupted && !props.submitting && !managed && !forkLocksSource && props.draft.trim().length > 0
+  const canSend = !props.settings?.saving && !textOnly && !paste.busy && !drop.reading && !mention.reading && !changingBinding&&!rewindBusy && !changingMode && !configPaused && props.connected && !interrupted && !props.submitting && !managed && !forkLocksSource && (props.draft.trim().length > 0 || !!props.files?.some(file=>file.reference))
   const level=props.conversation?.appliedConfig?.thinking??props.conversation?.config?.thinking??props.settings?.inherited?.thinking??'default'
   const observedInput=latestUsage?.lastInput?.modelId===model?.id?latestUsage?.lastInput?.tokens:undefined
   const occupancy=observedInput!==undefined&&model?.contextWindow?Math.min(100,100*observedInput/model.contextWindow):undefined
@@ -364,7 +366,7 @@ export function Chat(props: ChatProps) {
   }
 
   return (
-    <main className="main" {...drop.handlers}>
+    <main className="main" ref={chatRoot} {...drop.handlers}>
       <header className="chat-heading">
         <div>
           {props.project && <p className="project-path" title={props.project.root}>
@@ -515,13 +517,15 @@ export function Chat(props: ChatProps) {
               <Icon name="controls" size={13}/>
               {props.conversation?.configState?labels.settings.configurationState[props.conversation.configState]:labels.settings.queuePaused}
             </p>}
+            <div className="pp-chip-row">
             <Annotations onEdit={!props.submitting?props.onEditAnnotation:undefined} annotations={props.annotations}
               onRemove={!props.submitting?props.onRemoveAnnotation:undefined} onOpenLink={props.onOpenLink}
               onSource={props.onSource} onShare={!props.submitting?props.onShareAnnotation:undefined}/>
+            <FileAttachments files={props.files} onOpen={props.onOpenAttachment} onRemove={!props.submitting?props.onRemoveFile:undefined}/>
+            </div>
             {sharedMarks>0&&<p className={textOnly?'error-text':'chat-policy-caption'} role="status">{textOnly?
               (locale==='ru'?'Модель принимает только текст. Отключите передачу PNG или смените модель.':'Text-only model. Uncheck the PNGs or change models.'):
               (locale==='ru'?'Провайдер получит фрагменты PNG · ':'PNG crops for the provider · ')+sharedMarks}</p>}
-            <FileAttachments files={props.files} onOpen={props.onOpenAttachment} onRemove={props.onRemoveFile} />
             {drop.issue&&<p role="alert" className="error-text">{drop.issue}</p>}
             {drop.reading&&<p role="status">{locale==='ru'?'Чтение файла…':'Reading file…'}</p>}
             {paste.busy&&<p role="status">{locale==='ru'?'Подготовка изображения…':'Preparing image…'}</p>}
@@ -547,6 +551,14 @@ export function Chat(props: ChatProps) {
               onBlur={mention.close}
               onKeyDown={(event) => {
                 if(mention.keyDown(event))return
+                if(event.key==='Backspace' && !event.nativeEvent.isComposing && !event.repeat && !props.submitting &&
+                  !event.ctrlKey && !event.metaKey && !event.altKey && event.currentTarget.selectionEnd===0){
+                  if(props.files?.length)props.onRemoveFile?.(props.files.length-1)
+                  else if(props.annotations?.length)props.onRemoveAnnotation?.(props.annotations.length-1)
+                  else return
+                  event.preventDefault()
+                  return
+                }
                 if(['ArrowLeft','ArrowRight','Home','End'].includes(event.key))mention.close()
                 if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
                   event.preventDefault()
@@ -581,8 +593,9 @@ export function Chat(props: ChatProps) {
                   onChange={event=>{const file=event.currentTarget.files?.[0];event.currentTarget.value='';void drop.pick(file)}}/>
                 <button type="button" className="pipa-quiet-action" disabled={drop.reading||paste.busy} onClick={()=>drop.picker.current?.click()}
                 aria-label={locale==='ru'?'Приложить файл':'Attach a file'} title={locale==='ru'?'Приложить файл':'Attach a file'}><Icon name="paperclip"/></button></>}
-              {props.settings&&<Popover width="min(336px, calc(100vw - 32px))" transitionProps={{duration:0}} opened={settingsOpen} onChange={open=>{if(!open)setSettingsFor(undefined)}} position="top-start" withinPortal shadow="md">
-                <Popover.Target><button type="button" className="pipa-quiet-action pipa-model-open" aria-label={labels.openModelSettings} title={model?.name??labels.openModelSettings} data-ack={phase}
+              {props.settings&&<Popover width="min(336px, calc(100vw - 32px))" transitionProps={{duration:0}} opened={settingsOpen}
+                middlewares={{flip:true,shift:{boundary:chatRoot.current??undefined}}} preventPositionChangeWhenVisible={false} closeOnClickOutside clickOutsideCapture onDismiss={()=>setSettingsFor(undefined)} position="top-start" withinPortal shadow="md">
+                <Popover.Target><button type="button" className="pipa-quiet-action pipa-model-open" aria-label={labels.openModelSettings} title={model?.name??labels.openModelSettings} aria-busy={!!props.settings.saving} data-ack={phase}
                   disabled={runtimeBlocked} onClick={e=>{
                     for(const popup of e.currentTarget.form?.querySelectorAll('details.pipa-toolbar-item[open]')??[])popup.removeAttribute('open')
                     void toggleSettings()
@@ -595,7 +608,7 @@ export function Chat(props: ChatProps) {
                   {props.settings&&props.conversation&&(
 
           <ChatSettings
-            key={`${props.conversation.id}:${props.conversation.config?.version ?? 0}`}
+            key={props.conversation.id}
             conversation={props.conversation}
             source={props.settings}
             connected={props.connected}
@@ -658,6 +671,7 @@ function ChatTurn({ turn,virtualKey, activeAvatar, settings, feed, showPrompt, u
   const { locale } = useInterfaceLocale()
   const labels = chatMessages[locale]
   const words = transcriptCopy[locale]
+  const prompt=useMemo(()=>messagePaths(turn.message),[turn.message])
   const tone: StatusTone = turn.status === 'succeeded' ? 'done' : turn.status === 'failed' ? 'error'
     : turn.status === 'cancelled' || turn.status === 'interrupted' ? 'stopped' : 'active'
   const modeBadge = turn.mode && <span className="chat-turn-mode" title={labels.mode.turn(labels.mode[turn.mode])}>{labels.mode[turn.mode]}</span>
@@ -696,9 +710,15 @@ function ChatTurn({ turn,virtualKey, activeAvatar, settings, feed, showPrompt, u
                 disabled={!turn.rewindable} title={!turn.rewindable?(locale==='ru'?'Нет подтверждённой точки для старой реплики.':'No verified boundary for this message.'):undefined}
                 onClick={()=>onRewind(turn)}>{locale==='ru'?'Вернуться сюда':'Rewind here'}</button>}
             </div>
-            <MarkdownMessage text={turn.message} onOpenLink={onOpenLink} limitedLabel={words.limited} />
+            {prompt.text&&<MarkdownMessage text={prompt.text} onOpenLink={onOpenLink} limitedLabel={words.limited} />}
+            <div className="pp-chip-row">
             <Annotations turn={turn} annotations={turn.annotations} onOpenLink={onOpenLink} onSource={onSource} />
             <FileAttachments files={turn.fileAttachments} onOpen={onOpenAttachment} />
+            {prompt.paths.map((path,index)=><AttachmentChip key={index} icon={path.endsWith('/')?'folder':'file'}
+              label={labels.attachments.file} title={path.replace(/\/$/,'').split('/').at(-1)??path}>
+              <bdi>{path}</bdi>
+            </AttachmentChip>)}
+            </div>
             {turn.image&&<SavedImage turn={turn}/>}
             {turn.activity?.imageRemoved&&<RemovedImage/>}
             {turn.inputMode && (
@@ -732,7 +752,9 @@ function Annotations({ annotations, onRemove, onOpenLink,turn,onEdit,onSource,on
   const labels = chatMessages[locale].attachments
   if (!annotations?.length) return null
   return <div className="chat-annotations pp-annotations" aria-label={labels.annotationsRegion}>
-    {annotations.map((item, index) => <section key={item.mark?.id??`${item.documentId}-${index}`} className="chat-annotation" aria-label={labels.annotation}>
+    {annotations.map((item, index) => <AttachmentChip key={item.mark?.id??`${item.documentId}-${index}`} icon="globe"
+      label={labels.annotation} title={`${index+1}. ${item.title || item.url}`} removeLabel={labels.removeAnnotation}
+      remove={onRemove?()=>onRemove(index):undefined}>
       <div className="pipa-annotation-source"><strong title={item.url}>{index+1}. {item.title || item.url}</strong>
         {(onSource||onOpenLink&&messageWebLink(item.url)) && <button className="pipa-text-button" type="button"
           title={item.url} onClick={() => onSource?onSource(item):onOpenLink?.(item.url)}>{transcriptCopy[locale].openSource}</button>}
@@ -746,27 +768,28 @@ function Annotations({ annotations, onRemove, onOpenLink,turn,onEdit,onSource,on
       {onRemove&&<div className="pp-mark-actions">
         {item.mark&&onShare&&<Checkbox size="xs" label={locale==='ru'?'Передать PNG модели':'Send PNG to model'}
           checked={!!item.sendImage} onChange={event=>onShare(index,event.currentTarget.checked)}/>}
-        <Button variant="default" className="button button-small" type="button" onClick={() => onRemove(index)}>{labels.removeAnnotation}</Button>
       </div>}
-    </section>)}
+    </AttachmentChip>)}
   </div>
 }
 
-function FileAttachments({ files, onRemove, onOpen }: { files?: ProjectFileAttachment[]; onOpen?(file:ProjectFileAttachment):void; onRemove?(index: number): void }) {
+function FileAttachments({ files, onRemove, onOpen }: { files?: DraftFile[]; onOpen?(file:ProjectFileAttachment):void; onRemove?(index: number): void }) {
   const { locale } = useInterfaceLocale()
   const labels = chatMessages[locale].attachments
   if (!files?.length) return null
   return <div className="chat-annotations" aria-label={labels.filesRegion}>
     {files.map((file, index) => {
       const path = file.segments.join('/')
-      return <section className="chat-annotation pp-chat-file" aria-label={labels.file} key={(file.local?'local:':'')+path}>
-        <details><summary><bdi>{path}</bdi>{file.local&&(locale==='ru'?' · с устройства':' · local file')}</summary><pre className="chat-file-content">{file.text}</pre></details>
-        {!file.local && onOpen && <button className="pipa-text-button" type="button" onClick={()=>onOpen(file)}>
+      return <AttachmentChip label={labels.file} title={file.segments.at(-1)??path}
+        key={(file.local?'local:':'')+path} icon={file.reference??'file'}
+        removeLabel={labels.removeFile} remove={onRemove?()=>onRemove(index):undefined}>
+        <strong><bdi>{path}{file.reference==='folder'?'/':''}</bdi>{file.local&&(locale==='ru'?' · с устройства':' · local file')}</strong>
+        {file.reference ? <small>{locale==='ru'?'В сообщение попадёт только путь':'Only the path will be sent'}</small>
+          : <pre className="chat-file-content">{file.text}</pre>}
+        {!file.local && !file.reference && onOpen && <button className="pipa-text-button" type="button" onClick={()=>onOpen(file)}>
           {locale==='ru'?'Открыть файл проекта':'Open project file'}
         </button>}
-        {onRemove && <button className="pipa-quiet-action" type="button" onClick={() => onRemove(index)}
-          aria-label={labels.removeFile} title={labels.removeFile}><Icon name="close" size={15}/></button>}
-      </section>
+      </AttachmentChip>
     })}
   </div>
 }

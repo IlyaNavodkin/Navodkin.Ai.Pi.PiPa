@@ -352,9 +352,11 @@ async function exerciseLiveControl(app, page, origin, project) {
 
   await require('./region-capture.cjs')(page,browser);
   const attachment = page.getByRole('form', { name: 'Отправка сообщения' }).getByRole('region', { name: 'Аннотация браузера' });
-  await attachment.getByRole('textbox',{name:'Текст аннотации'}).fill(note);
-  await attachment.getByRole('checkbox',{name:'Передать PNG модели'}).uncheck();
-  await attachment.locator('.pp-mark-card img').waitFor();
+  const preview = await require('./open-chip.cjs')(attachment);
+  await preview.getByRole('textbox',{name:'Текст аннотации'}).fill(note);
+  await preview.getByRole('checkbox',{name:'Передать PNG модели'}).uncheck();
+  await preview.locator('.pp-mark-card img').waitFor();
+  await attachment.locator('.pp-chip-label').click();
 
   await browser.getByText('Общая вкладка с Pi', {exact:true}).waitFor();
   const gate = await holdFirstLiveFill(app);
@@ -425,8 +427,10 @@ async function verifyActivity(turn) {
 
 async function verifyAnnotation(page) {
   const saved = page.getByRole('list', { name: 'История чата' }).getByRole('region', { name: 'Аннотация браузера' });
-  await saved.getByText(note, { exact: true }).waitFor();
-  await saved.locator('.pp-mark-card img').waitFor();
+  const preview = await require('./open-chip.cjs')(saved);
+  await preview.getByText(note, { exact: true }).waitFor();
+  await preview.locator('.pp-mark-card img').waitFor();
+  await saved.locator('.pp-chip-label').click();
 }
 
 async function closeApp(app) {

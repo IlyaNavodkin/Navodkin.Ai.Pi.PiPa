@@ -30,13 +30,11 @@ async function openChat(page, chat) {
 
 async function verifyAttachment(scope) {
   const card = attachment(scope);
-  const summary = card.locator('summary');
-  assert.equal(await summary.textContent(), path);
-  const details = card.locator('details');
-  if (!await details.evaluate(element => element.open)) await summary.click();
-  const pre = card.locator('pre');
-  await pre.waitFor();
-  assert.equal(await pre.textContent(), original);
+  const preview = await require('./open-chip.cjs')(card);
+  assert.equal(await preview.locator('strong bdi').textContent(),path);
+  assert.equal(await preview.locator('pre').textContent(),original);
+  await card.locator('.pp-chip-label').click();
+  await preview.waitFor({state:'hidden'});
 }
 
 async function verifyTurn(page, chat, hasAttachment) {
@@ -109,9 +107,11 @@ async function main() {
     }
     await chooseFile(filename);
     const local = attachment(composer(page));
-    await local.locator('summary').click();
-    assert.equal(await local.locator('pre').textContent(),original);
-    assert.equal(await local.getByRole('button',{name:'Открыть файл проекта'}).count(),0);
+    const details=await require('./open-chip.cjs')(local);
+    assert.equal(await details.locator('pre').textContent(),original);
+    assert.equal(await details.getByRole('button',{name:'Открыть файл проекта'}).count(),0);
+    await page.locator('.chat-heading').click();
+    await details.waitFor({state:'hidden'});
     await chooseFile([]);
     assert.equal(await local.count(),1);
     await local.getByRole('button',{name:'Удалить файл из сообщения'}).click();
@@ -186,7 +186,7 @@ async function main() {
     await verifyTurn(reopened, firstChat, true);
     await openChat(reopened, {title:secondChat.prompt});
     await verifyTurn(reopened, secondChat, false);
-    await reopened.locator('.pp-chat-file summary').filter({hasText:'local.txt'}).waitFor();
+    await reopened.locator('.pp-chat-file .pp-chip-label').filter({hasText:'local.txt'}).waitFor();
     assert.equal(fixture.count, 3, 'Restart should not send any model requests.');
     console.log('Electron verified isolated chat drafts and an immutable UTF-8 file snapshot in the Pi request and restarted history.');
   } finally {

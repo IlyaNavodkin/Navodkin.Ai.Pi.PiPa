@@ -119,10 +119,21 @@ async function main() {
     await page.locator('.pp-chat-image img').waitFor();
     await page.locator('.pp-chat-image button').click();
     await src.dragTo(input);
-    assert.equal(await input.inputValue(), '@src/ ');
+    const folderChip=page.locator('.composer .pp-chip').filter({hasText:'src'})
+    await folderChip.waitFor()
+    assert.equal(await input.inputValue(),'')
+    await input.fill('a')
+    await input.press('Backspace')
+    assert.equal(await folderChip.count(),1)
+    await input.press('Backspace')
+    await folderChip.waitFor({state:'detached'})
     await src.click();
     await entries.getByRole('button',{name:'readme.md'}).dragTo(input);
-    await page.locator('.chat-file-content').waitFor({state:'attached'});
+    const fileChip=page.locator('.composer .pp-chip').filter({hasText:'readme.md'})
+    const previewChip=await require('./open-chip.cjs')(fileChip)
+    await previewChip.locator('.chat-file-content').waitFor()
+    await input.click()
+    await previewChip.waitFor({state:'hidden'})
     await entries.getByRole('button', { name: 'readme.md', exact: true }).click();
     await preview.locator('.pp-markdown-preview').getByText('Пример текста UTF-8').waitFor();
     await preview.getByRole('button',{name:'Исходник'}).click();

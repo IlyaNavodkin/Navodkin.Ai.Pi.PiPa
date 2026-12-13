@@ -96,14 +96,15 @@ async function main() {
   const root = await mkdtemp(join(base, 'pi-pa-desktop-settings-'));
   const profile = join(root, 'profile');
   const project = join(root, 'project');
-  const benchmark = process.argv[2] === '--measure' ? resolve(process.argv[3]) : undefined;
+  const configured = process.argv[2] === '--measure-configured';
+  const benchmark = configured || process.argv[2] === '--measure' ? resolve(process.argv[3]) : undefined;
   const packaged = process.argv[2] === '--app' ? resolve(process.argv[3]) : benchmark;
   let fixture;
   let app;
   async function launch() {
     app = await electron.launch({
       executablePath: packaged ?? require('electron'), args: packaged ? [] : [repo], cwd: packaged ? dirname(packaged) : repo,
-      env: { ...fixture.environment, PIPA_PROFILE_DIR: profile }, timeout: 20_000,
+      env: { ...(configured ? process.env : fixture.environment), PIPA_PROFILE_DIR: profile }, timeout: 20_000,
     });
     const page = await app.firstWindow();
     page.setDefaultTimeout(12_000);
@@ -111,7 +112,7 @@ async function main() {
   }
 
   try {
-    fixture = await createPiFixture(root);
+    if (!configured) fixture = await createPiFixture(root);
     await mkdir(project);
     const start = performance.now();
     const page = await launch();
@@ -131,7 +132,7 @@ async function main() {
         document.querySelector('.pipa-model-open').click();
         while (!document.querySelector('.chat-settings [data-model-id]')) {
           if (document.querySelector('.chat-settings [role=alert]') || performance.now()-start>12000)
-            throw new Error(document.querySelector('.chat-settings')?.innerText || 'No model list');
+            throw new Error('Model picker did not become ready');
           await new Promise(requestAnimationFrame);
         }
         return Math.round(performance.now()-start);
@@ -140,7 +141,10 @@ async function main() {
       await page.keyboard.press('Escape');
       await page.locator('.chat-settings').waitFor({state:'detached'});
     }
-    if (benchmark) return;
+    if (benchmark) {
+      if (fixture) assert.equal(fixture.count, 0);
+      return;
+    }
     await prompt(page, fixture, 1, firstChat, fixtureModels.model, undefined);
 
     const form = await openSettings(page);

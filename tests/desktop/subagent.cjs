@@ -315,9 +315,16 @@ async function main() {
     startThree.toolCalls(tasks.map((task,i)=>({name:'subagent',id:'call_three_'+i,args:{task}})));
     const three=await Promise.all([9,10,11].map(n=>fixture.waitFor(n)));
     assert.deepEqual(three.map(c=>c.users[0]).sort(),[...tasks].sort());
-    three.forEach(c=>c.reply(['x=-7','x=7','x=6'][tasks.indexOf(c.users[0])]));
+    const parts=['**','Решение',':**\n\n','x','='];
+    const answers=['-7','7','6'];
+    const expected=answers.map(answer=>parts.join('')+answer);
+    for(const part of parts){
+      three.forEach(c=>c.delta(part));
+      await delay(60);
+    }
+    three.forEach(c=>c.reply(answers[tasks.indexOf(c.users[0])]));
     const all=await fixture.waitFor(12);
-    assert.deepEqual(nonSystem(all).filter(e=>e.role==='tool').map(e=>e.text).sort(),['x=-7','x=6','x=7']);
+    assert.deepEqual(nonSystem(all).filter(e=>e.role==='tool').map(e=>e.text).sort(),[...expected].sort());
     all.reply('Три задачи выполнены');
     await reopened.getByText('Три задачи выполнены',{exact:true}).waitFor();
     const result=await snapshot(reopened);
@@ -326,8 +333,16 @@ async function main() {
     for(const task of tasks){
       const turn=result.turns.find(t=>t.message===task);
       assert.equal(turn.status,'succeeded');
+      assert.equal(turn.text,expected[tasks.indexOf(task)]);
+      assert.equal(turn.feed?.filter(entry=>entry.kind==='text').length,1);
       assert.equal(await reopened.locator('.pp-child-entry').filter({hasText:turn.conversationId.slice(0,8)}).count(),1);
     }
+    const equationTurn=result.turns.find(t=>t.message===tasks[0]);
+    await reopened.locator('.pp-child-entry').filter({hasText:equationTurn.conversationId.slice(0,8)}).click();
+    const equationBody=row(reopened,tasks[0],'succeeded').locator('.message-agent .message-body');
+    await equationBody.locator('strong').filter({hasText:'Решение:'}).waitFor();
+    assert.equal(await equationBody.count(),1);
+    assert.ok((await equationBody.innerText()).includes('x=-7'));
     console.log('Electron verified three concurrent tasks and links, published delegation, tool-free child history, parent limit and cancellation, and restart without replay.');
   } finally {
     try { await closeApp(app); }

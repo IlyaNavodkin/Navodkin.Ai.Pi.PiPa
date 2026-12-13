@@ -107,6 +107,7 @@ async function size(app,width,height){
     assert.deepEqual(await app.evaluate(()=>globalThis.linkActions),[['prompt','https://example.invalid/guide',0]]);
     await page.locator('.pipa-transcript-frame > .viewport').evaluate(element=>{element.scrollTop=0;});
     const jump=page.getByRole('button',{name:/К последнему/});
+    await jump.locator('svg').waitFor();
     await jump.click();
     await jump.waitFor({state:'hidden'});
     assert.equal(await history.getByRole('button',{name:'В черновик',exact:true}).count(),0);

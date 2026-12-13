@@ -35,6 +35,28 @@ function inputRequest(projectId: string, conversationId: string, kind: 'click' |
   };
 }
 
+test('parallel agents do not split one another’s Markdown into individual tokens', t=>{
+  const file=fixture(t);
+  const store=new Store(file);
+  let first:string;
+  try{
+    const project=store.project('parallel','Parallel');
+    const ids=['a','b','c'].map(key=>store.enqueue(store.newConversation(project.id).id,key,'Solve').turn.id);
+    first=ids[0];
+    for (const fragment of ['**','Решение',':**','\n','9','x',' + ','4']){
+      for (const id of ids)store.append(id,fragment);
+    }
+    for (const id of ids){
+      const turn=store.turn(id);
+      assert.equal(turn.text,'**Решение:**\n9x + 4');
+      assert.equal(turn.feed?.filter(entry=>entry.kind==='text').length,1);
+    }
+  }finally{store.close()}
+  const reopened=new Store(file);
+  try{assert.equal(reopened.turn(first).feed?.filter(entry=>entry.kind==='text').length,1)}
+  finally{reopened.close()}
+});
+
 test('upgrades a v3 turn and keeps its original request idempotent', (t) => {
   const filename = fixture(t);
   const projectId = randomUUID();

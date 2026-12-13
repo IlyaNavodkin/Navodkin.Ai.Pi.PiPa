@@ -59,7 +59,9 @@ async function renameGroup(page, from, to) {
 }
 
 async function moveChat(page, title, destination) {
-  await sidebar(page).getByRole('button', { name: `Переместить чат «${title}»`, exact: true }).press('Enter');
+  const move=sidebar(page).getByRole('button', { name: `Переместить чат «${title}»`, exact: true });
+  await move.locator('svg').waitFor();
+  await move.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Переместить чат', exact: true });
   await dialog.getByRole('combobox', { name: 'Группа назначения', exact: true }).selectOption({ label: destination });
   await dialog.getByRole('button', { name: 'Переместить', exact: true }).press('Enter');

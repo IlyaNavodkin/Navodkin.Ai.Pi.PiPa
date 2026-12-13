@@ -37,7 +37,15 @@ async function main(){
     const url='http://127.0.0.1:'+site.address().port+'/page?not-in-prompt=1#private'
     app=await _electron.launch({executablePath:target||require('electron'),cwd:target?dirname(target):repo,args:target?[]:[repo],
       env:{...provider.environment,...system,HOME:base,PIPA_PROFILE_DIR:join(base,'test-profile')}})
-    const page=await require('./workflow-window.cjs')(app);page.setDefaultTimeout(20000)
+    const page=await app.firstWindow()
+    page.setDefaultTimeout(20000)
+    await page.waitForLoadState('domcontentloaded')
+    if (await page.evaluate(() => document.documentElement.lang !== 'ru')) {
+      await page.evaluate(() => localStorage.setItem('pipa.ui.locale.v1','ru'))
+      await page.reload()
+    }
+    await page.locator('.titlebar .theme-button').waitFor()
+    await require('./titlebar-bounds.cjs')(page)
     const errors=[];page.on('pageerror',e=>errors.push(e.message))
     await app.evaluate(({dialog},folder)=>{
       dialog.showOpenDialog=async()=>({canceled:false,filePaths:[folder]})
@@ -160,6 +168,7 @@ async function main(){
     await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(535,690))
     await page.locator('.workspace[data-compact=true]').waitFor()
     await page.locator('.pp-bars button').first().waitFor()
+    await require('./titlebar-bounds.cjs')(page)
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false)
     await shot(page,'06-compact')
     assert.deepEqual(errors,[])

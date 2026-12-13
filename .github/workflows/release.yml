@@ -1,5 +1,6 @@
 name: Desktop release
 on:
+  workflow_dispatch:
   push:
     tags: ['v*.*.*']
 permissions:
@@ -36,6 +37,7 @@ jobs:
             artifacts/Pi-Pa-*.sha256
           if-no-files-found: error
   release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs: package
     runs-on: ubuntu-latest
     permissions:

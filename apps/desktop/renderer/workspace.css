@@ -12,8 +12,16 @@
   border-bottom:1px solid var(--border);
   container:window-title / inline-size;
 }
-.titlebar[data-platform=darwin] {--fallback-left:86px}
-.titlebar:is([data-platform=win32],[data-platform=linux]) {--fallback-right:144px}
+.titlebar[data-platform=darwin] {
+  --fallback-left:86px;
+  --left:max(var(--fallback-left),env(titlebar-area-x,0px));
+}
+.titlebar[data-platform=win32] {
+  --fallback-right:144px;
+  --right:max(var(--fallback-right),calc(100vw - var(--left) - var(--free)));
+}
+/* Linux window controls may be placed on either side by the desktop. */
+.titlebar[data-platform=linux] {--fallback-right:144px}
 .pp-title-row {
   --island:min(37vw,638px);
   display:grid;

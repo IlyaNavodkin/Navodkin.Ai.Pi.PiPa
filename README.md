@@ -1,195 +1,132 @@
-# Pi Pa · рабочая область для Pi
+<p align="center">
+  <img src="apps/desktop/renderer/public/pi-pa.png" width="104" height="104" alt="Pi Pa logo">
+</p>
 
-Pi Pa — настольное приложение для работы с проектами через Pi. Откройте папку, обсудите задачу в Ask и переключитесь на Work в том же чате. Можно работать с Pi напрямую, подключить своего агента или запустить схему из нескольких шагов.
+<h1 align="center">Pi Pa</h1>
 
-[Быстрый старт](START-HERE.md) · [История версий](CHANGELOG.md) · [Выпуск версии](docs/11-packaging.md#выпуск-версии) · [Сборка и восстановление профиля](docs/11-packaging.md) · [Требования](docs/01-product.md) · [План развития](docs/25-roadmap.md) · [Приёмка](docs/09-delivery.md)
+<p align="center">
+  A desktop workspace for <a href="https://github.com/earendil-works/pi">Pi</a>.<br>
+  Open a folder, talk through a task, and get to work in the same chat.
+</p>
 
-Для правок интерфейса выполните `npm.cmd run dev:ui` в корне проекта и откройте [локальный предпросмотр](http://127.0.0.1:5173/). Vite обновляет интерфейс при сохранении исходников. Вкладка использует демонстрационные чаты и файлы. Реальные запросы к Pi, встроенный браузер и кнопки окна проверяйте в Electron через `launch.cmd --source`. Для остановки Vite нажмите Ctrl+C в терминале. В демо можно проверить [очередь чата](http://127.0.0.1:5173/?state=queue), [активные сессии](http://127.0.0.1:5173/?state=running) и [вопрос пользователю](http://127.0.0.1:5173/?state=question). Изменения демо-агентов действуют до перезагрузки вкладки.
+<p align="center">
+  <a href="adr/ADR-031.md"><img src="https://img.shields.io/badge/runtime-Pi_SDK-587A62" alt="Pi SDK agent runtime"></a>
+  <a href="docs/11-packaging.md"><img src="https://img.shields.io/badge/desktop-Electron-414A59" alt="Electron desktop app"></a>
+  <a href="docs/02-architecture.md"><img src="https://img.shields.io/badge/storage-local_SQLite-414A59" alt="Local SQLite storage"></a>
+</p>
 
-- [Агенты в чате](docs/28-agent-chats.md) и [редактор, запуск и проверка workflow](docs/29-workflow-studio.md)
-- [Общая вкладка, фоновый браузер, снимки и аннотации](docs/04-browser.md)
-- [Размер чатов, контекст модели и очистка](docs/27-chat-memory.md)
-- [Правила интерфейса](docs/08-ux.md) и [работа с пользовательским макетом](adr/ADR-056.md)
+<p align="center">
+  <a href="#features">Features</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#development">Development</a> ·
+  <a href="#support-pi-pa">Donate</a>
+</p>
 
-Сборку для своей ОС можно запустить командой `npm run bundle` после установки зависимостей. [Шаблон GitHub Actions](scripts/desktop.yml) хранится отдельно и автоматически не запускается.
+**Pi Pa wraps the standard Pi SDK in a desktop workspace and keeps project state local.** Chat stays in the center. Projects and sessions are on the left, while files, Git diff, and the shared browser are on the right. Collapse either sidebar when you want more room for the conversation.
 
-## Запуск на Windows
+![Pi Pa in dark mode with a chat list, a Pi conversation, and a source file preview](docs/images/pi-pa-workspace-dark.png)
 
-Дважды щёлкните [launch.cmd](launch.cmd). Скрипт откроет последнюю готовую Windows-сборку из `artifacts\windows`. Если её ещё нет, он соберёт и запустит приложение из исходников. Для ответа в чате требуется настроенный провайдер Pi и его авторизация.
+*Desktop demo with a sample project and a response from a local test provider.*
 
-| Действие | Команда PowerShell из папки проекта |
-|---|---|
-| Открыть последнюю локальную сборку | `.\launch.cmd` |
-| Запустить текущие исходники, даже если уже есть сборка | `.\launch.cmd --source` |
-| Собрать и проверить новый переносимый пакет | [`.\build.cmd`](build.cmd) |
+## Features
 
-Для исходников нужны Node.js 22.19 или новее и npm. Первая установка зависимостей требует интернета. Скрипт переустанавливает пакеты при изменении `package-lock.json` или отсутствии Electron, Pi SDK либо Pi MCP. Для сборки переносимого пакета нужны также MSVC и Windows SDK. Готовый EXE запускается без этих инструментов.
+| What you can do | How it works |
+| --- | --- |
+| **Talk through a task, then start working** | In **Ask**, Pi can read and search within the permissions you grant. Switch to **Work** to use tools that can make changes in the same chat. |
+| **Give Pi context** | Attach a file with `@`, paste an image, or add a note from a shared browser tab. View files and Git diffs beside the chat. |
+| **Look at a site together** | Browse in an embedded Electron tab and let Pi view or interact with the page according to the agent's permissions. |
+| **Repeat a workflow** | Save instructions and tools in an agent revision. Build a workflow from Pi steps, checks, and manual approvals. |
 
-Для ручного запуска из исходников с откатом файлов на Windows выполните команды ниже.
+<details>
+<summary>Workflow editor in dark mode</summary>
 
-```powershell
-npm.cmd ci
-npm.cmd run build
-npm.cmd run build:rewind
-npm.cmd start
-```
+![The Pi Pa workflow editor in dark mode with a graph of steps and a node inspector](docs/images/pi-pa-workflow-dark.png)
 
-Чтобы запускать программы из схем workflow в сборке из исходников, выполните `npm.cmd run build:workflow-check`. Команда собирает Windows-исполнитель через MSVC и Windows SDK. Переносимый пакет уже содержит исполнитель. [Сборка Windows](docs/11-packaging.md)
+*Desktop demo with a built-in example workflow.*
 
-Помощник отката файлов собирается с помощью MSVC и Windows SDK. Переносимый пакет уже содержит его.
+</details>
 
-В меню **Новый проект** выберите **Открыть папку** или **Создать папку**. Для новой папки введите имя и выберите, где её создать. В пустом проекте можно сразу писать. Для обсуждения без прав на изменение проекта выберите **Ask** до отправки. По умолчанию выбран **Work**. Первый запрос запускает Pi. Модель берётся из настроек Pi.
+## Quick start
 
-Меню **…** рядом с проектом или чатом позволяет закрепить и переименовать его. Переименование проекта меняет только подпись. **Убрать из списка** скрывает проект в боковой панели и сохраняет файлы и историю. Вернуть его можно через **Настройки → Скрытые проекты**. Обычную папку можно также открыть повторно. При переключении между чатами черновики остаются в памяти до закрытия или перезагрузки окна.
+[Download Pi Pa for Windows, macOS or Linux](https://github.com/IlyaNavodkin/Navodkin.Ai.Pi.PiPa/releases/latest). Extract the archive for your platform before launching the app.
 
-Стрелки в верхней панели перемещают между чатами и разделами Pi Pa. У встроенного браузера своя история. **Расход токенов** и **Журнал** открываются из **Настроек**.
-
-Оформление следует системной теме до первого ручного переключения, затем сохраняет выбор в профиле. Интерфейс использует React, Mantine и CSS приложения.
-
-### Контекст сообщения
-
-- Наберите `@` и часть имени файла или путь, например `@docs/план`. Выберите файл мышью или стрелками и Enter. Esc закрывает подсказки. В карточке можно проверить текст или убрать вложение. В одно сообщение помещаются до четырёх файлов UTF-8 по 12 000 символов. Поиск ограничен по объёму, для больших проектов укажите папку.
-- Вставьте изображение через **Ctrl+V** в поле сообщения. Приложение покажет уменьшенную копию и её размеры. Добавьте текст вопроса и нажмите **Отправить**. Приложенный PNG попадёт провайдеру Pi и останется в истории. Пользуйтесь моделью с пометкой Vision. Ask сохраняет ограничения на инструменты.
-- Допускается одно изображение на сообщение. Входной файл PNG, JPEG или WebP до 16 МиБ преобразуется в PNG до 1600 × 1200 и 384 КиБ. При активном ответе изображение можно поставить в очередь отдельным ходом. Для текстовой модели уберите его и напишите описание или выберите другую модель.
-- После подтверждённого возврата к реплике нажмите **Редактировать текст реплики**. В поле ввода вернётся только текст. Перед отправкой заново выберите нужные вложения.
-
-Перед обновлением сделайте резервную копию профиля. При запуске Core автоматически обновляет схему SQLite. Для возврата к старой сборке используйте копию профиля до обновления.
-
-Переносимая сборка содержит Electron, Core и Pi. Запускайте `pi-pa.exe` из полного каталога сборки. [Сборка и проверка Windows](docs/11-packaging.md)
-
-В рабочем каталоге «Агенты» создайте черновик, задайте инструкции и настройки Pi, сохраните его и опубликуйте ревизию. Откройте «Новый чат» и выберите режим агента и нужную ревизию в поле ввода. Чат будет использовать выбранную ревизию после изменений в каталоге и перезапуска приложения. Доступны инструменты чтения и поиска `read`, `grep`, `find`, `ls`. Для модели и уровня мышления можно оставить настройки Pi по умолчанию.
-
-Обычный профиль показывает только рабочие чаты, запуски, агентов и опубликованные схемы. В «Рабочих схемах» Core сохраняет черновики и неизменяемые ревизии в SQLite. Узлы рабочих схем выбирают опубликованные ревизии рабочих агентов. Навигация слева, инструменты справа; разделители меняют ширину, панели можно свернуть. [Правила интерфейса](docs/08-ux.md)
-
-Панель «Браузер» рабочего проекта открывает живые HTTP(S)-страницы. Инструмент «Просмотр общей вкладки» включён в новых черновиках агентов. Он даёт Pi просмотр и навигацию в открытой панели текущего чата. Если агенту браузер не нужен, снимите галочку в каталоге и опубликуйте ревизию. [Общий браузер](docs/04-browser.md)
-
-Чтобы Pi мог кликать мышью, перетаскивать по координатам скриншота, печатать, нажимать клавиши и прокручивать страницу, включите в ревизии агента «Управляемый ввод Pi». Например, попросите Pi сделать снимок видимой вкладки. Снимки Pi автоматически появляются в чате. Если в Pi разрешены изображения, совместимая модель получает тот же PNG. Текстовой модели доступны описания и координаты. Для действия по известным координатам нужен свежий ID снимка. Вы можете одновременно с Pi работать в той же вкладке. Для поиска по странице агенту доступен `browser_find`. После ручного ввода Pi получает признак изменения и может сразу перечитать страницу. Кнопка «Аннотация» прикрепляет к следующему сообщению заметку и, если на странице выделен подходящий текст, цитату. Чат показывает статусы инструментов, наблюдаемые стадии Pi и счётчики токенов по мере поступления данных.
-
-Pi может начать с пустой вкладки, сам переходить по адресам, открывать, переключать и закрывать вкладки. Действия выполняются без отдельного подтверждения. [ADR-023](adr/ADR-023.md)
-
-Пока Pi выполняет ход, следующее сообщение можно поставить в очередь и убрать из неё до отправки. Для остановки активного хода используйте отдельную кнопку «Остановить».
-
-Если провайдер передаёт текст рассуждения, в чате он виден во время генерации. После ответа нажмите «Рассуждение Pi», чтобы перечитать текст. Если доступны только этапы, их длительность видна в «Ходе работы». Параметр глубины меняет режим модели и не гарантирует, что провайдер передаст текст. [Хранение и ограничения](adr/ADR-040.md).
-
-В активном ходе меню «Режим отправки» позволяет уточнить задачу перед следующим обращением Pi к модели или добавить поручение после текущей работы в том же ходе. В свободном чате «Модель и рассуждение» сохраняет настройки для следующего обращения к Pi. Команда «Сжать контекст» запускает сжатие после подтверждения. «Создать ветку» копирует историю и контекст в отдельный чат Pi. Прежние сообщения остаются доступны в исходном чате.
-
-Рядом с полем сообщения выберите обычный чат или опубликованного агента и независимо переключайте `Work` и `Ask`. Для смены режима дождитесь завершения активного хода и очереди. Режим сохраняется в SQLite. В Ask доступны разрешённые чтение, поиск и вопросы человеку. Тексты закреплённых скиллов сохраняются в контексте. [Режимы и права](adr/ADR-038.md)
-
-Раздел `<pi_pa>` описывает режим и фактические возможности. Состояние инструментов проверяется независимо от текста промпта.
-
-Разрешение «Вопросы пользователю» в ревизии агента позволяет Pi запросить ответ в разделе «Запросы». Ответ или отмена относятся к исходному ходу. Журнал вопросов доступен после перезапуска.
-
-Панель «Файлы» показывает папки выбранного проекта и открывает текстовые файлы UTF-8 до 128 КиБ. «Прикрепить к чату» сохраняет показанный текст в черновике. После отправки исходный снимок остаётся у сообщения. Панель Diff показывает подготовленные и неподготовленные изменения в обычном репозитории с каталогом `.git`.
-
-«Восстановить из индекса» показывает патч для выбранного отслеживаемого файла. Core сверяет рабочие байты и индекс при подтверждении. После успешного восстановления рядом остаётся копия прежней рабочей версии, путь отображается в результате.
-
-В «Запусках» доступны пауза, возобновление, остановка, история подтверждений и обсуждение. Известную ошибку агента можно повторить с той же ревизией. У каждой попытки есть свой чат. Для циклов лимиты посещений настраиваются в инспекторе. Из опубликованной ревизии агента или схемы можно экспортировать определение, а из экрана запуска — снимок исполнения. [Семантика workflow](docs/05-workflow.md)
-
-Агентский шаг последовательной схемы может работать в общей вкладке. Включите браузер в инспекторе узла, выберите ревизию с правом браузера и опубликуйте схему. Откройте чат ожидающего шага и панель «Браузер». Pi начнёт работу сам. Вкладкой можно пользоваться вместе с Pi. Панель показывает, когда Pi читает страницу или выполняет действие. [Общая вкладка шага](adr/ADR-026.md)
-
-В шаге с форматом «Вердикт» можно задать до восьми редакторских проверок. При выборе двух и более проверок на схеме появляется обратная стрелка к ближайшему допустимому автору. Перетащите её к более раннему автору, если после `FAIL` нужно повторить несколько шагов. Несколько проверяющих могут возвращать работу одному автору, каждый со своим лимитом. Следующее подтверждение показывает актуальный текст и итоговый вердикт. [Настройка редакторских раундов](docs/05-workflow.md#редакторские-раунды)
-
-В обычном чате Windows режим Work уже позволяет менять файлы проекта, выполнять команды PowerShell, пользоваться подключённым браузером, делегированием и разрешёнными MCP. PowerShell стартует в папке проекта с правами текущего пользователя Windows и может обращаться к другим папкам и сети. Для назначенного агента набор задаёт опубликованная ревизия. В Ask доступны чтение и поиск в проекте и разрешённые вопросы пользователю. [Права чатов](adr/ADR-038.md)
-
-Для записи через MCP найдите инструмент в каталоге и подтвердите «Разрешить запись MCP». Обычный Work в Windows учитывает активные разрешения при открытии сессии Pi. Для назначенного агента дополнительно отметьте инструмент в черновике, опубликуйте ревизию и выберите её в чате. Отзыв блокирует следующий вызов даже в открытом чате. [Разрешения MCP](adr/ADR-038.md)
-
-В секции «Скиллы» карточки агента можно открыть предпросмотр `SKILL.md`, отметить выбранные пакеты и опубликовать ревизию. В её обычном чате команда `/skill:имя` загружает утверждённую версию. После правки исходного скилла обновите каталог, выберите новую версию и опубликуйте её. [Каталог и область действия](docs/12-agent-skills-proposal.md)
-
-«Настройки» показывают состояние процессов Pi, очередей чатов и запусков. В свободном рабочем пространстве можно сохранить резервную копию SQLite и транскриптов с контрольными суммами. Восстановление создаёт отдельный профиль. Cookie браузера и авторизация провайдеров остаются в исходном окружении.
-
-Артефакты можно сохранить из файлов проекта или привязать к шагу запуска. Резервная копия включает сохранённые байты. Язык интерфейса и тема выбираются в настройках профиля. В навигации проекта можно создавать группы и переносить между ними чаты.
-
-### Проверки после сборки
-
-`npm.cmd run verify` пересобирает приложение и запускает автотесты Core и последовательные проверки Electron под Windows. Сетевые обращения к модели в этом наборе идут на локальные тестовые серверы.
+**Windows.** Run [`launch.cmd`](launch.cmd) from the repository folder. It opens the latest verified local build, or starts the app from source if a build is unavailable. Running from source requires Node.js **22.19 or later**, npm, and an internet connection to install dependencies the first time.
 
 ```powershell
-npm.cmd test
-npm.cmd run build
-npm.cmd run test:desktop
-npm.cmd run test:panels
-npm.cmd run test:projects
-npm.cmd run test:chat-context
-npm.cmd run test:desktop -- --live
-npm.cmd run test:agents
-npm.cmd run test:agent-project-tools
-npm.cmd run test:agents -- --live
-npm.cmd run test:mcp
-npm.cmd run test:subagent
-npm.cmd run test:locale
-npm.cmd run test:browser
-npm.cmd run test:browser -- --live
-npm.cmd run test:browser-control
-npm.cmd run test:browser-control -- --live
-npm.cmd run test:browser-navigation
-npm.cmd run test:browser-r12
-npm.cmd run test:browser-pointer
-npm.cmd run test:chat-r04
-npm.cmd run test:chat-settings
-npm.cmd run test:chat-compact
-npm.cmd run test:chat-parallel
-npm.cmd run test:chat-reload
-npm.cmd run test:chat-groups
-npm.cmd run test:project-files
-npm.cmd run test:project-locale
-npm.cmd run test:project-diff
-npm.cmd run test:project-revert
-npm.cmd run test:project-worktree
-npm.cmd run test:file-attachment
-npm.cmd run test:artifacts
-npm.cmd run test:workflows
-npm.cmd run test:workflow-run
-npm.cmd run test:workflow-parallel
-npm.cmd run test:workflow-retry
-npm.cmd run test:recovery
-npm.cmd run test:human-questions
-npm.cmd run test:workflow-predicates
-npm.cmd run test:workflow-results
-npm.cmd run test:workflow-review-retry
-npm.cmd run test:workflow-executable-check
-npm.cmd run test:workflow-export
-npm.cmd run test:definition-export
-npm.cmd run test:profile-backup
-npm.cmd run test:chat-fork
-npm.cmd run test:search
-npm.cmd run test:workspace
-npm.cmd run spike:browser
-npm.cmd run spike:pi-sdk
+.\launch.cmd --source
 ```
 
-Проверки с `--live` выполняют один короткий запрос через настроенный провайдер. Проверки рабочего браузера и отдельный Playwright-прототип используют локальные страницы. Тест управляемого ввода в режиме `--live` проверяет выполнение действий Pi и повторно открывает чат после рестарта.
+Choose **New project → Open folder**. Configure a model provider and credentials in Pi to get responses. If you have the portable Windows build, extract the full archive and run `pi-pa.exe`. The build includes the Pi SDK.
 
-После сборки `node dist/tests/core/activity.bench.js` измеряет время записи активности чата и чтения полного снимка SQLite на локальной базе.
-`node dist/tests/core/project-diff.bench.js` измеряет отзывчивость диагностических запросов во время чтения подготовленных и неподготовленных изменений Git.
+To change the interface language, open **Settings → General** and select English or Russian. Pi Pa saves the choice in your local profile and restores it after restarts and updates that reuse that profile.
 
-## Навигация
-- docs/01-product.md — продукт и требования
-- docs/02-architecture.md — архитектура и границы
-- docs/03-runtime.md — Pi, команды, восстановление
-- docs/04-browser.md — общий браузер
-- docs/05-workflow.md — граф и HITL
-- docs/06-data-api.md — данные и API
-- docs/07-security.md — модель угроз
-- docs/08-ux.md — интерфейс
-- docs/09-delivery.md — этапы и тесты
-- docs/10-open-questions.md — решения, требующие проверки
-- docs/11-packaging.md — сборки Windows, macOS и Linux, перенос профиля и проверка компонентов
-- docs/13-sdk-migration.md — переход на Pi SDK в собственном worker
-- adr/ — архитектурные решения
-- schemas/ — стартовые JSON Schema
-- diagrams/ — редактируемые Mermaid-схемы
-- AGENTS.md — правила для разработчика
+[Getting started and running without API keys](START-HERE.md) · [Packaging for Windows, macOS, and Linux](docs/11-packaging.md)
 
-### Файлы и управление чатами
+### Message context
 
-В панели «Файлы» выберите файл в дереве. Markdown открывается для чтения с переключением на исходник. Изображения и звук до 16 МиБ открываются прямо в панели, если формат поддержан Chromium. Кнопка «Развернуть» отдаёт просмотру всю панель.
+Type `@` to pick a project text file, or press **Ctrl+V** to paste an image. Each message can include up to four text snapshots of 12,000 characters each and one image up to 16 MiB before conversion. Pi receives the image as a PNG and needs a vision-capable model to use it. Attachments are saved in chat history. [Workspace guide](docs/22-r9-workspace.md)
 
-Скрепка открывает системный выбор файла. Для локального текста UTF-8 в сообщение попадают имя и содержимое файла без полного пути. Повторный выбор локального файла с тем же именем заменяет снимок в черновике.
+## Architecture
 
-Перетащите файл или папку в область чата текущего проекта. В черновик можно добавить до четырёх текстовых снимков по 12 000 символов и одну картинку PNG, JPEG или WebP. Для папки, аудио и файла, который нельзя вложить, вставляется относительный путь. Автоматической отправки нет.
+The standard **Pi SDK** runs the agent loop, manages model context, and talks to the model provider. **Pi Pa** adds the desktop workspace, access controls, and local state through a single **Core**.
 
-В меню обычного чата доступно «Удалить чат…». После подтверждения удаляются история, вложения и файлы сессии Pi. Для занятых или связанных с другими процессами чатов действуют ограничения очистки памяти. При первом открытии старого профиля ранее архивированные чаты и запуски возвращаются в списки.
+```mermaid
+flowchart LR
+    Desktop["Pi Pa Desktop<br/>Electron · React · Mantine"]
+    Core["Pi Pa Core<br/>chats · permissions · workflows"]
+    DB[("Local SQLite<br/>Pi Pa state")]
+    Worker["Pi worker<br/>standard Pi SDK AgentSession"]
+    Provider["Model provider<br/>configured in Pi"]
 
-### Модель и Thinking
+    Desktop <-->|IPC| Core
+    Core --- DB
+    Core <-->|Pi adapter| Worker
+    Worker <-->|API| Provider
+```
 
-Откройте кнопку с названием модели в строке ввода. При первом выборе найдите модель в списке. В дальнейшем список открывается по названию под текущим уровнем рассуждения. Перетяните ползунок или перемещайте его стрелками и нажмите «Сохранить». Первое деление или клавиша Home возвращает значение по умолчанию. Варианты зависят от модели Pi.
+| Layer | Responsibility |
+| --- | --- |
+| [**Desktop**](apps/desktop) | Renders the workspace. The Electron main process owns the live browser tabs. |
+| [**Core**](packages/core) | Tracks project chats, queued turns, revisions, and workflow runs. It checks permissions and stores application state in SQLite. |
+| [**Pi adapter**](packages/pi-adapter) and [**worker**](packages/pi-worker) | Connect Core to the standard Pi SDK's `AgentSession`. Pi runs each turn and maintains its transcripts. |
+
+Project files stay in the folder you open. You choose the model provider in Pi. The source and architecture decisions describe component boundaries, permissions, and where each layer stores data.
+
+[Architecture and data ownership](docs/02-architecture.md) · [Pi SDK decision](adr/ADR-031.md) · [Access model](adr/ADR-038.md)
+
+## Development
+
+Run these commands in PowerShell from the repository root.
+
+| Command | What it does |
+| --- | --- |
+| `npm.cmd ci` | Install dependencies from the lockfile. |
+| `npm.cmd run dev:ui` | Start the [UI preview](http://127.0.0.1:5173/) with example data and live updates as you edit. |
+| `npm.cmd run build` | Build TypeScript and the Electron interface. |
+| `npm.cmd run test:offline` | Run checks without an external model provider. |
+| `npm.cmd run verify` | Rebuild the app and run Core and Electron checks on Windows. |
+| [`.\build.cmd`](build.cmd) | Build and verify the portable Windows package. Requires MSVC and the Windows SDK. |
+
+Use `.\launch.cmd --source` to check the live chat, shared browser, and window controls in Electron. Run `npm run bundle` to build a package on the target operating system.
+
+[Requirements](docs/01-product.md) · [Acceptance criteria](docs/09-delivery.md) · [Development guidelines](AGENTS.md) · [Changelog](CHANGELOG.md)
+
+[Shared browser](docs/04-browser.md) · [Agents](docs/28-agent-chats.md) · [Workflows](docs/29-workflow-studio.md) · [Releases and profile backups](docs/11-packaging.md)
+
+## License
+
+Pi Pa is licensed under the [GNU Affero General Public License v3.0 only](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md) for included components.
+
+## Support Pi Pa
+
+If Pi Pa helps you get work done, you can support development with a donation. Thank you!
+
+| Network | Wallet address |
+| --- | --- |
+| **TRON** | `TFhpdteqaTrMnkZBXqEY48cMCfavv9W7AZ` |
+| **Bitcoin** | `bc1q5u0sudyspxjk2hgxatq2fu8s5grrk7zawgl0pd` |
+| **Solana** | `45HeACWvcKj21Fwo7QvZg8eLAKzjLUzxRJzWyx67ksAj` |
+| **Ethereum** | `0xBc0c17a339f423bC2835cA709007f8eE298F6439` |
+
+Please check the network and the full address before sending.

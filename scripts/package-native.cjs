@@ -14,7 +14,7 @@ const mac=process.platform==='darwin',win=process.platform==='win32'
 // Git for Windows can put GNU tar first on PATH. It treats D: as a remote host.
 const tar=win?join(process.env.SystemRoot,'System32','tar.exe'):'tar'
 function launcher(platform){
-  if(platform==='darwin')return 'Pi Pa.app/Contents/MacOS/Electron'
+  if(platform==='darwin')return 'Pi Pa.app/Contents/MacOS/Pi Pa'
   if(platform==='linux')return 'pi-pa'
   if(platform==='win32')return 'pi-pa.exe'
   throw Error('No native package available for '+platform)
@@ -89,7 +89,8 @@ async function packageNative(){
     else{
       if(mac)await mkdir(bundle)
       await stageRuntime(mac?join(runtime,'Electron.app'):runtime,appDir)
-      if(!mac)await rename(join(bundle,'electron'),join(bundle,'pi-pa'))
+      if(mac)await rename(join(appDir,'Contents','MacOS','Electron'),join(bundle,launcherPath))
+      else await rename(join(bundle,'electron'),join(bundle,'pi-pa'))
       await writeApp(app,pkg,lock)
     }
     for(const path of [pkg.main,'dist/apps/desktop/renderer/index.html','dist/apps/desktop/preload/index.js','dist/packages/core/index.js','dist/packages/pi-worker/src/main.js'])
@@ -99,7 +100,7 @@ async function packageNative(){
     await copyTree(join(repo,'third-party'),join(bundle,'third-party'))
     await copyTree(join(repo,'THIRD_PARTY_NOTICES.md'),join(bundle,'THIRD_PARTY_NOTICES.md'))
     if(mac){
-      // Keep the upstream executable and helper filenames: Chromium locates them by name.
+      // Electron uses the main executable name to distinguish packaged builds.
       const plist=join(appDir,'Contents','Info.plist')
       const update=(file,key,value)=>{
         const utility='/usr/libexec/PlistBuddy'
@@ -107,6 +108,7 @@ async function packageNative(){
         try{execFileSync(utility,['-c','Print :'+key,file],{stdio:'ignore'})}catch{exists=false}
         exec(utility,['-c',(exists?'Set :'+key+' ':'Add :'+key+' string ')+value,file])
       }
+      update(plist,'CFBundleExecutable','Pi Pa')
       update(plist,'CFBundleName','Pi Pa');update(plist,'CFBundleDisplayName','Pi Pa')
       update(plist,'CFBundleIdentifier','local.pipa.workspace')
       update(plist,'CFBundleShortVersionString',pkg.version);update(plist,'CFBundleVersion',pkg.version)

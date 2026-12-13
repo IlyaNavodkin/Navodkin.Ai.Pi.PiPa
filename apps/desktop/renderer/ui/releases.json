@@ -13,14 +13,22 @@
           "en": "Element selection and region capture in the built-in browser."
         },
         {
-          "text": "Три учебных проекта с агентами и схемами в настройках.",
-          "en": "Three sample projects with agents and workflows in Settings."
+          "text": "Четыре учебных проекта с агентами и схемами, включая пример с тремя проверяющими и возвратами на доработку.",
+          "en": "Four sample projects with agents and workflows, including a review loop with three reviewers."
+        },
+        {
+          "text": "План запуска показывает права агентов, а карточка запуска — количество сохранённых артефактов.",
+          "en": "The run plan shows agent permissions and the run view counts saved artifacts."
         }
       ],
       "fix": [
         {
           "text": "Вопросы появляются в Ask. Ответы параллельных субагентов сохраняют разметку.",
           "en": "Questions appear in Ask. Parallel subagent replies retain their formatting."
+        },
+        {
+          "text": "Верхняя панель учитывает положение кнопок окна на Windows, macOS и Linux.",
+          "en": "The title bar reserves space for window controls on Windows, macOS and Linux."
         }
       ],
       "perf": [

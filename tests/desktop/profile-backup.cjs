@@ -174,7 +174,7 @@ async function main() {
   let app;
   async function launch(profile, args = []) {
     app = await launchDesktop(repo, { ...fixture.environment, PIPA_PROFILE_DIR: profile }, args);
-    const page = await require('./workflow-window.cjs')(app);
+    const page = await require('./russian-window.cjs')(app);
     page.setDefaultTimeout(12_000);
     return page;
   }

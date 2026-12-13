@@ -37,13 +37,8 @@ async function main(){
     const url='http://127.0.0.1:'+site.address().port+'/page?not-in-prompt=1#private'
     app=await _electron.launch({executablePath:target||require('electron'),cwd:target?dirname(target):repo,args:target?[]:[repo],
       env:{...provider.environment,...system,HOME:base,PIPA_PROFILE_DIR:join(base,'test-profile')}})
-    const page=await app.firstWindow()
+    const page=await require('./russian-window.cjs')(app)
     page.setDefaultTimeout(20000)
-    await page.waitForLoadState('domcontentloaded')
-    if (await page.evaluate(() => document.documentElement.lang !== 'ru')) {
-      await page.evaluate(() => localStorage.setItem('pipa.ui.locale.v1','ru'))
-      await page.reload()
-    }
     await page.locator('.titlebar .theme-button').waitFor()
     await require('./titlebar-bounds.cjs')(page)
     const errors=[];page.on('pageerror',e=>errors.push(e.message))

@@ -55,3 +55,16 @@
 .workflow-parallel-lanes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .5rem; padding: 0; margin: 0; list-style: none; }
 .workflow-parallel-lanes > li { display: grid; justify-items: start; gap: .3rem; padding: .55rem; border-radius: .4rem; background: var(--surface-raised); overflow-wrap: anywhere; }
 .workflow-check-result { display: grid; gap: .25rem; }
+.composer.chat-question { min-width: 0; padding-block: 6px 0; }
+.chat-question .human-question-card {
+  max-height: 40vh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .35rem;
+  padding: .85rem 1rem;
+  background: var(--pp-fill);
+  border: 0;
+  border-radius: 1rem;
+}
+.chat-question .wf-muted { color: var(--muted); font-size: .78rem; }

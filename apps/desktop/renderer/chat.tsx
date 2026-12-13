@@ -24,6 +24,7 @@ import { presentChatFeed } from './chat-feed'
 import type {FeedEntry,ThinkingDisplay} from '../../../packages/contracts/chat-feed'
 import { ChatSettings, type ChatSettingsSource } from './chat-settings'
 import { useInterfaceLocale } from './locale-provider'
+import { HumanQuestionCard } from './workflows/human-questions'
 import { useHumanQuestions } from './use-human-questions'
 import { ChatRewindDialog, rewindNotice } from './chat-rewind-dialog'
 import type { ChatRewindEvent } from '../../../packages/contracts/chat-rewind'
@@ -169,7 +170,7 @@ export function Chat(props: ChatProps) {
   const interrupted = Boolean(rewindRecovery) || runtimeBlocked || props.turns.some((turn) => turn.status === 'interrupted')
   const running = currentTurn?.status === 'running' && !currentTurn.operation && props.connected && !interrupted && !managed
   const questions = useHumanQuestions(Boolean(props.canAskHuman && running && conversationId), conversationId)
-  const waitingForAnswer = questions.questions?.some(question => question.turnId === currentTurn?.id && question.status === 'pending')
+  const waitingForAnswer = questions.questions?.find(question => question.conversationId === conversationId && question.turnId === currentTurn?.id && question.status === 'pending')
   const pendingSupplement = props.turns.some((turn) => turn.inputMode && (
     turn.status === 'queued' || turn.status === 'running' || turn.status === 'cancelling'
   ))
@@ -498,15 +499,17 @@ export function Chat(props: ChatProps) {
           {labels.openWorkflowBrowser}
         </Button>
       </div>}
+      {waitingForAnswer && <div className="composer chat-question">
+        <HumanQuestionCard key={waitingForAnswer.id} question={waitingForAnswer} onChanged={questions.refresh} />
+      </div>}
       {(props.conversation || (props.project && props.onStartChat)) && !managed && (
         <form className="composer" aria-label={composer.region} onSubmit={submit}>
           {!!waiting.length&&<MessageQueue key={conversationId} items={waiting} ru={locale==='ru'}
             disabled={!props.connected||props.aborting||props.submitting||rewindBusy}
             remove={id=>props.onAbort(id,true)} removeLabel={composer.dequeue}/>}
           <div className="composer-box pipa-composer-box">
-            {(running||props.submitting)&&<div className="pp-activity-strip" role="status">
-              <span className="pipa-composer-activity">{props.submitting?(locale==='ru'?'Отправка…':'Sending…'):waitingForAnswer?
-                (locale==='ru'?'Агент ждёт вашего ответа':'Agent is waiting for you'):running?runningCaption:labels.status.queued}</span>
+            {!waitingForAnswer&&(running||props.submitting)&&<div className="pp-activity-strip" role="status">
+              <span className="pipa-composer-activity">{props.submitting?(locale==='ru'?'Отправка…':'Sending…'):running?runningCaption:labels.status.queued}</span>
             </div>}
             {phase==='blocked'&&<p className="pp-ack" data-ack={phase} role="alert">
               <Icon name="controls" size={13}/>

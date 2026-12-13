@@ -1,3 +1,4 @@
+import './workflow-runs.css'
 import { useMemo, useRef, useState, type FormEvent } from 'react'
 import { Button, Modal, Radio, Textarea } from '@mantine/core'
 import type { Project } from '../../../../packages/contracts'
@@ -97,8 +98,8 @@ function HumanQuestionContinuation({ question, onOpenChat, onChanged }: {
   </>
 }
 
-function HumanQuestionCard({ question, project, onOpenChat, onChanged }: {
-  question: HumanQuestion; project?: Project; onOpenChat: OpenChat; onChanged(): void
+export function HumanQuestionCard({ question, project, onOpenChat, onChanged }: {
+  question: HumanQuestion; project?: Project; onOpenChat?: OpenChat; onChanged(): void
 }) {
   const { locale } = useInterfaceLocale()
   const labels = workflowRunMessages[locale].questions
@@ -145,7 +146,7 @@ function HumanQuestionCard({ question, project, onOpenChat, onChanged }: {
   return <article className="workflow-approval-card human-question-card" aria-label={labels.question}>
     {project && <p className="wf-muted">{project.title}</p>}
     <h3>{question.question}</h3>
-    <p role="status">{labels.status[question.status]}</p>
+    {onOpenChat && <p role="status">{labels.status[question.status]}</p>}
     {question.status === 'pending' && <p className="wf-muted">{labels.answerBy} <time dateTime={question.expiresAt}>
       {clockTime.format(new Date(question.expiresAt))}
     </time></p>}
@@ -164,9 +165,11 @@ function HumanQuestionCard({ question, project, onOpenChat, onChanged }: {
       </div>
     </form>}
     {error && question.status === 'pending' && <p role="alert" className="error-text">{error}</p>}
-    <Button className="button button-small" variant="default"
-      onClick={() => onOpenChat(question.projectId, question.conversationId, question.turnId)}>{labels.openChat}</Button>
-    <HumanQuestionContinuation question={question} onOpenChat={onOpenChat} onChanged={onChanged} />
+    {onOpenChat && <>
+      <Button className="button button-small" variant="default"
+        onClick={() => onOpenChat(question.projectId, question.conversationId, question.turnId)}>{labels.openChat}</Button>
+      <HumanQuestionContinuation question={question} onOpenChat={onOpenChat} onChanged={onChanged} />
+    </>}
   </article>
 }
 

@@ -202,7 +202,14 @@ async function main() {
     const choices=['Оставить как есть','Изменить сейчас','Отложить'];
     source.toolCall('call_human_first', 'ask_human', { question: firstQuestion, choices });
     await page.locator('.pp-question').filter({ hasText: firstQuestion }).waitFor();
-  const inbox = await openInbox(page);
+    assert.equal(await page.locator('.chat-question, .pp-notices [data-tone="questions"]').count(),0);
+    await openChat(page, origin);
+    const inline = questionCard(page,page.locator('.chat-question'),firstQuestion);
+    await inline.getByRole('radio',{name:'Свой ответ'}).waitFor();
+    assert.equal(await inline.evaluate(node=>getComputedStyle(node).display),'grid');
+    assert.ok((await inline.boundingBox()).y < (await page.locator('form.composer').boundingBox()).y);
+    if(process.env.PIPA_QUESTION_SHOT)await page.screenshot({path:join(repo,'.npm-cache','inline-question.png')});
+    const inbox = await openInbox(page);
     const first = questionCard(page, inbox, firstQuestion);
     await first.getByText('Ждёт ответа', { exact: true }).waitFor();
     const pending = await pendingQuestion(page, projectId, originalChat.id, initialPrompt, firstQuestion);
@@ -262,6 +269,8 @@ async function main() {
       ...answeredContext, { role: 'assistant', text: originReply }, { role: 'user', text: cancelPrompt },
     ]);
     cancelStart.toolCall('call_human_cancel', 'ask_human', { question: secondQuestion });
+    await questionCard(page,page.locator('.chat-question'),secondQuestion).getByRole('textbox').waitFor();
+    assert.equal(await page.locator('.pp-notices [data-tone="questions"]').count(),0);
     const cancelInbox = await openInbox(page);
     const second = questionCard(page, cancelInbox, secondQuestion);
     await second.getByText('Ждёт ответа', { exact: true }).waitFor();
@@ -355,14 +364,17 @@ async function main() {
     await submit(continued,'Варианты в обычном чате');
     const plainQuestion='Как продолжить?';
     (await fixture.waitFor(9)).toolCall('call_human_plain','ask_human',{question:plainQuestion,choices});
-    const card=questionCard(continued,await openInbox(continued),plainQuestion);
+    const card=questionCard(continued,continued.locator('.chat-question'),plainQuestion);
+    await card.waitFor();
+    assert.equal(await card.getByRole('radio').count(),4);
     await card.getByRole('radio',{name:choices[1]}).check();
     assert.equal(fixture.count,9);
     await card.getByRole('button',{name:'Отправить ответ'}).click();
     const responseChoice=await fixture.waitFor(10);
     assert.deepEqual(JSON.parse(context(responseChoice).at(-1).text),{outcome:'answered',answer:choices[1]});
     responseChoice.reply('Готово');
-    await card.getByText('Ответ получен Pi',{exact:true}).waitFor();
+    await card.waitFor({state:'detached'});
+    await questionCard(continued,await openInbox(continued),plainQuestion).getByText('Ответ получен Pi',{exact:true}).waitFor();
     console.log('Electron verified question and completion melodies, three choices and custom text, scoped Pi questions, exact answer, dismissal, concurrent chats, durable audit and explicit restart continuation.');
   } finally {
     try { await closeApp(app); }

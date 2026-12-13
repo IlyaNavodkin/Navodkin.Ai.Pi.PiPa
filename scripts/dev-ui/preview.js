@@ -32,7 +32,7 @@ if(state==='running'||state==='question'){
   turns.push({...turns[0],id:'turn-3',historySeq:3,conversationId:chats[1].id,status:'running',message:'Проверь навигацию',text:''})
   const now=new Date().toISOString()
   runs.push({id:'demo-run',projectId:project.id,workflowName:'Проверка релиза · Демо',status:'running',createdAt:now,updatedAt:now,revisionNumber:1})
-  if(state==='question')questions.push({id:'demo-question',status:'pending',projectId:project.id,conversationId:chats[1].id,
+  if(state==='question')questions.push({id:'demo-question',turnId:'turn-3',version:1,choices:['Для телефона','Для компьютера','Для обоих'],status:'pending',projectId:project.id,conversationId:chats[1].id,
     question:'Для каких экранов проверить навигацию?',createdAt:now,expiresAt:new Date(Date.now()+90000).toISOString()})
 }
 const files = new Map([
@@ -82,7 +82,7 @@ function previewQueue({conversationId,action,turnId,targetId,message,type}){
 }
 const noop = async () => {}
 
-async function request({type, selection, token, conversationId, segments, mode, id, settings, model, thinking, expectedVersion, agentRevisionId}) {
+async function request({type, selection, token, conversationId, questionId, decision, segments, mode, id, settings, model, thinking, expectedVersion, agentRevisionId}) {
   switch (type) {
     case 'turn.abort': case 'chat.queue': case 'turn.send':return previewQueue(arguments[0])
     case 'snapshot': return {projects:[project], conversations:chats.slice(), turns:structuredClone(turns), watermark:seq}
@@ -164,7 +164,19 @@ async function request({type, selection, token, conversationId, segments, mode, 
     case 'workflow.run.list': return {runs}
     case 'workflow.list': return {workflows:[]}
     case 'workflow.approval.list': return {approvals:[]}
-    case 'human.questions.list': return {kind:'human_questions', questions}
+    case 'human.questions.list': return {kind:'human_questions', questions:questions.filter(q=>!conversationId||q.conversationId===conversationId)}
+    case 'human.question.decide': {
+      const q=questions.find(item=>item.id===questionId&&item.conversationId===conversationId)
+      if(!q||q.status!=='pending'||q.version!==expectedVersion)return unavailable()
+      q.status=decision.kind==='answer'?'answered':'cancelled'
+      q.version++
+      q.decision=decision
+      const turn=turns.find(t=>t.id===q.turnId)
+      turn.status='succeeded'
+      turn.text=q.status==='answered'?'Демо · Ответ получен.':'Демо · Вопрос отменён.'
+      publish(turn)
+      return {kind:'human_question',question:q}
+    }
     case 'artifact.list': return {kind:'artifact_page', artifacts:[]}
     case 'project.diff.read': return {kind:'git_diff', status:'ok', text:'', truncated:false}
     case 'project.files.list': return {kind:'directory', status:'ok', truncated:false,

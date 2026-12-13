@@ -52,6 +52,7 @@ export function NoticeCenter({open}:{open:(notice:WorkspaceNotice)=>void}){
     const off=bridge.onNotice(({notice,action})=>{
       if(action==='sound'){void playNotice(notice.kind).catch(()=>error(true));return}
       if(action==='open'){remove(notice.eventId);route.current(notice);return}
+      if(notice.scope==='chat'&&notice.kind==='questions')return
       set(list=>[{notice,failed:action==='failed'},...list.filter(x=>x.notice.eventId!==notice.eventId)].slice(0,4))
     })
     void bridge.setNoticePrefs(read()).catch(()=>error(true))

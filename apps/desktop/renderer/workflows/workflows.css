@@ -203,7 +203,7 @@
 .wf-inspector h3 { font-size: .82rem; font-weight: 650; }
 .wf-inspector :is(label, dt) { color: var(--text); font-size: .78rem; }
 .wf-inspector :is(input, textarea) { border-radius:9px; border-color:transparent; background:var(--pp-fill); color: var(--text); font-size: .82rem; }
-.wf-inspector :is(input, textarea, select):focus { border-color: var(--accent); }
+.wf-inspector :is(input, textarea):focus { border-color: var(--accent); }
 .wf-inspector :is(.mantine-InputWrapper-description,.mantine-Checkbox-description,.mantine-Input-section) {color:var(--muted);line-height:1.45}
 .wf-inspector .mantine-InputWrapper-label {margin-bottom:5px;font-weight:600}
 .wf-inspector-fields {gap:16px;padding:16px}

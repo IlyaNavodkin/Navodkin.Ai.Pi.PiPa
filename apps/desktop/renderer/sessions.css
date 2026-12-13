@@ -95,7 +95,6 @@
 .pipa-hidden-list li { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:4px; }
 .pipa-hidden-list small { display:block; color:var(--muted); }
 .pipa-shelf-dialog { display:grid; gap:8px; }
-.pipa-shelf-dialog-actions { display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; }
 .pipa-orchestrated { display:grid; gap:.28rem; min-width:0; }
 .pipa-answer-stream { padding:.28rem 0; }
 .pipa-feed-action {

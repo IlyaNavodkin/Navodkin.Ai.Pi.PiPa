@@ -1,8 +1,8 @@
 .browser-strip .pp-menu-select {flex:1;min-width:100px;justify-content:space-between;gap:6px;max-width:100%;padding-inline:10px}
 .pp-menu-select span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .pp-menu-select svg {flex:none;color:var(--muted)}
-.pp-select-options.pipa-menu-surface.mantine-Menu-dropdown {padding:5px;max-height:180px}
-.pp-select-options .mantine-Menu-item {min-height:31px;padding-block:5px}
+.pp-select-options.pipa-menu-surface.mantine-Menu-dropdown {padding:4px;min-width:min(230px,calc(100vw - 16px));max-width:min(400px,calc(100vw - 16px))}
+.pp-select-options.pipa-menu-surface .mantine-Menu-item {min-height:29px;padding-block:4px;font-size:13px;line-height:1.35}
 .pp-select-options .mantine-Menu-item[aria-checked=true] {background:var(--pp-tint);color:var(--pp-blue)}
 .pp-size-fields {color:var(--muted);justify-content:center;gap:7px}
 .pp-size-fields input {width:5.25em;border-radius:7px;background:var(--pp-fill);color:var(--text);border:1px solid transparent;text-align:center;padding:5px;font:inherit;font-variant-numeric:tabular-nums}

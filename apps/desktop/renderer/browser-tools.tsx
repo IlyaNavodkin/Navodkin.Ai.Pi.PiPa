@@ -79,7 +79,10 @@ export function useBrowserTools({projectId,conversationId,tab,current,command,re
   function onKeyDown(event:KeyboardEvent){
     if(event.defaultPrevented||disabled||event.nativeEvent.isComposing)return
     const key=browserShortcut(event.key,event.code,event.ctrlKey||event.metaKey,event.shiftKey,event.altKey)
-    if(event.key==='Escape'&&panel){show(null);focusAddress()}
+    if(event.key==='Escape'&&panel){
+      if(event.currentTarget.querySelector('.pp-menu-select[aria-expanded=true]'))return
+      show(null);focusAddress()
+    }
     else if(event.key==='Escape'&&event.target===location.current)resetAddress()
     else if(key)shortcut(key)
     else return

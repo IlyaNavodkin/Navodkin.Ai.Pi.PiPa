@@ -1,0 +1,38 @@
+.pp-proposal, .pp-proposal-form {
+  display: grid;
+  gap: .75rem;
+  font-size: .88rem;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.pp-proposal {
+  margin-block: .6rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: .85rem;
+  padding: 1rem;
+}
+.pp-proposal small, .pp-proposal-form small { color: var(--muted); font-size: .8rem; }
+.pp-proposal-title, .pp-proposal-actions, .pp-proposal-preview > header {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+.pp-proposal-title {
+  color: inherit;
+  background: transparent;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+  text-align: start;
+}
+.pp-proposal-title:hover { color: var(--accent); }
+.pp-proposal-title strong, .pp-proposal-preview > header > :first-child { flex: 1; min-width: 0; }
+.pp-proposal-actions { flex-wrap: wrap; }
+.pp-proposal-preview { display: flex; flex-direction: column; height: 100%; min-width: 0; overflow: auto; }
+.pp-proposal-preview > header, .pp-proposal-preview > .pp-proposal-form { padding: .85rem; overflow-wrap: anywhere; }
+.pp-proposal-preview > .wf-canvas { flex: 1 0 14rem; border-block: 1px solid var(--border); }
+.pp-proposal-preview > .pp-proposal-form { flex: none; }
+.dock-slot[data-open=false] .pp-proposal-preview { display: none; }
+.dock-slot[data-open=false] .pp-proposal-context { display: contents; }
+.dock-slot[data-open=true] .pp-proposal-context { display: none; }

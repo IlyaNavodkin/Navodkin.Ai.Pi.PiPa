@@ -65,14 +65,15 @@ function ReviewRetryFields({ graph, node, readOnly, onChange }: {
   return <>
     <FieldSelect label={labels.reviewRetryAttempts} value={String(retry?.maxAttempts ?? 1)} data={attemptOptions}
       disabled={!retry && sources.length === 0}
-      description={retry || sources.length ? labels.reviewRetryAttemptsHint : labels.reviewRetryNoSource}
+      description={retry?.shared ? (locale==='ru'?'Общий лимит для всех проверок с возвратом к этому шагу.':'Shared by all reviews returning to this step.') :
+        retry || sources.length ? labels.reviewRetryAttemptsHint : labels.reviewRetryNoSource}
       error={retry && source && retry.maxAttempts > visitLimit ? labels.reviewRetryVisitConflict : undefined}
       onChange={choice => {
         const value = choice
         if (value === '1') onChange(undefined)
         else {
           const reworkNodeId = retry?.reworkNodeId ?? sources[0]?.id
-          if (reworkNodeId && reviewAttempts.includes(value)) onChange({ reworkNodeId, maxAttempts: Number(value) })
+          if (reworkNodeId && reviewAttempts.includes(value)) onChange({ ...retry, reworkNodeId, maxAttempts: Number(value) })
         }
       }} />
     {retry && <FieldSelect label={labels.reviewReworkStep} value={sourceId} data={sourceOptions}

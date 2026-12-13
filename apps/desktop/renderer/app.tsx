@@ -1,3 +1,4 @@
+import {useProposals,ProposalProvider} from './workflows/chat-proposals'
 import {About} from './ui/about'
 import {withPaths,type DraftFile} from './attachment-chip'
 import {OpenCapture} from './ui/browser-capture-card'
@@ -614,6 +615,11 @@ export function App() {
     ? browserRequest?.sequence : undefined
 
   const fileRequest=screen==='chats'&&fileOpenRequest?.projectId===project?.id?fileOpenRequest?.sequence:undefined
+  const proposals=useProposals(connected&&screen==='chats'&&!managedChat?conversationId:undefined,project,
+    browserRequestSequence,Math.max(browserOpenRequest??0,fileRequest??0),catalog.refreshAgents,id=>{
+      workflowWorkspace[1](state=>({...state,selectedId:id}))
+      selectScreen('workflows')
+    },openWorkflowRun,setError)
   const lastChange = projectChats.reduce((latest, chat) => Math.max(latest, fileChanges[chat.id] ?? 0), 0)
   const capture=fileRequest?fileOpenRequest?.capture:undefined
   const context = <ContextPreview capture={capture?.conversationId===conversationId?capture:undefined} closeCapture={()=>setFileOpenRequest(undefined)} project={project} lastChange={lastChange} fileOpenRequest={fileRequest}
@@ -625,7 +631,7 @@ export function App() {
           conversationId: conversationId ?? null,
           canBrowse,
           canControl: genericWork||browserTools?.includes(BROWSER_INPUT_CAPABILITY) === true,
-          suspended: aboutOpen || agentPickerOpen || worktreeSource !== undefined,
+          suspended: !!proposals.panel || !!proposals.dialog || aboutOpen || agentPickerOpen || worktreeSource !== undefined,
           source:browserOpenRequest?browserRequest?.source:undefined,
           consumeSource:()=>setBrowserRequest(request=>request?.sequence===browserOpenRequest&&request?{...request,source:undefined}:request),
           onAnnotation: managedChat ? undefined : (...items) => {
@@ -640,6 +646,7 @@ export function App() {
   const screenName=storage?(locale==='ru'?'Память чатов':'Chat storage'):text.sidebar.screens[screen]
   const idleTitle=screen==='chats'||screen==='runs'||screen==='workflows'?project?.title??screenName:screenName
   return (
+    <ProposalProvider value={proposals.value}>
     <WorkspaceLayout onAbout={()=>setAboutOpen(true)}
       screenName={screenName}
       settingsOpen={inSettings(screen)} editingAgent={screen==='agents'}
@@ -652,10 +659,13 @@ export function App() {
         onAgent={id=>{setSelectedAgent(id);selectScreen('agents')}}
         states={chatBadges} onSelect={selectConversation} disabled={!connected||navigationBusy}/>}
       warning={screen !== 'settings' || storage ? components.notice : undefined}
-      contextTitle={screen === 'workflows' ? text.layout.workflowInspector : text.layout.projectContext}
+      contextTitle={screen === 'workflows' || proposals.panel ? text.layout.workflowInspector : text.layout.projectContext}
       contextHost={setInspectorHost}
-      contextOpenRequest={Math.max(browserOpenRequest??0,fileRequest??0)||undefined}
-      context={screen === 'workflows' ? undefined : context}
+      contextOpenRequest={proposals.sequence || Math.max(browserOpenRequest??0,fileRequest??0)||undefined}
+      context={screen === 'workflows' ? undefined : <>
+        <div className={proposals.panel?'pp-proposal-context':undefined} style={proposals.panel?undefined:{display:'contents'}}>{context}</div>
+        {proposals.panel}
+      </>}
       navigation={
         <Sidebar projects={projectList.visible} conversations={conversations} history={turns} attention={chatBadges}
           hiddenProjects={projects.filter(item=>!projectList.visible.includes(item))}
@@ -889,5 +899,7 @@ export function App() {
         else void openWorkflowChat(n.projectId,n.targetId,n.kind==='completed'?n.eventId:undefined)
       }}/>
     </WorkspaceLayout>
+    {proposals.dialog}
+    </ProposalProvider>
   )
 }

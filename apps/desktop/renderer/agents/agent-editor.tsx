@@ -244,6 +244,11 @@ export function AgentToolsEditor({
       </fieldset>
       <fieldset className="agent-tool-group">
         <legend>{text.delegation}</legend>
+        <Checkbox classNames={checkboxClasses} disabled={disabled}
+          label={locale === 'ru' ? 'Создавать схемы из чата' : 'Design workflows in chat'}
+          description={locale === 'ru' ? 'Только предложения в Work. Публикацию и запуск подтверждаете вы.' : 'Work proposals only. You confirm publishing and running.'}
+          checked={settings.piTools.includes('workflow_design')}
+          onChange={event => onChange({...settings, piTools: updateOption(settings.piTools, 'workflow_design', event.currentTarget.checked)})} />
         <Checkbox
           classNames={checkboxClasses}
           label={text.subagent}

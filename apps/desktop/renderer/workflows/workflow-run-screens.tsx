@@ -256,6 +256,12 @@ export function WorkflowRuns({ project, projects = [], revisions, initialRunId, 
   const assignments = useMemo(() => agentAssignments(publication.value, revisions), [publication.value, revisions])
   const ru=locale==='ru'
   const active=selectedRun?.activations.filter(a=>!a.supersededByReworkId)??[]
+  const graph=publication.value?.id===selectedRun?.revisionId?publication.value?.graph:undefined
+  const finalReview=active.findLast(a=>a.kind==='agent')
+  const verdict=finalReview?.result?.format==='verdict'?finalReview.result.value:undefined
+  const reviewed=graph?.nodes.find(n=>n.id===finalReview?.nodeId)?.reviewRetry?.shared &&
+    (selectedRun?.status==='succeeded'||selectedRun?.status==='failed') && verdict
+    ? active.findLast(a=>a.kind==='agent'&&a.resultFormat==='text'&&a.status==='succeeded') : undefined
   const attention=active.find(a=>a.waitingForBrowser||a.status==='waiting_approval'||a.resultRecovery)||
     active.findLast(a=>a.status==='interrupted'||a.status==='failed'||a.status==='running'||a.status==='queued')
   const stepList=useRef<HTMLOListElement>(null)
@@ -294,6 +300,12 @@ export function WorkflowRuns({ project, projects = [], revisions, initialRunId, 
       {selectedRun ? <section className="workflow-run-detail" aria-label={labels.detail}>
         <h2>{selectedRun.workflowName} · v{selectedRun.revisionNumber}</h2>
         <p role="status">{status[selectedRun.status]}</p>
+        {reviewed && verdict && <section className="pp-proposal">
+          <strong>{verdict.verdict==='PASS'&&selectedRun.status==='succeeded'?
+            (ru?'Проверенный текст':'Reviewed text'):(ru?'Последняя версия · Не одобрено':'Latest draft · Not approved')}</strong>
+          <WorkflowStepOutput text={reviewed.correctedResult??reviewed.text}/>
+          {verdict.verdict!=='PASS'&&<div>{finalReview?.label} · {verdict.summary}</div>}
+        </section>}
         {publication.error && <p className="error-text" role="alert">{publication.error}</p>}
         {selectedRun.status === 'interrupted' && <div className="wf-interrupted">
           <p>{ru ? 'Проверьте результат в чате шага и в проекте перед новым запуском. Автоматического повтора не будет.' :

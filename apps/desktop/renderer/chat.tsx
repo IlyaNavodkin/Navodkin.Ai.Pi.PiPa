@@ -1,3 +1,4 @@
+import {ProposalCard} from './workflows/chat-proposals'
 import {ToolbarPopover,usePanelEscape} from './ui/popovers'
 import {AttachmentChip,messagePaths,type DraftFile} from './attachment-chip'
 import { useProjectDrop } from './project-media'
@@ -730,6 +731,7 @@ function ChatTurn({ turn,virtualKey, activeAvatar, settings, feed, showPrompt, u
             {turn.error && <p className="message-details error-text" role="alert">{turn.error}</p>}
             <Activity turn={turn} />
           </article>}
+          {showPrompt&&<ProposalCard turnId={turn.id}/> }
         </>
       )}
     </li>

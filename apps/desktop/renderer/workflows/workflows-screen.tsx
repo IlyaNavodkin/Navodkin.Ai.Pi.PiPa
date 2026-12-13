@@ -230,7 +230,12 @@ function WorkflowEditor({ workflow, graph, recovery, onEdit, onSave, onOpenRevis
       onOpenRevision={onOpenRevision ? id => { void open(id) } : undefined}
       onRename={(name) => edit((draft) => ({ ...draft, name }),'name')}
       onEditNode={(id, patch) => edit((draft) => ({
-        ...draft, nodes: draft.nodes.map((node) => node.id === id ? { ...node, ...patch } : node),
+        ...draft, nodes: draft.nodes.map(node => {
+          if (node.id === id) return { ...node, ...patch }
+          const policy = patch.reviewRetry
+          if (!policy?.shared || !node.reviewRetry?.shared || policy.reworkNodeId !== node.reviewRetry.reworkNodeId) return node
+          return { ...node, reviewRetry: { ...node.reviewRetry, maxAttempts: policy.maxAttempts } }
+        }),
       }),id+':'+Object.keys(patch).sort().join(','))}
       onAdd={addNode}
       onInsertAgent={insertion ? insertRevision : undefined}

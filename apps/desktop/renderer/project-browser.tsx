@@ -221,7 +221,7 @@ export function ProjectBrowser({ projectId, conversationId, canBrowse, canContro
         <button type="button" className="dock-icon" aria-label={labels.newTab} title={labels.newTab}
           onClick={() => tools.shortcut('new')}><Icon name="plus"/></button>
       </div>
-      <form inert={!!picker} className="browser-address" onSubmit={event => {
+      <form inert={!!picker} className="browser-address" aria-busy={!current} onSubmit={event => {
         event.preventDefault()
         const url = (address ?? tab?.url ?? '').trim()
         if (!url) return

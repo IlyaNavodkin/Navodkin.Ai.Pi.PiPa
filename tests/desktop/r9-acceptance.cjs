@@ -66,6 +66,7 @@ async function main(){
     await button(page,'Браузер').click()
     const browser=page.getByRole('region',{name:'Общий браузер',exact:true})
     const address=textbox(browser,'Адрес браузера')
+    await browser.locator('.browser-address[aria-busy=false]').waitFor()
     await address.fill(new URL('/protected',url).href);await address.press('Enter')
     await button(browser,'Protected fixture').waitFor()
     await button(browser,'Отправить область').click()

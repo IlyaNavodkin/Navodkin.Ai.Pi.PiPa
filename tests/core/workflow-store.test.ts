@@ -81,7 +81,7 @@ test('workflow examples are idempotent and preserve edited drafts without starti
   assert.equal(isDesktopRequest({type:'workflow.example.install',id:'../project',locale:'ru'}),false);
   const core=new Core(fixture(t),async()=>{throw Error('No prompts')},()=>{});
   try{
-    for(const id of ['release','approval','parallel'] as const){
+    for(const id of ['release','approval','parallel','jokes'] as const){
       const result=await core.handle({type:'workflow.example.install',id,locale:'en'});
       assert.ok('examples' in result);
       const {workflowId}=result.examples[0];
@@ -93,9 +93,9 @@ test('workflow examples are idempotent and preserve edited drafts without starti
       assert.deepEqual(await core.handle({type:'workflow.example.install',id,locale:'ru'}),result);
     }
     const list=await core.handle({type:'workflow.list'});
-    assert.ok('workflows' in list&&list.workflows.length===3&&list.workflows.every(w=>w.draft.name.startsWith('Edited ')));
+    assert.ok('workflows' in list&&list.workflows.length===4&&list.workflows.every(w=>w.draft.name.startsWith('Edited ')));
     const agents=await core.handle({type:'agent.list'});
-    assert.ok('agents' in agents&&agents.agents.length===5&&agents.agents.every(a=>a.draft.piTools.length===0));
+    assert.ok('agents' in agents&&agents.agents.length===10&&agents.agents.every(a=>a.draft.piTools.length===0));
   }finally{await core.close()}
 });
 

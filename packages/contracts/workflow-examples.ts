@@ -1,7 +1,7 @@
 import type { AgentSettings, Project } from './index'
 import type { WorkflowGraph, WorkflowNode, Branch } from './workflow'
 
-export const exampleIds = ['release','approval','parallel'] as const
+export const exampleIds = ['release','approval','parallel','jokes'] as const
 export type ExampleId = typeof exampleIds[number]
 export type InstalledExample = { id: ExampleId; project: Project; workflowId: string }
 export type ExampleLocale = 'ru'|'en'
@@ -10,11 +10,14 @@ export function workflowExample(id: ExampleId, locale: ExampleLocale) {
   const t = (ru:string,en:string) => locale==='ru'?ru:en
   const tag=t('Пример · ','Example · ')
   const name = {
+    jokes:t('Анекдот с тремя проверками','Joke review workshop'),
     release: t('Заметка о релизе','Release notes'),
     approval: t('Согласование письма','Email approval'),
     parallel: t('Два взгляда на идею','Two perspectives'),
   }[id]
   const description = {
+    jokes:t('Задайте тему. Автор пишет анекдот, редактор сокращает его. Три проверяющих оценивают сюжет, ритм и уместность. При замечании текст возвращается автору или редактору на одну доработку за проход.',
+      'Give a topic. A writer and editor craft a joke. Three reviewers assess the story, timing and suitability. Each can send it back to the writer or editor once per pass.'),
     release:t('Автор готовит текст о новой функции. Редактор получает черновик и сокращает его.',
       'A writer drafts a feature announcement. An editor receives the draft and shortens it.'),
     approval:t('Агент пишет приглашение. Вы решаете, одобрить его или вернуть на доработку. Письмо никуда не отправляется.',
@@ -60,8 +63,33 @@ export function workflowExample(id: ExampleId, locale: ExampleLocale) {
     step('approved','end',t('Одобрено','Approved'),3,0)
     step('declined','end',t('Нужны правки','Needs changes'),3,2)
     link('start','author');link('author','review');link('review','approved','approve');link('review','declined','reject')
+  }else if(id==='jokes'){
+    agent('writer',t('Юморист','Comedy writer'),1,1,t(
+      'Напиши короткий добрый анекдот на тему из входных данных. Если тема пустая, напиши про чайник. При возврате исправь текст по замечанию. Верни только анекдот.',
+      'Write a short friendly joke on the input topic, or about a kettle if blank. On rework address the finding. Return only the joke.'))
+    agent('editor',t('Литературный редактор','Copy editor'),2,1,t(
+      'Сократи анекдот, сохрани тему и поставь неожиданную реплику в конец. При возврате учти замечание. Верни только готовый текст.',
+      'Tighten the joke. Keep the topic and put the punchline last. Address any feedback. Return only the revised joke.')).previousAgentOutput=true
+    const checks=[
+      ['story',t('Сюжет','Story'),'writer',t('Есть ли понятная завязка и неожиданный финал?','Is there a clear setup and a surprise ending?')],
+      ['timing',t('Ритм','Timing'),'editor',t('Легко ли читать и нет ли объяснения после шутки?','Is it concise and free of explanation after the punchline?')],
+      ['tone',t('Уместность','Suitability'),'writer',t('Анекдот доброжелательный и соответствует теме?','Is it friendly and on topic?')],
+    ] as const
+    link('start','writer');link('writer','editor')
+    let previous='editor'
+    for(const [index,[key,label,reworkNodeId,question]] of checks.entries()){
+      const reviewer=agent(key,label,index+3,1,question+t(
+        ' Дай вердикт PASS или FAIL. При FAIL укажи конкретную правку в findings.',
+        ' Return a PASS or FAIL verdict. On FAIL specify the requested change in findings.'))
+      reviewer.resultFormat='verdict'
+      reviewer.reviewRetry={reworkNodeId,maxAttempts:2}
+      link(previous,key)
+      previous=key
+    }
+    step('end','end',t('Проверки завершены','Reviews complete'),6)
+    link(previous,'end')
   }else{
-    const idea=t('Идея — напоминать о заметках за день до срока. ','Idea: remind users about notes one day before they are due. ')
+    const idea=t('Оцени идею из входных данных. Если они пусты, рассмотри напоминания о заметках за день до срока. ','Evaluate the idea from the run input. If blank, use reminders one day before notes are due. ')
     agent('user',t('Исследователь','Researcher'),1,1,idea+t('Назови две ситуации, когда это полезно.','Describe two useful scenarios.'))
     agent('dev',t('Разработчик','Developer'),2,1,idea+t('Назови два риска реализации и способы их проверить.','Identify two implementation risks and how to test them.'))
     step('end','end',t('Обе оценки готовы','Both reviews ready'),3)

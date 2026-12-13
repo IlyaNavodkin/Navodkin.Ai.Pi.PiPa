@@ -19,8 +19,8 @@ async function main(){
       const load=process.getBuiltinModule('node:module').createRequire(app.getAppPath()+'/package.json')
       const {registerWindowsIdentity,windowsAppId}=load('./dist/apps/desktop/main/windows-identity.js')
 
-      const file=registerWindowsIdentity(root)
-      const link=shell.readShortcutLink(file)
+      const file=app.isPackaged?registerWindowsIdentity(root):undefined
+      const link=file?shell.readShortcutLink(file):undefined
       const window=BrowserWindow.getAllWindows()[0]
       const expected=nativeImage.createFromPath(load('node:path').join(app.getAppPath(),'dist/apps/desktop/renderer/pi-pa.png'))
       let payload
@@ -43,15 +43,20 @@ async function main(){
       const queue=api.nativeNotices(window,()=> 'ru',()=>{})
       queue.configure({system:true,inApp:false,sound:false,questions:true,completed:true,issues:true})
       queue.receive({scope:'chat',kind:'completed',eventId:'local',projectId:'example',targetId:'test'})
-      return {id:windowsAppId,name:app.getName(),file,link,payload}
+      return {id:windowsAppId,activator:app.toastActivatorCLSID,name:app.getName(),file,link,payload}
     },root)
     assert.equal(result.name,'Pi Pa')
-    assert.equal(result.file,join(root,'Pi Pa.lnk'))
-    assert.equal(result.link.appUserModelId,'PiPa.Desktop')
-    assert.equal(result.link.appUserModelId,result.id)
-    assert.equal(result.link.target,packaged??require('electron'))
-    if(packaged)assert.equal(result.link.icon,packaged)
-    else assert.match(result.link.icon,/pi-pa\.ico$/)
+    if(packaged){
+      assert.equal(result.file,join(root,'Pi Pa.lnk'))
+      assert.equal(result.link.appUserModelId,'PiPa.Desktop')
+      assert.equal(result.link.appUserModelId,result.id)
+      assert.equal(result.link.toastActivatorClsid,result.activator)
+      assert.equal(result.link.target,packaged)
+      assert.equal(result.link.icon,packaged)
+    }else{
+      assert.equal(result.id,'PiPa.Workspace')
+      assert.equal(result.file,undefined)
+    }
     assert.deepEqual(result.payload,{title:'Pi Pa',icon:true})
     console.log('Windows sender, shortcut, notification name and logo verified.')
   }finally{

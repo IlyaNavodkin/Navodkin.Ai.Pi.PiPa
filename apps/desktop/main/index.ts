@@ -6,7 +6,7 @@ import {endHeaps} from './browser-diagnostic-heap'
 import {captureIssue} from '../../../packages/contracts/capture-status'
 import {validPick} from '../../../packages/contracts/browser-picker'
 import {MAX_ANNOTATION_NOTE} from '../../../packages/contracts/browser'
-import {windowsAppId,registerWindowsIdentity} from './windows-identity'
+import {windowsAppId,registerWindowsIdentity,activator} from './windows-identity'
 import {nativeNotices} from './notifications'
 import {validNoticePrefs} from '../../../packages/contracts/notices'
 import {attachEditMenu} from './edit-menu'
@@ -33,7 +33,10 @@ import { exportArtifact } from './artifact-export'
 import { backupProfile, incompleteRestoreMarker, restoredProfileFlag, restoreProfile } from './profile-backup'
 
 protocol.registerSchemesAsPrivileged([{scheme:'pipa-project',privileges:{standard:true,secure:true,supportFetchAPI:true,corsEnabled:true}}])
-if(process.platform==='win32')app.setAppUserModelId(windowsAppId)
+if(process.platform==='win32'){
+  app.setAppUserModelId(windowsAppId)
+  if(app.isPackaged)app.setToastActivatorCLSID(activator)
+}
 const restoreArg = process.argv.indexOf(restoredProfileFlag)
 const profile = restoreArg >= 0 ? process.argv[restoreArg + 1] : process.env.PIPA_PROFILE_DIR
 if (restoreArg >= 0 && !profile) throw new Error('The restored profile path is missing')
@@ -90,7 +93,7 @@ async function openWindow(): Promise<void> {
   const profilePath = app.getPath('userData')
   app.setName('Pi Pa')
   if(app.getPath('userData')!==profilePath)app.setPath('userData',profilePath)
-  if(process.platform==='win32'&&!profile){
+  if(process.platform==='win32'&&app.isPackaged&&!profile){
     try{registerWindowsIdentity()}
     catch{console.warn('Windows could not register Pi Pa as the notification sender.')}
   }

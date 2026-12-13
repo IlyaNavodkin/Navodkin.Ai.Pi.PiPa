@@ -7,7 +7,9 @@ import type { McpToolGrant } from '../../packages/contracts/mcp';
 import { McpRevisionTools, McpToolSelection } from '../../apps/desktop/renderer/agents/mcp-catalog-editor';
 import { mcpMessages } from '../../apps/desktop/renderer/agents/mcp-messages';
 import { InterfaceLocaleProvider } from '../../apps/desktop/renderer/locale-provider';
+import { readInterfaceLocale } from '../../apps/desktop/renderer/locale';
 
+const labels = mcpMessages[readInterfaceLocale()];
 const endpoint = 'http://127.0.0.1:8123/mcp';
 const reading = { id: 'read-id', endpoint, name: 'read_status', effect: 'read', status: 'enabled' } satisfies McpToolGrant;
 const writing = { id: 'write-id', endpoint, name: 'remove_record', effect: 'write', destructive: true,
@@ -26,16 +28,16 @@ test('agent tools retain the read selector and identify a destructive write perm
     catalog, selected: [writing.id], disabled: false, onChange: () => {},
   }));
   assert.match(markup, /read_status<\/label>/);
-  assert.match(markup, /Чтение · http:\/\/127\.0\.0\.1/);
-  assert.match(markup, /remove_record · Запись<\/label>/);
-  assert.match(markup, /Может удалить данные/);
+  assert.ok(markup.includes(`${labels.effects.read} · ${endpoint}`));
+  assert.ok(markup.includes(`remove_record · ${labels.effects.write}</label>`));
+  assert.ok(markup.includes(labels.destructive));
 });
 
 test('a published revision shows only the tools and effects it pinned', () => {
   const markup = renderWithProviders(createElement(McpRevisionTools, { ids: [writing.id], tools: [reading, writing] }));
   assert.match(markup, /remove_record/);
-  assert.match(markup, /data-mcp-effect="write">Запись<\/span>/);
-  assert.match(markup, /Может удалить данные/);
+  assert.ok(markup.includes(`data-mcp-effect="write">${labels.effects.write}</span>`));
+  assert.ok(markup.includes(labels.destructive));
   assert.doesNotMatch(markup, /read_status/);
 });
 

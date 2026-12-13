@@ -1,0 +1,20 @@
+.pp-field-select {min-width:0;max-width:100%}
+.pp-field-select .mantine-Input-input {
+  background:var(--pp-fill);color:var(--text);border:1px solid transparent;
+  border-radius:var(--pipa-radius-md);font-size:13px;text-overflow:ellipsis;
+}
+.pp-field-select .mantine-Input-section {color:var(--muted)}
+.pp-field-select .mantine-Input-input:focus-visible {border-color:var(--focus-border)}
+.pp-field-select .mantine-Input-input[data-error] {border-color:var(--error)}
+.pp-field-options.mantine-Select-dropdown {
+  padding:5px;border:1px solid var(--pipa-popover-border);border-radius:12px;
+  color:var(--text);background:var(--pipa-popover);box-shadow:var(--pp-shadow);
+  overflow:auto;overscroll-behavior:contain;scroll-padding:5px;app-region:no-drag;
+}
+.pp-field-options .mantine-Select-option {font-size:13px;line-height:1.4;padding:7px 9px;border-radius:8px;gap:8px}
+.pp-field-options [data-option-value] {min-width:0;flex:1;overflow-wrap:anywhere;white-space:normal}
+.pp-field-options svg {flex:none}
+.pp-field-options [role=option][data-checked] {color:var(--pp-blue);background:var(--pp-tint)}
+.pp-field-options [role=option]:is(:hover,[data-combobox-selected]):not([data-combobox-disabled]) {background:var(--pipa-row-hover)}
+.pp-filter .pp-field-select {width:min(220px,100%)}
+.pp-filter.pp-period .pp-field-select {width:112px}

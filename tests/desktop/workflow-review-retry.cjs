@@ -90,16 +90,16 @@ async function publishWorkflow(page, overlapping = false) {
   const expectedPolicies = { editor: { maxAttempts: attempts, reworkNodeId: 'writer' } };
   if (firstReview) {
     const firstDestination = await setReviewCount(page, 'Рецензент', firstReview, attempts);
-    assert.equal(await firstDestination.inputValue(), 'writer');
+    assert.equal(await firstDestination.getAttribute('data-selected-value'), 'writer');
     expectedPolicies.first_review = { maxAttempts: attempts, reworkNodeId: 'writer' };
   }
   const destination = await setReviewCount(page, 'Редактор', editor, attempts);
-  assert.equal(await destination.inputValue(), 'middle');
+  assert.equal(await destination.getAttribute('data-selected-value'), 'middle');
   const defaultArrow = reviewArrow(page, 'Редактор', 'Диалог');
   const sharedArrow = reviewArrow(page, 'Редактор', 'Автор');
   await dragReviewArrow(page, defaultArrow, 'writer');
   await sharedArrow.waitFor();
-  assert.equal(await destination.inputValue(), 'writer');
+  assert.equal(await destination.getAttribute('data-selected-value'), 'writer');
   if (firstReview) {
     const firstArrow = reviewArrow(page, 'Рецензент', 'Автор');
     await assertSeparateHandles(firstArrow, sharedArrow);
@@ -143,10 +143,10 @@ async function openWorkflow(page, name) {
 
 async function setReviewCount(page, label, revisionId, attempts) {
   await page.getByText(label, { exact: true }).and(page.locator('.react-flow__node .wf-step-caption strong')).click();
-  await page.getByRole('combobox', { name: 'Ревизия агента', exact: true }).locator(`option[value="${revisionId}"]`).waitFor({ state: 'attached' });
+  await page.getByRole('combobox', { name: 'Ревизия агента', exact: true }).and(page.locator(`[data-selected-value="${revisionId}"]`)).waitFor();
   const count = page.getByRole('combobox', { name: 'Всего попыток проверки', exact: true });
-  assert.equal(await count.inputValue(), '1');
-  await count.selectOption(String(attempts));
+  assert.equal(await count.getAttribute('data-selected-value'), '1');
+  await require('./choose-field.cjs')(count, String(attempts));
   return page.getByRole('combobox', { name: 'Шаг доработки при FAIL', exact: true });
 }
 
@@ -197,7 +197,7 @@ async function startRun(page, revision) {
   await openScreen(page, 'Запуски');
   await page.getByRole('button', { name: 'Новый запуск', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Новый запуск workflow' });
-  await dialog.getByRole('combobox', { name: 'Ревизия схемы', exact: true }).selectOption(revision.id);
+  await require('./choose-field.cjs')(dialog.getByRole('combobox', { name: 'Ревизия схемы', exact: true }), revision.id);
   await dialog.getByRole('textbox', { name: 'Входные данные запуска', exact: true }).fill(input);
   await dialog.getByRole('button', { name: 'Запустить схему', exact: true }).click();
 }

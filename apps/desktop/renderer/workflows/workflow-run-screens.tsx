@@ -1,8 +1,9 @@
+import { Disclosure } from '../ui/surfaces'
 import {Icon} from '../ui/lucide'
 import {StatusBadge} from '../ui/status-badge'
 import {runExecution} from '../ui/workbench-state'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { Button, Modal, Textarea } from '@mantine/core'
+import { Button, Textarea } from '@mantine/core'
 import type { AgentDefinition, DesktopRequest, Project } from '../../../../packages/contracts'
 import { Dialog, DialogActions, DialogSelect } from '../ui/dialog'
 import { type WorkflowDefinition, type WorkflowRevision } from '../../../../packages/contracts/workflow'
@@ -145,8 +146,8 @@ export function StartWorkflow({ project, revisions, pinnedRevisionId, unpublishe
       {library.loading && <p role="status">{labels.loading}</p>}
       {!library.loading && !library.error && !options.length && <p>{labels.empty}</p>}
       {(error ?? library.error) && <p role="alert" className="error-text">{error ?? library.error}</p>}
-      <DialogSelect className={pinnedRevisionId ? 'wf-pinned-revision' : undefined} label={labels.revision} value={revisionId} onChange={event => {
-        setRevisionId(event.currentTarget.value)
+      <DialogSelect className={pinnedRevisionId ? 'wf-pinned-revision' : undefined} label={labels.revision} value={revisionId} onChange={value => {
+        setRevisionId(value)
         setError(undefined)
       }} disabled={busy || Boolean(preview) || Boolean(pinnedRevisionId)}
         data={[{ value: '', label: labels.choose }, ...options.map(revision => ({ value: revision.id, label: `${revision.name} · v${revision.number}` }))]} />
@@ -263,7 +264,7 @@ export function WorkflowRuns({ project, projects = [], revisions, initialRunId, 
   }, [selectedRun])
 
   return <main className="simple-screen workflow-runs-screen">
-    <header className="workflow-runs-heading">
+    <header className="workflow-runs-heading wf-page-title">
       <h1>{labels.title}</h1>
       <Button className="button" variant="default" onClick={onWorkflows}>{labels.workflows}</Button>
       <Button className="button button-primary" disabled={!project} onClick={() => create(true)}>{labels.new}</Button>
@@ -305,8 +306,8 @@ export function WorkflowRuns({ project, projects = [], revisions, initialRunId, 
           recipient={publication.value?.graph.nodes.find(node => node.id === selectedRun.nextNodeId)?.label} onChanged={() => reload(value => value + 1)} />
         <WorkflowRunExport key={`export:${selectedRun.id}`} run={selectedRun} />
         {selectedRun.status === 'waiting_approval' && <Button className="button" variant="default" onClick={onRequests}>{labels.requests}</Button>}
-        {selectedRun.input && <details><summary>{labels.input}</summary><pre>{selectedRun.input}</pre></details>}
-        {selectedRun.rework && <details><summary>{labels.feedback}</summary><pre>{selectedRun.rework.feedback}</pre></details>}
+        {selectedRun.input && <Disclosure label={<>{labels.input}</>}><pre>{selectedRun.input}</pre></Disclosure>}
+        {selectedRun.rework && <Disclosure label={<>{labels.feedback}</>}><pre>{selectedRun.rework.feedback}</pre></Disclosure>}
         {publication.value?.id === selectedRun.revisionId && <WorkflowLiveGraph key={selectedRun.id}
           graph={publication.value.graph} run={selectedRun} revisions={revisions} onSelectStep={goTo} />}
         <WorkflowParallelProgress run={selectedRun} projects={projects} onOpenChat={onOpenChat} />
@@ -319,19 +320,23 @@ export function WorkflowRuns({ project, projects = [], revisions, initialRunId, 
               onOpenChat={(conversationId, turnId) => onOpenChat(lane?.projectId ?? selectedRun.projectId, conversationId, turnId)} />
           })}
         </ol>
-        {selectedRun.approvals.length > 0 && <details>
-          <summary>{labels.approvals}</summary>
+        {selectedRun.approvals.length > 0 && <Disclosure label={<>{labels.approvals}</>}>
           <ol className="workflow-steps" aria-label={labels.approvals}>
             {selectedRun.approvals.map(approval => <li key={approval.id}>
               <strong>{approval.question}</strong><span>{status[approval.status]}</span>
               {approval.supersededByReworkId && <span>{labels.superseded}</span>}
-              <details><summary>{labels.evidence}</summary><pre>{approval.evidence.text}</pre></details>
+              <Disclosure label={<>{labels.evidence}</>}><pre>{approval.evidence.text}</pre></Disclosure>
             </li>)}
           </ol>
-        </details>}
+        </Disclosure>}
         <WorkflowDiscussion key={`discussion:${selectedRun.id}`} runId={selectedRun.id} />
         <WorkflowArtifacts key={`artifacts:${selectedRun.id}`} run={selectedRun} />
-      </section> : !runs.loading && !activeId && <p className="wf-muted">{labels.empty}</p>}
+      </section> : !runs.loading && !activeId && !visibleRuns.length && project && !runs.error && <div className="wf-empty-runs">
+        <Icon name="flow" size={28}/>
+        <strong>{labels.empty}</strong>
+        <p>{ru?'Выберите схему и опишите задачу. Здесь появятся этапы работы и ответы агентов.':'Choose a workflow and describe the task. Steps and agent replies will appear here.'}</p>
+        <Button className="button button-primary" onClick={()=>create(true)}>{ru?'Запустить схему':'Run workflow'}</Button>
+      </div>}
     </div>
     {creating && project && <StartWorkflow key={project.id} project={project} revisions={revisions} onClose={() => create(false)} onStarted={started => {
       create(false); onSelectRun(started.projectId, started.id)
@@ -345,7 +350,7 @@ function WorkflowStep({ step, agent, observedAt, projectId, runId, runVersion, s
   onChanged(): void; onOpenChat(conversationId: string, turnId?: string): void
 }) {
   const { locale } = useInterfaceLocale()
-  const { status, close, cancel, commandError, step: labels } = workflowRunMessages[locale]
+  const { status, cancel, commandError, step: labels } = workflowRunMessages[locale]
   const branches = workflowEditorMessages[locale].branches
   const [confirmedAttempt, setConfirmedAttempt] = useState<number>()
   const [busy, setBusy] = useState(false)
@@ -379,12 +384,11 @@ function WorkflowStep({ step, agent, observedAt, projectId, runId, runVersion, s
     {agent && <span className="wf-agent-binding"><Icon name="agent" size={13}/>{agent}</span>}
     <WorkflowMetrics observedAt={observedAt} attempts={attempts} />
     {latest && inspect(latest)}
-    {step.projectActions && <details>
-      <summary>{locale === 'ru' ? 'Действия в проекте' : 'Project actions'} · {step.projectActions.length}</summary>
+    {step.projectActions && <Disclosure label={<>{locale === 'ru' ? 'Действия в проекте' : 'Project actions'} · {step.projectActions.length}</>}>
       <ol>{step.projectActions.map((action, index) => <li key={index}>
         <code>{action.name}</code> · {action.status === 'unknown' ? status.interrupted : status[action.status]}
       </li>)}</ol>
-    </details>}
+    </Disclosure>}
     {step.supersededByReworkId && <span>{labels.superseded}</span>}
     {step.visitNumber && <span>{labels.visit(step.visitNumber)}</span>}
     {step.branch && <span>{labels.transition(branches[step.branch])}</span>}
@@ -398,8 +402,7 @@ function WorkflowStep({ step, agent, observedAt, projectId, runId, runVersion, s
       onClick={() => onOpenChat(conversationId, step.turnId)}>{labels.openChat}</Button>}
     {step.resultRecovery && <WorkflowResultRecovery key={`${step.resultRecovery.kind}:${step.resultRecovery.turnId}:${step.resultRecovery.evidenceHash}`}
       step={step} recovery={step.resultRecovery} runId={runId} runVersion={runVersion} onChanged={onChanged} />}
-    {attempts.length > 1 && <details>
-      <summary>{labels.attempts(attempts.length)}</summary>
+    {attempts.length > 1 && <Disclosure label={<>{labels.attempts(attempts.length)}</>}>
       <ol className="workflow-attempts">
         {attempts.map(attempt => <li key={attempt.number}>
           <strong>{labels.attempt(attempt.number)}</strong><span>{status[attempt.status] ?? attempt.status}</span>
@@ -411,10 +414,10 @@ function WorkflowStep({ step, agent, observedAt, projectId, runId, runVersion, s
           </Button>
         </li>)}
       </ol>
-    </details>}
+    </Disclosure>}
     {step.canRetry && <Button className="button button-small" variant="default" onClick={() => { setError(undefined); setConfirmedAttempt(currentAttempt) }}>{labels.retry}</Button>}
-    {confirmedAttempt !== undefined && <Modal opened title={labels.retry} onClose={() => setConfirmedAttempt(undefined)}
-      withCloseButton={!busy} closeOnClickOutside={false} closeOnEscape={!busy} centered closeButtonProps={{ 'aria-label': close }}>
+    {confirmedAttempt !== undefined && <Dialog opened icon="refresh" title={labels.retry} onClose={() => setConfirmedAttempt(undefined)}
+      busy={busy} closeOnClickOutside={false}>
       <div className="workflow-run-form">
         <p>{labels.retryDescription(step.label)}</p>
         {!canConfirm && <p role="status">{labels.updated}</p>}
@@ -424,7 +427,7 @@ function WorkflowStep({ step, agent, observedAt, projectId, runId, runVersion, s
           <Button className="button button-primary" disabled={busy || !canConfirm} onClick={() => { void retry() }}>{labels.confirmRetry}</Button>
         </div>
       </div>
-    </Modal>}
+    </Dialog>}
     {step.turnId && <WorkflowRework runId={runId} step={step} turnId={step.turnId} version={runVersion} onChanged={onChanged} />}
   </li>
 }
@@ -460,10 +463,9 @@ function ExecutableCheckResult({ execution, runId, activationId }: { execution: 
     <p>{labels.status[execution.status]}</p>
     {execution.exitCode !== undefined && <p>{labels.exit(execution.exitCode)}</p>}
     {reason && <p>{reason}</p>}
-    {(stdout || stderr || stdoutTruncated || stderrTruncated) && <details onToggle={event => {
+    {(stdout || stderr || stdoutTruncated || stderrTruncated) && <Disclosure onToggle={event => {
       if (event.currentTarget.open) void loadOutput()
-    }}>
-      <summary>{labels.output}</summary>
+    }} label={<>{labels.output}</>}>
       {loading && <p role="status">{labels.loading}</p>}
       {error && <><p role="alert" className="error-text">{error}</p>
         <Button className="button button-small" variant="default" onClick={() => { void loadOutput() }}>{labels.reload}</Button></>}
@@ -471,14 +473,14 @@ function ExecutableCheckResult({ execution, runId, activationId }: { execution: 
         <pre tabIndex={0}>{stdout}</pre>{stdoutTruncated && <p>{labels.truncated}</p>}</div>}
       {(stderr || stderrTruncated) && <div><strong>{labels.stderr}</strong>
         <pre tabIndex={0}>{stderr}</pre>{stderrTruncated && <p>{labels.truncated}</p>}</div>}
-    </details>}
+    </Disclosure>}
   </div>
 }
 
 function WorkflowRunActions({ run, recipient, onChanged }: { run: WorkflowRun; recipient?: string; onChanged(): void }) {
   const [note, setNote] = useState('')
   const { locale } = useInterfaceLocale()
-  const { control: labels, parallel, commandError, close } = workflowRunMessages[locale]
+  const { control: labels, parallel, commandError } = workflowRunMessages[locale]
   const [busy, setBusy] = useState(false)
   const [confirm, setConfirm] = useState(false)
   const [error, setError] = useState<string>()
@@ -521,8 +523,8 @@ function WorkflowRunActions({ run, recipient, onChanged }: { run: WorkflowRun; r
       <Button className="button" variant="default" disabled={busy} onClick={() => { setError(undefined); setConfirm(true) }}>{labels.stop}</Button>
     </div>}
     {error && !confirm && <p role="alert" className="error-text">{error}</p>}
-    {confirm && <Modal opened title={labels.stop} onClose={() => setConfirm(false)}
-      withCloseButton={!busy} closeOnClickOutside={!busy} closeOnEscape={!busy} centered closeButtonProps={{ 'aria-label': close }}>
+    {confirm && <Dialog opened icon="square" title={labels.stop} onClose={() => setConfirm(false)}
+      busy={busy} closeOnClickOutside={!busy}>
       <div className="workflow-run-form">
         <p>{run.parallel ? parallel.stop : labels.description}</p>
         {error && <p role="alert" className="error-text">{error}</p>}
@@ -531,7 +533,7 @@ function WorkflowRunActions({ run, recipient, onChanged }: { run: WorkflowRun; r
           <Button className="button button-primary" disabled={busy || !available} onClick={() => { void control('cancel') }}>{labels.confirm}</Button>
         </div>
       </div>
-    </Modal>}
+    </Dialog>}
   </>
 }
 
@@ -555,7 +557,7 @@ function ApprovalCard({ approval, project, onDecided }: { approval: WorkflowAppr
   return <article className="workflow-approval-card">
     {project && <p className="wf-muted">{project.title}</p>}
     <h2>{approval.question}</h2>
-    <details><summary>{labels.runs.evidence}</summary><pre>{approval.evidence.text}</pre></details>
+    <Disclosure label={<>{labels.runs.evidence}</>}><pre>{approval.evidence.text}</pre></Disclosure>
     {error && <p role="alert" className="error-text">{error}</p>}
     <div className="agent-chat-actions">
       <Button className="button" variant="default" disabled={busy} onClick={() => { void decide('reject') }}>{labels.inbox.reject}</Button>

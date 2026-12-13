@@ -1,5 +1,8 @@
+import { MarkdownMessage } from '../ui/markdown-message'
+import { Disclosure } from '../ui/surfaces'
+import { Dialog } from '../ui/dialog'
 import { useRef, useState, type FormEvent } from 'react'
-import { Button, Modal, Textarea } from '@mantine/core'
+import { Button, Textarea } from '@mantine/core'
 import {
   MAX_WORKFLOW_RESULT_LENGTH, type WorkflowActivation, type WorkflowResultResolutionScope, type WorkflowRun, type WorkflowRunRequest,
 } from '../../../../packages/contracts/workflow-run'
@@ -25,7 +28,7 @@ export function WorkflowResultRecovery({ step, recovery, runId, runVersion, onCh
   step: WorkflowActivation; recovery: ResultRecovery; runId: string; runVersion: number; onChanged(): void
 }) {
   const { locale } = useInterfaceLocale()
-  const { resultResolution: labels, close, cancel } = workflowRunMessages[locale]
+  const { resultResolution: labels, cancel } = workflowRunMessages[locale]
   const editor = workflowEditorMessages[locale]
   const [reviewVersion, setReviewVersion] = useState<number>()
   const [body, setBody] = useState('')
@@ -70,8 +73,8 @@ export function WorkflowResultRecovery({ step, recovery, runId, runVersion, onCh
       setError(undefined)
       setReviewVersion(runVersion)
     }}>{title}</Button>
-    {reviewVersion !== undefined && <Modal opened title={title} onClose={() => setReviewVersion(undefined)} centered size="lg"
-      closeOnEscape={!busy} closeOnClickOutside={false} withCloseButton={!busy} closeButtonProps={{ 'aria-label': close }}>
+    {reviewVersion !== undefined && <Dialog opened icon="write" title={title} onClose={() => setReviewVersion(undefined)} wide
+      closeOnClickOutside={false} busy={busy}>
       <form className="workflow-run-form" onSubmit={submit}>
         <p>{step.label}</p>
         <p>{correcting ? labels.correctHint : labels.acceptHint}</p>
@@ -89,14 +92,16 @@ export function WorkflowResultRecovery({ step, recovery, runId, runVersion, onCh
           </Button>
         </div>
       </form>
-    </Modal>}
+    </Dialog>}
   </>
 }
 
 export function WorkflowStepOutput({ text, correctedResult }: Pick<WorkflowActivation, 'text' | 'correctedResult'>) {
   const { locale } = useInterfaceLocale()
   const labels = workflowRunMessages[locale].resultResolution
-  if (correctedResult === undefined) return text ? <pre>{text}</pre> : null
+  if (correctedResult === undefined) return text ? <div className="wf-answer">
+    <MarkdownMessage text={text} limitedLabel={locale==='ru'?'Показан фрагмент ответа':'Showing part of the response'}/>
+  </div> : null
   return <>
     {text !== undefined && <section aria-label={labels.original}><strong>{labels.original}</strong><pre>{text}</pre></section>}
     <section aria-label={labels.corrected}><strong>{labels.corrected}</strong><pre>{correctedResult}</pre></section>
@@ -109,13 +114,12 @@ export function WorkflowPartialAcceptance({ receipt, label }: {
   const { locale } = useInterfaceLocale()
   const labels = workflowRunMessages[locale].resultResolution
   const decidedAt = new Date(receipt.decidedAt).toLocaleString(workflowDateLocale[locale], { dateStyle: 'medium', timeStyle: 'short' })
-  return <details>
-    <summary>{labels.receipt}</summary>
+  return <Disclosure label={<>{labels.receipt}</>}>
     <dl>
       <div><dt>{labels.step}</dt><dd>{label ?? receipt.activationId}</dd></div>
       <div><dt>{labels.turn}</dt><dd><code>{receipt.turnId}</code></dd></div>
       <div><dt>SHA-256</dt><dd><code>{receipt.evidenceHash}</code></dd></div>
       <div><dt>{labels.takenAt}</dt><dd><time dateTime={receipt.decidedAt}>{decidedAt}</time></dd></div>
     </dl>
-  </details>
+  </Disclosure>
 }

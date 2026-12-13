@@ -101,7 +101,7 @@ async function main() {
     });
     await detail.getByText('Принято', { exact: true }).waitFor();
     await detail.getByText('Артефакты запуска', { exact: true }).click();
-    await detail.getByRole('combobox', { name: 'Шаг для артефакта' }).selectOption({ label: 'Ответ' });
+    await require('./choose-field.cjs')(detail.getByRole('combobox', { name: 'Шаг для артефакта' }), { label: 'Ответ' });
     await detail.getByRole('textbox', { name: 'Путь к файлу проекта' }).fill('report.txt');
     await detail.getByRole('button', { name: 'Сохранить артефакт', exact: true }).click();
     const preview = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: 'Подтвердить сохранение' }) });

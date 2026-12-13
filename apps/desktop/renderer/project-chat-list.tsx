@@ -214,7 +214,7 @@ export function ProjectChatList({ project, conversations, attention, currentChat
         {dialog.kind === 'move' && <div className="pp-dialog-context"><Icon name="chat" size={15} /><bdi title={dialog.chat.title}>{dialog.chat.title}</bdi></div>}
         {dialog.kind === 'move' ? <DialogSelect data-autofocus label={labels.destination} value={input} disabled={busy}
           data={[{ value: '', label: labels.ungrouped }, ...names.map(group => ({ value: group.id, label: group.name }))]}
-          onChange={event => setInput(event.currentTarget.value)} /> :
+          onChange={setInput} /> :
           <TextInput spellCheck={true} data-autofocus label={labels.groupName} value={input} maxLength={MAX_CHAT_GROUP_NAME_LENGTH} disabled={busy}
             onChange={event => setInput(event.currentTarget.value)} />}
         {error && <p className="error-text" role="alert">{labels.mutationFailed}</p>}

@@ -26,8 +26,8 @@ export function DisclosureChevron(){
   return <span aria-hidden="true" className="pp-disclosure-chevron"><Icon name="chevron-right" size={15}/></span>
 }
 
-export function Disclosure({label,children,className='',open}:{label:ReactNode;children:ReactNode;className?:string;open?:boolean}){
-  return <details className={'pp-disclosure '+className} open={open}>
+export function Disclosure({label,children,className='',open,onToggle}:{label:ReactNode;children:ReactNode;className?:string;open?:boolean;onToggle?:React.ToggleEventHandler<HTMLDetailsElement>}){
+  return <details className={'pp-disclosure '+className} open={open} onToggle={onToggle}>
     <summary><DisclosureChevron/><span>{label}</span></summary>
     {children}
   </details>

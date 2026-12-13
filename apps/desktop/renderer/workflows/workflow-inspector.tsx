@@ -1,5 +1,6 @@
+import { FieldSelect } from '../ui/field-select'
 import { useRef, useState } from 'react'
-import { Button, Checkbox, NativeSelect, NumberInput, TextInput, Textarea } from '@mantine/core'
+import { Button, Checkbox, NumberInput, TextInput, Textarea } from '@mantine/core'
 import { BROWSER_TOOL_CAPABILITY } from '../../../../packages/contracts'
 import { canReceiveAgentOutput } from '../../../../packages/contracts/workflow'
 import { DEFAULT_WORKFLOW_CHECK_TIMEOUT_MS, MAX_WORKFLOW_CHECK_ARGUMENTS, MAX_WORKFLOW_CHECK_ARGUMENT_LENGTH,
@@ -62,23 +63,23 @@ function ReviewRetryFields({ graph, node, readOnly, onChange }: {
     ...(invalid ? [{ value: sourceId, label: labels.reviewRetrySourceUnavailable, disabled: true }] : []),
   ]
   return <>
-    <NativeSelect label={labels.reviewRetryAttempts} value={String(retry?.maxAttempts ?? 1)} data={attemptOptions}
+    <FieldSelect label={labels.reviewRetryAttempts} value={String(retry?.maxAttempts ?? 1)} data={attemptOptions}
       disabled={!retry && sources.length === 0}
       description={retry || sources.length ? labels.reviewRetryAttemptsHint : labels.reviewRetryNoSource}
       error={retry && source && retry.maxAttempts > visitLimit ? labels.reviewRetryVisitConflict : undefined}
-      onChange={event => {
-        const value = event.currentTarget.value
+      onChange={choice => {
+        const value = choice
         if (value === '1') onChange(undefined)
         else {
           const reworkNodeId = retry?.reworkNodeId ?? sources[0]?.id
           if (reworkNodeId && reviewAttempts.includes(value)) onChange({ reworkNodeId, maxAttempts: Number(value) })
         }
       }} />
-    {retry && <NativeSelect label={labels.reviewReworkStep} value={sourceId} data={sourceOptions}
+    {retry && <FieldSelect label={labels.reviewReworkStep} value={sourceId} data={sourceOptions}
       error={invalid ? labels.reviewRetrySourceUnavailable : undefined}
       description={readOnly ? undefined : labels.reviewReworkHint}
-      onChange={event => {
-        const reworkNodeId = event.currentTarget.value
+      onChange={choice => {
+        const reworkNodeId = choice
         if (sources.some(candidate => candidate.id === reworkNodeId)) onChange({ ...retry, reworkNodeId })
       }} />}
   </>
@@ -98,14 +99,14 @@ function PredicateFields({ graph, node, readOnly, onChange }: {
   if (!sourceData.some(item => item.value === sourceId)) sourceData.push({ label: labels.sourceUnavailable, value: sourceId })
 
   return <>
-    <NativeSelect label={labels.source} value={sourceId} data={sourceData}
-      description={predicate.source.type === 'agent_output' ? labels.previousResult : undefined} onChange={event => {
-      const selected = sources.find(item => `agent:${item.id}` === event.currentTarget.value)
+    <FieldSelect label={labels.source} value={sourceId} data={sourceData}
+      description={predicate.source.type === 'agent_output' ? labels.previousResult : undefined} onChange={choice => {
+      const selected = sources.find(item => `agent:${item.id}` === choice)
       onChange({ ...predicate, source: selected ? { type: 'agent_output', nodeId: selected.id } : { type: 'run_input' } })
     }} />
-    <NativeSelect label={labels.comparison} value={predicate.operator}
+    <FieldSelect label={labels.comparison} value={predicate.operator}
       data={[{ label: labels.contains, value: 'contains' }, { label: labels.equals, value: 'equals' }]}
-      onChange={event => onChange({ ...predicate, operator: event.currentTarget.value === 'equals' ? 'equals' : 'contains' })} />
+      onChange={choice => onChange({ ...predicate, operator: choice === 'equals' ? 'equals' : 'contains' })} />
     <TextInput label={labels.expected} value={predicate.value} maxLength={MAX_WORKFLOW_PREDICATE_VALUE_LENGTH}
       onChange={event => onChange({ ...predicate, value: event.currentTarget.value })} description={labels.caseSensitive} />
   </>
@@ -156,16 +157,16 @@ function LinkForm({ graph, node, onConnect }: Pick<InspectorProps, 'graph' | 'on
       if (target) onConnect(node.id, target, branch)
     }}>
       <h3>{labels.link}</h3>
-      <NativeSelect
+      <FieldSelect
         label={labels.output}
         value={branch}
-        onChange={(event) => pickBranch(branches.find((candidate) => candidate === event.currentTarget.value))}
+        onChange={choice => pickBranch(branches.find((candidate) => candidate === choice))}
         data={branches.map((candidate) => ({ value: candidate, label: names[candidate] }))}
       />
-      <NativeSelect
+      <FieldSelect
         label={labels.nextNode}
         value={target}
-        onChange={(event) => setTarget(event.currentTarget.value)}
+        onChange={choice => setTarget(choice)}
         data={[
           { value: '', label: labels.chooseNode },
           ...targets.map((candidate) => ({ value: candidate.id, label: candidate.label || kinds[candidate.kind] })),
@@ -191,10 +192,10 @@ function InsertAgentForm({ revisions, onInsert }: {
       event.preventDefault()
       if (selected) onInsert(selected.id)
     }}>
-      <NativeSelect
+      <FieldSelect
         label={locale === 'ru' ? 'Версия агента для вставки' : 'Agent revision to insert'}
         value={selected?.id ?? ''}
-        onChange={event => setPicked(event.currentTarget.value)}
+        onChange={choice => setPicked(choice)}
         data={[
           { value: '', label: labels.chooseRevision },
           ...revisions.map(({ id, name, number }) => ({ value: id, label: `${name} · v${number}` })),
@@ -234,10 +235,10 @@ export function WorkflowInspector(props: InspectorProps) {
           <>
             <TextInput spellCheck={true} label={labels.nodeName} value={node.label} maxLength={70} onChange={(event) => props.onEditNode(node.id, { label: event.currentTarget.value })} />
             {node.kind === 'agent' && (
-              <NativeSelect
+              <FieldSelect
                 label={labels.revision}
                 value={node.agentRevisionId ?? ''}
-                onChange={(event) => props.onEditNode(node.id, { agentRevisionId: event.currentTarget.value || undefined })}
+                onChange={choice => props.onEditNode(node.id, { agentRevisionId: choice || undefined })}
                 data={[
                   { value: '', label: labels.chooseRevision },
                   ...props.revisions.map(({ id, name, number }) => ({ value: id, label: `${name} · v${number}` })),
@@ -258,9 +259,9 @@ export function WorkflowInspector(props: InspectorProps) {
                 onChange={event => props.onEditNode(node.id, { browser: event.currentTarget.checked ? true : undefined })} />}
             <Textarea spellCheck={true} label={labels.detail[node.kind]} value={node.detail} maxLength={3000} rows={3} onChange={(event) => props.onEditNode(node.id, { detail: event.currentTarget.value })} />
             {(node.kind === 'fanout' || node.kind === 'join') && <p className="wf-muted">{labels.parallelHint[node.kind]}</p>}
-            {node.kind === 'check' && <NativeSelect label={labels.checkType} value={node.executableCheck ? 'executable' : 'predicate'}
+            {node.kind === 'check' && <FieldSelect label={labels.checkType} value={node.executableCheck ? 'executable' : 'predicate'}
               data={[{ value: 'predicate', label: labels.dataCheck }, { value: 'executable', label: labels.executableCheck }]}
-              onChange={event => props.onEditNode(node.id, event.currentTarget.value === 'executable'
+              onChange={choice => props.onEditNode(node.id, choice === 'executable'
                 ? { predicate: undefined, executableCheck: { executable: '', args: [], timeoutMs: DEFAULT_WORKFLOW_CHECK_TIMEOUT_MS } }
                 : { executableCheck: undefined, predicate: { source: { type: 'run_input' }, operator: 'contains', value: '' } })} />}
             {node.kind === 'check' && node.executableCheck && <ExecutableCheckFields check={node.executableCheck}
@@ -268,11 +269,11 @@ export function WorkflowInspector(props: InspectorProps) {
             {(node.kind === 'condition' || node.kind === 'check' && !node.executableCheck) && <PredicateFields graph={graph} node={node} readOnly={props.readOnly}
               onChange={predicate => props.onEditNode(node.id, { predicate })} />}
             {node.kind === 'agent' && (
-              <NativeSelect
+              <FieldSelect
                 label={labels.format}
                 value={node.resultFormat ?? 'text'}
-                onChange={(event) => {
-                  const value = event.currentTarget.value
+                onChange={choice => {
+                  const value = choice
                   if (value === 'text' || value === 'json' || value === 'verdict') {
                     props.onEditNode(node.id, value === 'verdict' ? { resultFormat: value } :
                       { resultFormat: value, reviewPolicy: undefined, reviewRetry: undefined })
@@ -289,10 +290,10 @@ export function WorkflowInspector(props: InspectorProps) {
                 onChange={reviewRetry => props.onEditNode(node.id, reviewRetry
                   ? { reviewRetry, reviewPolicy: undefined } : { reviewRetry: undefined })} />
             </>}
-            {!singletonKinds.has(node.kind) && node.kind !== 'end' && <NativeSelect label={labels.visits} value={node.maxVisits?.toString() ?? ''}
+            {!singletonKinds.has(node.kind) && node.kind !== 'end' && <FieldSelect label={labels.visits} value={node.maxVisits?.toString() ?? ''}
               description={labels.visitsHint}
               data={[{ value: '', label: labels.noLimit }, ...Array.from({ length: MAX_WORKFLOW_NODE_VISITS }, (_, index) => String(index + 1))]}
-              onChange={event => props.onEditNode(node.id, { maxVisits: Number(event.currentTarget.value) || undefined })} />}
+              onChange={choice => props.onEditNode(node.id, { maxVisits: Number(choice) || undefined })} />}
             <LinkForm key={node.id} graph={graph} node={node} onConnect={props.onConnect} />
             {!!outgoing.length && !props.readOnly && <div className="wf-link-form">
               <h3>{locale === 'ru' ? 'Исходящие связи' : 'Outgoing connections'}</h3>
@@ -315,10 +316,10 @@ export function WorkflowInspector(props: InspectorProps) {
               <div><dt>{labels.from}</dt><dd>{graph.nodes.find((entry) => entry.id === edge.source)?.label || text.unnamed}</dd></div>
               <div><dt>{labels.output}</dt><dd>{text.branches[edge.branch]}</dd></div>
             </dl>
-            <NativeSelect
+            <FieldSelect
               label={labels.to}
               value={edge.target}
-              onChange={(event) => props.onRetarget(edge.id, event.currentTarget.value)}
+              onChange={choice => props.onRetarget(edge.id, choice)}
               data={graph.nodes.filter(entry => entry.kind !== 'start' && (entry.id !== edge.source || entry.maxVisits !== undefined))
                 .map((entry) => ({ value: entry.id, label: entry.label || text.kinds[entry.kind] }))}
             />

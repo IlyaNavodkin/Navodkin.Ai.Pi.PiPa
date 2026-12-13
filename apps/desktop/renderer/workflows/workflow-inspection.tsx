@@ -1,5 +1,7 @@
+import { Disclosure } from '../ui/surfaces'
+import { Dialog } from '../ui/dialog'
 import { useEffect, useState } from 'react'
-import { Button, Modal } from '@mantine/core'
+import { Button } from '@mantine/core'
 import type { WorkflowAttempt, WorkflowAttemptInput, WorkflowFileComparison } from '../../../../packages/contracts/workflow-run'
 import type { ProjectFileResult } from '../../../../packages/contracts/files'
 import { useInterfaceLocale } from '../locale-provider'
@@ -17,12 +19,11 @@ export function WorkflowMetrics({ attempts, observedAt, run = false }: { attempt
   const duration = elapsed === undefined ? '—' : elapsed < 1000 ? format(elapsed) + (ru ? ' мс' : ' ms')
     : elapsed < 60000 ? format(Math.floor(elapsed / 100) / 10) + (ru ? ' с' : ' s')
     : Math.floor(elapsed / 60000) + (ru ? ' мин ' : ' min ') + Math.floor(elapsed / 1000 % 60) + (ru ? ' с' : ' s')
-  return <details className="wf-metrics">
-    <summary>
+  return <Disclosure className="wf-metrics" label={<>
       {run ? (ru ? 'Сумма по агентам' : 'Agent totals') : (ru ? 'Время Pi' : 'Pi time')} · {duration}
       {live && (ru ? ' сейчас' : ' live')} · {ru ? 'Токены' : 'Tokens'} · {total === undefined ? '—' : format(total)}
       {(timed < count || measured < count) && (ru ? ' · неполные данные' : ' · partial data')}
-    </summary>
+    </>}>
     {measured > 0 && <div className="wf-token-parts">
       <span>{ru ? 'Ввод' : 'Input'} <b>{format(tokens.input)}</b></span>
       <span>{ru ? 'Вывод' : 'Output'} <b>{format(tokens.output)}</b></span>
@@ -33,7 +34,7 @@ export function WorkflowMetrics({ attempts, observedAt, run = false }: { attempt
       : `Timed attempts · ${timed} of ${count}. Pi token reports · ${measured} of ${count}.`}</p>
     {run && <p>{ru ? 'Время суммируется по всем попыткам, включая параллельные ветки и доработки. Паузы между шагами исключены.'
       : 'Time adds up all attempts, including parallel work and rework. Pauses between steps are excluded.'}</p>}
-  </details>
+  </Disclosure>
 }
 
 interface InspectProps {
@@ -72,8 +73,7 @@ export function WorkflowInspection({ runId, activationId, projectId, attempt, la
   return <>
     <Button className="button button-small" variant="default" onClick={() => setView('input')}>{inputTitle}</Button>
     {failed && <Button className="button button-small" variant="default" onClick={() => setView('files')}>{filesTitle}</Button>}
-    {view && <Modal opened centered size="lg" onClose={close} title={view === 'files' ? filesTitle : inputTitle}
-      closeButtonProps={{ 'aria-label': ru ? 'Закрыть' : 'Close' }}>
+    {view && <Dialog opened icon="log" wide onClose={close} title={view === 'files' ? filesTitle : inputTitle}>
       <div className="wf-inspection">
         <header><strong>{label}</strong> · {ru ? 'Попытка' : 'Attempt'} {attempt.number} · #{turnId.slice(0,8)}</header>
         {view === 'files' && fileReview !== 'available'
@@ -87,7 +87,7 @@ export function WorkflowInspection({ runId, activationId, projectId, attempt, la
           onClick={() => { setResult(undefined); refresh(n => n + 1) }}>{ru ? 'Обновить' : 'Refresh'}</Button>}
         {view === 'files' && <CurrentGit key={'git-' + generation} projectId={projectId} />}
       </div>
-    </Modal>}
+    </Dialog>}
   </>
 }
 
@@ -159,8 +159,7 @@ function FilePreview({ projectId, path }: { projectId: string; path: string }) {
 function CurrentGit({ projectId }: { projectId: string }) {
   const [expanded, setExpanded] = useState(false)
   const ru = useInterfaceLocale().locale === 'ru'
-  return <details onToggle={event => setExpanded(event.currentTarget.open)}>
-    <summary>{ru ? 'Текущие изменения Git во всём проекте' : 'Current Git changes across the project'}</summary>
+  return <Disclosure onToggle={event => setExpanded(event.currentTarget.open)} label={<>{ru ? 'Текущие изменения Git во всём проекте' : 'Current Git changes across the project'}</>}>
     {expanded && <ProjectDiffPane projectId={projectId} />}
-  </details>
+  </Disclosure>
 }

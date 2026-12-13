@@ -21,21 +21,9 @@
 .pp-dialog .mantine-Input-input:is(:focus,:focus-visible) {outline:0;border-color:color-mix(in srgb,var(--focus-border) 60%,transparent)}
 .pp-dialog .mantine-Input-input[data-error] {border-color:var(--mantine-color-error)}
 .pp-dialog .mantine-Input-input::placeholder,.pp-dialog .mantine-Input-section {color:var(--muted)}
-.pp-dialog select:disabled + .mantine-Input-section {display:none}
-.pp-dialog select.mantine-Input-input {text-overflow:ellipsis;padding-block:0;line-height:36px}
-@supports (appearance:base-select) {
-  .pp-dialog select.mantine-Input-input,.pp-dialog select::picker(select) {appearance:base-select}
-  .pp-dialog select.mantine-Input-input {display:flex;align-items:center;line-height:1.4}
-  .pp-dialog select::picker-icon {display:none}
-  .pp-dialog select::picker(select) {
-    background:var(--pipa-popover);color:var(--text);border:1px solid var(--pipa-popover-border);
-    border-radius:12px;padding:4px;box-shadow:var(--pp-shadow);margin-block:4px;
-    max-height:40vh;width:anchor-size(width);overflow:auto;
-  }
-  .pp-dialog option {padding:7px 10px;border-radius:8px;overflow-wrap:anywhere;font-size:13px}
-  .pp-dialog option:checked {background:var(--pp-tint);color:var(--pp-blue)}
-  .pp-dialog option:is(:hover,:focus-visible) {background:var(--pipa-row-hover);color:var(--text)}
-}
+.pp-dialog .mantine-Modal-body:not(:has(.pp-dialog-actions)) {padding-bottom:var(--dialog-space)}
+.pp-dialog .mantine-Modal-body > :is(.workflow-run-form,.wf-inspection) {gap:14px}
+.pp-dialog .mantine-Modal-body .wf-editor-actions {justify-content:flex-end;gap:8px}
 .pp-dialog-actions {
   position:sticky;bottom:0;z-index:2;display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap;
   padding:12px 0 var(--dialog-space);margin-top:-6px;background:var(--pipa-popover);

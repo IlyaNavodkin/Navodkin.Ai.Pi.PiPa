@@ -108,13 +108,13 @@ async function publishPredicates(page, id) {
   await openScreen(page, 'Схемы');
   await page.getByRole('heading', { name, exact: true }).waitFor();
   const check = await selectNode(page, checkLabel);
-  await check.source.selectOption({ label: `Ответ агента «${agentLabel}»` });
-  await check.operator.selectOption({ label: 'Содержит' });
+  await require('./choose-field.cjs')(check.source, { label: `Ответ агента «${agentLabel}»` });
+  await require('./choose-field.cjs')(check.operator, { label: 'Содержит' });
   await check.value.fill(match);
 
   const condition = await selectNode(page, conditionLabel);
-  await condition.source.selectOption({ label: 'Входные данные запуска' });
-  await condition.operator.selectOption({ label: 'Совпадает целиком' });
+  await require('./choose-field.cjs')(condition.source, { label: 'Входные данные запуска' });
+  await require('./choose-field.cjs')(condition.operator, { label: 'Совпадает целиком' });
   await condition.value.fill(acceptedInput);
   const first = await publish(page, id, 1);
   const predicate = { source: { type: 'agent_output', nodeId: 'agent' }, operator: 'contains', value: match };
@@ -133,8 +133,8 @@ async function publishPredicates(page, id) {
   await page.getByRole('button', { name: 'Открыть ревизию v1', exact: true }).click();
   await page.getByText('Опубликованная ревизия', { exact: true }).waitFor();
   const locked = await selectNode(page, checkLabel);
-  assert.equal(await locked.source.inputValue(), 'agent:agent');
-  assert.equal(await locked.operator.inputValue(), 'contains');
+  assert.equal(await locked.source.getAttribute('data-selected-value'), 'agent:agent');
+  assert.equal(await locked.operator.getAttribute('data-selected-value'), 'contains');
   assert.equal(await locked.value.inputValue(), match);
   for (const field of Object.values(locked)) assert.equal(await field.isDisabled(), true);
   return { first, second };
@@ -144,7 +144,7 @@ async function startRun(page, revision, input) {
   await openScreen(page, 'Запуски');
   await page.getByRole('button', { name: 'Новый запуск', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Новый запуск workflow' });
-  await dialog.getByRole('combobox', { name: 'Ревизия схемы', exact: true }).selectOption(revision.id);
+  await require('./choose-field.cjs')(dialog.getByRole('combobox', { name: 'Ревизия схемы', exact: true }), revision.id);
   await dialog.getByRole('textbox', { name: 'Входные данные запуска', exact: true }).fill(input);
   await dialog.getByRole('button', { name: 'Запустить схему', exact: true }).click();
 }
@@ -198,7 +198,7 @@ async function verifyLoop(page, fixture, projectId, baseRevision) {
   await openScreen(page, 'Схемы');
   await page.getByText(draft.name, { exact: true }).and(page.locator('.wf-library-entry strong')).click();
   await selectNode(page, agentLabel);
-  await page.getByRole('combobox', { name: 'Лимит посещений узла', exact: true }).selectOption('2');
+  await require('./choose-field.cjs')(page.getByRole('combobox', { name: 'Лимит посещений узла', exact: true }), '2');
   const revision = await publish(page, id, 1);
   assert.equal(revision.graph.nodes.find(node => node.id === 'agent').maxVisits, 2);
 

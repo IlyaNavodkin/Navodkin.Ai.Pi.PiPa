@@ -1,5 +1,7 @@
+import { Dialog } from './ui/dialog'
+import { FieldSelect } from './ui/field-select'
 import {Disclosure,DisclosureChevron} from './ui/surfaces'
-import { Button, Checkbox, Modal, NativeSelect, TextInput } from '@mantine/core'
+import { Button, Checkbox, TextInput } from '@mantine/core'
 import { useEffect, useRef, useState } from 'react'
 import type { ChatStorage, MemoryObject, MemoryPlan, MemoryResult, MemorySelection, StorageReport } from '../../../packages/contracts/chat-memory'
 import { useInterfaceLocale } from './locale-provider'
@@ -220,7 +222,7 @@ function Inventory({ report, initialId, open, preview }: {
         }}>{t('Все чаты', 'All chats')}</Button>}
       </div>
       <div className="cm-line">
-        <NativeSelect size="xs" aria-label={t('Сортировка чатов', 'Sort chats')} value={sort} onChange={e => setSort(e.currentTarget.value)}
+        <FieldSelect size="xs" aria-label={t('Сортировка чатов', 'Sort chats')} value={sort} onChange={setSort}
           data={[{ value: 'size', label: t('Сначала большие', 'Largest first') }, { value: 'recent', label: t('Сначала недавние', 'Recent first') }]} />
       </div>
       {scope === 'capture' && <p>{t('Выбраны только снимки. Чтобы увидеть все вложения, нажмите «Все чаты».',
@@ -289,8 +291,8 @@ function Confirmation({ dialog, report, busy, onCancel, onConfirm }: {
   const title = dialog.kind === 'vacuum' ? t('Уплотнить базу', 'Compact database') :
     dialog.kind === 'compact' ? t('Сжать контекст', 'Compact context') : t('Предпросмотр очистки', 'Cleanup preview')
   const allow = dialog.kind !== 'preview' || (dialog.plan.count > 0 && (!history || accepted))
-  return <Modal opened centered title={title} onClose={onCancel} size="lg" lockScroll={false}
-    closeOnClickOutside={false} closeOnEscape={!busy} withCloseButton={!busy}>
+  return <Dialog opened icon="trash" title={title} onClose={onCancel} wide lockScroll={false}
+    closeOnClickOutside={false} busy={busy}>
     <div className="cm-dialog">
       {dialog.kind === 'vacuum' && <>
         <strong>{t('Свободно внутри SQLite', 'Reusable space in SQLite')} · {bytes(report.reusableBytes)}</strong>
@@ -332,7 +334,7 @@ function Confirmation({ dialog, report, busy, onCancel, onConfirm }: {
         </Button>
       </div>
     </div>
-  </Modal>
+  </Dialog>
 }
 
 function Result({ value, before, after, vacuum }: { value: MemoryResult; before: StorageReport; after?: StorageReport; vacuum: boolean }) {

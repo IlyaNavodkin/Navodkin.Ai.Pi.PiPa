@@ -53,7 +53,7 @@ async function runWorkflow(app, page, revision, projectId) {
   await goto(page, 'Runs');
   await page.getByRole('button', { name: 'New run', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'New workflow run', exact: true });
-  await dialog.getByRole('combobox', { name: 'Workflow revision' }).selectOption({ label: `${name} · v1` });
+  await require('./choose-field.cjs')(dialog.getByRole('combobox', { name: 'Workflow revision' }),{ label: `${name} · v1` });
   await dialog.getByRole('textbox', { name: 'Run input', exact: true }).fill(input);
   await dialog.getByRole('button', { name: 'Run workflow', exact: true }).click();
   const progress = page.getByRole('region', { name: 'Run progress', exact: true });

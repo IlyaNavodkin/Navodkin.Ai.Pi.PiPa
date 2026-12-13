@@ -1,8 +1,10 @@
+import { Disclosure } from '../ui/surfaces'
+import { Dialog } from '../ui/dialog'
 import {useMemo,useRef,useState} from 'react'
 import {Icon} from '../ui/lucide'
 import {arrange,GraphHistory,optionalSources} from './workflow-plan'
 import { createPortal } from 'react-dom'
-import { Button, Modal } from '@mantine/core'
+import { Button } from '@mantine/core'
 import { useInterfaceLocale } from '../locale-provider'
 import { RevisionExport } from '../revision-export'
 import { WorkflowCanvas, type CanvasInstance, type GraphSelection } from './workflow-canvas'
@@ -284,27 +286,26 @@ function WorkflowEditor({ workflow, graph, recovery, onEdit, onSave, onOpenRevis
             {ru ? `Схема изменилась. Локальная копия основана на черновике №${recovery.baseVersion}. Сохранённый черновик №${workflow.draftVersion} «${workflow.draft.name}» содержит ${workflow.draft.nodes.length} шагов и ${workflow.draft.edges.length} связей.` :
               `Workflow changed. The local copy uses draft #${recovery.baseVersion}. Saved draft #${workflow.draftVersion} “${workflow.draft.name}” has ${workflow.draft.nodes.length} steps and ${workflow.draft.edges.length} connections.`}
           </p>}
-          {differences && <details>
-            <summary>{ru ? 'Сравнить версии' : 'Compare drafts'}</summary>
+          {differences && <Disclosure label={<>{ru ? 'Сравнить версии' : 'Compare drafts'}</>}>
             <p>{ru ? 'Локальная копия' : 'Local copy'} · {graph.name} · {labels.nodes} {graph.nodes.length} · {labels.edges} {graph.edges.length}</p>
             <p>{ru ? 'Шаги с отличиями' : 'Changed steps'} · {differences.steps.join(', ') || '—'}</p>
             <p>{ru ? 'Различий в связях' : 'Changed connections'} · {differences.links}</p>
-          </details>}
+          </Disclosure>}
           {conflict && <Button className="button button-small" variant="default" disabled={busy} onClick={() => void saveCopy()}>
             {ru ? 'Сохранить как новую схему' : 'Save as new workflow'}
           </Button>}
           <Button className="button button-small" variant="default" disabled={busy} onClick={() => confirmDiscard(true)}>
             {ru ? 'Отбросить правки' : 'Discard edits'}
           </Button>
-          {discard && <Modal opened centered title={ru ? 'Отбросить локальные правки?' : 'Discard local edits?'}
-            onClose={() => confirmDiscard(false)} closeButtonProps={{ 'aria-label': ru ? 'Закрыть' : 'Close' }}>
+          {discard && <Dialog opened icon="trash" title={ru ? 'Отбросить локальные правки?' : 'Discard local edits?'}
+            onClose={() => confirmDiscard(false)}>
             <p>{ru ? 'Откроется сохранённый черновик. Локальные правки этой схемы будут удалены.' :
               'The saved draft will open. Local edits for this workflow will be deleted.'}</p>
             <div className="wf-editor-actions">
               <Button variant="default" onClick={() => confirmDiscard(false)}>{ru ? 'Отмена' : 'Cancel'}</Button>
               <Button color="red" onClick={() => { confirmDiscard(false); recovery.onDiscard() }}>{ru ? 'Подтвердить сброс' : 'Confirm discard'}</Button>
             </div>
-          </Modal>}
+          </Dialog>}
         </div>}
         <div className="wf-planbar">
           <button type="button" onClick={()=>expand(!details)} aria-expanded={details}>

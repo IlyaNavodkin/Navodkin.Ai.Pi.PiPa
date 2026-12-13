@@ -1,6 +1,8 @@
+import { Disclosure } from '../ui/surfaces'
+import { Dialog } from '../ui/dialog'
 import './workflow-runs.css'
 import { useMemo, useRef, useState, type FormEvent } from 'react'
-import { Button, Modal, Radio, Textarea } from '@mantine/core'
+import { Button, Radio, Textarea } from '@mantine/core'
 import type { Project } from '../../../../packages/contracts'
 import { MAX_HUMAN_ANSWER_LENGTH, isHumanQuestionDecision, type HumanQuestion, type HumanQuestionDecision,
   type HumanQuestionsRequest } from '../../../../packages/contracts/human-questions'
@@ -16,7 +18,7 @@ function HumanQuestionContinuation({ question, onOpenChat, onChanged }: {
   question: HumanQuestion; onOpenChat: OpenChat; onChanged(): void
 }) {
   const { locale } = useInterfaceLocale()
-  const { questions: { continuation: labels }, close, cancel } = workflowRunMessages[locale]
+  const { questions: { continuation: labels }, cancel } = workflowRunMessages[locale]
   const [review, setReview] = useState<{ version: number; savedAnswer?: string }>()
   const [body, setBody] = useState('')
   const [busy, setBusy] = useState(false)
@@ -71,8 +73,8 @@ function HumanQuestionContinuation({ question, onOpenChat, onChanged }: {
       <Button className="button button-small" variant="default" onClick={() => open(destination)}>{labels.open}</Button> :
       <Button className="button button-small" variant="default"
         onClick={() => setReview({ version: question.version, savedAnswer })}>{error ? labels.verify : labels.start}</Button>)}
-    {review && <Modal opened title={labels.title} onClose={() => setReview(undefined)} centered lockScroll={false}
-      closeOnEscape={!busy} closeOnClickOutside={false} withCloseButton={!busy} closeButtonProps={{ 'aria-label': close }}>
+    {review && <Dialog opened icon="chat" title={labels.title} onClose={() => setReview(undefined)} lockScroll={false}
+      closeOnClickOutside={false} busy={busy}>
       <form className="workflow-run-form" onSubmit={submit}>
         {destination ? <p role="status">{labels.ready}</p> : <>
           <p>{review.savedAnswer === undefined ? labels.expired : labels.uncertain}</p>
@@ -94,7 +96,7 @@ function HumanQuestionContinuation({ question, onOpenChat, onChanged }: {
             </Button>}
         </div>
       </form>
-    </Modal>}
+    </Dialog>}
   </>
 }
 
@@ -188,10 +190,9 @@ export function HumanQuestionsPane({ projects, onOpenChat }: {
     {!inbox.error && pending?.length === 0 && <p>{labels.empty}</p>}
     {pending?.map(question => <HumanQuestionCard key={question.id} question={question}
       project={projects.find(project => project.id === question.projectId)} onOpenChat={onOpenChat} onChanged={inbox.refresh} />)}
-    {!!recoverable?.length && <details className="pipa-feed-detail">
-      <summary>{locale==='ru'?'Продолжить прерванный разговор':'Continue interrupted conversation'}</summary>
+    {!!recoverable?.length && <Disclosure className="pipa-feed-detail" label={<>{locale==='ru'?'Продолжить прерванный разговор':'Continue interrupted conversation'}</>}>
       {recoverable.map(question => <HumanQuestionCard key={question.id} question={question}
         project={projects.find(project => project.id === question.projectId)} onOpenChat={onOpenChat} onChanged={inbox.refresh} />)}
-    </details>}
+    </Disclosure>}
   </section>
 }

@@ -1,5 +1,6 @@
+import { Dialog } from '../ui/dialog'
 import { useRef, useState, type FormEvent } from 'react'
-import { Button, Modal, Textarea } from '@mantine/core'
+import { Button, Textarea } from '@mantine/core'
 import { MAX_WORKFLOW_REWORK_FEEDBACK_LENGTH, type WorkflowActivation } from '../../../../packages/contracts/workflow-run'
 import { useInterfaceLocale } from '../locale-provider'
 import { workflowRunMessages } from './workflow-run-messages'
@@ -8,7 +9,7 @@ export function WorkflowRework({ runId, step, turnId, version, onChanged }: {
   runId: string; step: WorkflowActivation; turnId: string; version: number; onChanged(): void
 }) {
   const { locale } = useInterfaceLocale()
-  const { rework: labels, close, cancel } = workflowRunMessages[locale]
+  const { rework: labels, cancel } = workflowRunMessages[locale]
   const [picked, setPicked] = useState<{ turnId: string; version: number }>()
   const [feedback, setFeedback] = useState('')
   const [busy, setBusy] = useState(false)
@@ -44,8 +45,8 @@ export function WorkflowRework({ runId, step, turnId, version, onChanged }: {
 
   return <>
     {step.canRework && <Button className="button button-small" variant="default" onClick={open}>{labels.open}</Button>}
-    {picked && <Modal opened title={labels.open} onClose={() => setPicked(undefined)} centered
-      withCloseButton={!busy} closeOnClickOutside={false} closeOnEscape={!busy} closeButtonProps={{ 'aria-label': close }}>
+    {picked && <Dialog opened icon="write" title={labels.open} onClose={() => setPicked(undefined)}
+      busy={busy} closeOnClickOutside={false}>
       <form className="workflow-run-form" onSubmit={event => { void submit(event) }}>
         <p>{labels.description(step.label)}</p>
         <p>{locale === 'ru'
@@ -60,6 +61,6 @@ export function WorkflowRework({ runId, step, turnId, version, onChanged }: {
           <Button className="button button-primary" type="submit" disabled={busy || !current || !feedback.trim()}>{labels.start}</Button>
         </div>
       </form>
-    </Modal>}
+    </Dialog>}
   </>
 }

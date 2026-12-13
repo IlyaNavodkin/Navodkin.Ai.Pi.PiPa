@@ -93,7 +93,7 @@ async function publish(page, executable, mode, { title = mode, editInUi = false 
     await page.getByRole('heading', { name, exact: true }).waitFor();
     await page.getByText(checkLabel, { exact: true }).and(page.locator('.react-flow__node .wf-step-caption strong')).click();
     const pane = page.getByRole('complementary', { name: 'Инспектор схемы', exact: true });
-    await pane.getByRole('combobox', { name: 'Вид проверки', exact: true }).selectOption({ label: 'Запустить программу' });
+    await require('./choose-field.cjs')(pane.getByRole('combobox', { name: 'Вид проверки', exact: true }), { label: 'Запустить программу' });
     await pane.getByLabel('Путь к программе (.exe)', { exact: true }).fill(executable);
     await pane.getByLabel('Тайм-аут, мс', { exact: true }).fill(String(executableCheck.timeoutMs));
     for (const [index, value] of executableCheck.args.entries()) {
@@ -120,7 +120,7 @@ async function startWithTrust(page, projectId, revision, beforeConfirm) {
   await screen(page, 'Запуски').click();
   await page.getByRole('button', { name: 'Новый запуск', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Новый запуск workflow' });
-  await dialog.getByRole('combobox', { name: 'Ревизия схемы', exact: true }).selectOption(revision.id);
+  await require('./choose-field.cjs')(dialog.getByRole('combobox', { name: 'Ревизия схемы', exact: true }), revision.id);
   await dialog.getByRole('textbox', { name: 'Входные данные запуска', exact: true }).fill(input);
   await dialog.getByRole('button', { name: 'Запустить схему', exact: true }).click();
   const review = dialog.getByRole('region', { name: 'Исполняемые проверки', exact: true });

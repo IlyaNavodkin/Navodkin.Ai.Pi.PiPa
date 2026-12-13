@@ -1,3 +1,4 @@
+import { FieldSelect } from './ui/field-select'
 import {CopyText} from './ui/copy-text'
 import {Disclosure} from './ui/surfaces'
 import {captureEnglish} from "../../../packages/contracts/capture-status"
@@ -91,16 +92,17 @@ export function Insights({screen,projects,connected}:{screen:View;projects:reado
   return <Surface kicker={usage?'Pi SDK · UTC':ru?'Локальный профиль':'Local profile'} title={text.sidebar.screens[screen]} busy={busy}
     action={<Refresh label={ru?'Обновить':'Refresh'} busy={busy||!connected} onClick={()=>{reset();update(i=>i+1)}}/>}>
     <div className="pp-toolbar">
-      <label className="pp-filter">{ru?'Проект':'Project'}
-        <select value={project} onChange={e=>{setProject(e.target.value);reset()}}><option value="">{ru?'Все проекты':'All projects'}</option>
-          {projects.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select></label>
-      {usage?<><label className="pp-filter">{ru?'Период':'Period'}<select value={days} onChange={e=>{setDays(Number(e.target.value) as UsageRequest['days']);reset()}}>
-        {[7,30,90,365].map(d=><option key={d} value={d}>{d} {ru?'дней':'days'}</option>)}</select></label>
+      <div className="pp-filter"><span>{ru?'Проект':'Project'}</span>
+        <FieldSelect aria-label={ru?'Проект':'Project'} value={project} onChange={id=>{setProject(id);reset()}}
+          data={[{value:'',label:ru?'Все проекты':'All projects'},...projects.map(p=>({value:p.id,label:p.title}))]}/></div>
+      {usage?<><div className="pp-filter pp-period"><span>{ru?'Период':'Period'}</span>
+        <FieldSelect aria-label={ru?'Период':'Period'} value={String(days)} onChange={d=>{setDays(Number(d) as UsageRequest['days']);reset()}}
+          data={[7,30,90,365].map(d=>({value:String(d),label:d+' '+(ru?'дней':'days')}))}/></div>
         <Segment<UsageRequest['interval']> label={ru?'Интервал':'Interval'} value={interval} onChange={setInterval}
           choices={[['day',ru?'По дням':'Days'],['week',ru?'По неделям':'Weeks']]}/>
-      </>:<label className="pp-filter">{ru?'Код':'Code'}<select value={code??''} onChange={e=>{setCode(isErrorCode(e.target.value)?e.target.value:undefined);reset()}}>
-        <option value="">{ru?'Все события':'All events'}</option>{codes.map(c=><option key={c} value={c}>{c} · {ru?errors[c][1]:faultEnglish[c]}</option>)}
-      </select></label>}
+      </>:<div className="pp-filter"><span>{ru?'Код':'Code'}</span>
+        <FieldSelect aria-label={ru?'Код':'Code'} value={code??''} onChange={v=>{setCode(isErrorCode(v)?v:undefined);reset()}}
+          data={[{value:'',label:ru?'Все события':'All events'},...codes.map(c=>({value:c,label:c+' · '+(ru?errors[c][1]:faultEnglish[c])}))]}/></div>}
     </div>
     {busy?<p role="status">{ru?'Читаю локальные данные…':'Reading local data…'}</p>:(!connected||state?.error)&&<p role="alert">
       {ru?'Данные недоступны. Проверьте состояние ядра и обновите.':'Data unavailable. Check Core and refresh.'}</p>}

@@ -202,9 +202,15 @@
 .wf-outgoing .mantine-Button-label { white-space: normal; overflow-wrap: anywhere; }
 .wf-inspector h3 { font-size: .82rem; font-weight: 650; }
 .wf-inspector :is(label, dt) { color: var(--text); font-size: .78rem; }
-.wf-inspector :is(input, textarea, select) { border-color: var(--border); background: var(--surface); color: var(--text); font-size: .82rem; }
+.wf-inspector :is(input, textarea) { border-radius:9px; border-color:transparent; background:var(--pp-fill); color: var(--text); font-size: .82rem; }
 .wf-inspector :is(input, textarea, select):focus { border-color: var(--accent); }
-.wf-inspector :is(.mantine-NativeSelect-description, .mantine-NativeSelect-section) { color: var(--muted); }
+.wf-inspector :is(.mantine-InputWrapper-description,.mantine-Checkbox-description,.mantine-Input-section) {color:var(--muted);line-height:1.45}
+.wf-inspector .mantine-InputWrapper-label {margin-bottom:5px;font-weight:600}
+.wf-inspector-fields {gap:16px;padding:16px}
+.wf-inspector .wf-outgoing {justify-content:flex-start;background:var(--pp-fill);border:0;border-radius:8px;padding:8px 10px}
+.wf-inspector .wf-outgoing:hover {background:var(--pipa-row-hover)}
+.wf-inspector .wf-palette-button {border-color:transparent;background:var(--pp-fill);border-radius:8px}
+.wf-inspector .wf-palette-button:enabled:hover {background:var(--pipa-row-hover)}
 .wf-inspector-action { justify-self: start; }
 .wf-inspector .wf-danger { color: var(--error); }
 .wf-link-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: .375rem; padding-top: .5rem; border-top: 1px solid var(--border); }

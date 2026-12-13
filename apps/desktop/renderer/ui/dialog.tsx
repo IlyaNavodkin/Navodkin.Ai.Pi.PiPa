@@ -1,10 +1,10 @@
-import { Modal, NativeSelect, type ModalProps, type NativeSelectProps } from '@mantine/core'
+import { Modal, type ModalProps } from '@mantine/core'
 import type { ComponentProps, ReactNode } from 'react'
 import { useInterfaceLocale } from '../locale-provider'
 import { Icon } from './lucide'
 import './dialog.css'
 
-type DialogProps = Pick<ModalProps, 'opened' | 'onClose' | 'children' | 'returnFocus' | 'onExitTransitionEnd' | 'closeOnClickOutside'> & {
+type DialogProps = Pick<ModalProps, 'opened' | 'onClose' | 'children' | 'lockScroll' | 'returnFocus' | 'onExitTransitionEnd' | 'closeOnClickOutside'> & {
   title: string
   icon: ComponentProps<typeof Icon>['name']
   busy?: boolean
@@ -20,9 +20,7 @@ export function Dialog({ title, icon, wide, busy, closeOnClickOutside = true, ..
     title={<><span className="pp-dialog-icon"><Icon name={icon} size={17} /></span>{title}</>} />
 }
 
-export function DialogSelect(props: NativeSelectProps) {
-  return <NativeSelect {...props} rightSection={<Icon name="chevron-down" size={15} />} />
-}
+export { FieldSelect as DialogSelect } from './field-select'
 
 export function DialogActions({ children }: { children: ReactNode }) {
   return <div className="pp-dialog-actions">{children}</div>

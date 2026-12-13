@@ -1,4 +1,6 @@
-import { NativeSelect, TextInput } from '@mantine/core'
+import { Disclosure } from '../ui/surfaces'
+import { FieldSelect } from '../ui/field-select'
+import { TextInput } from '@mantine/core'
 import { useState } from 'react'
 import { isProjectFileSegment, isProjectPathShape } from '../../../../packages/contracts/files'
 import type { WorkflowRun } from '../../../../packages/contracts/workflow-run'
@@ -24,16 +26,12 @@ export function WorkflowArtifacts({ run }: { run: WorkflowRun }) {
   const step = steps.find(item => item.id === stepId)
   const segments = path.split(/[\\/]/)
   const valid = isProjectPathShape(segments) && segments.every(isProjectFileSegment)
-  return <details onToggle={event => setOpened(event.currentTarget.open)}>
-    <summary>{text.title}</summary>
+  return <Disclosure onToggle={event => setOpened(event.currentTarget.open)} label={<>{text.title}</>}>
     {opened && <>
       {steps.length > 0 && <div className="workflow-run-form">
-        <NativeSelect label={text.step} value={stepId} onChange={event => setStepId(event.currentTarget.value)}>
-          <option value="">{text.choose}</option>
-          {steps.map(item => <option key={item.id} value={item.id}>
-            {item.label}{item.visitNumber && item.visitNumber > 1 ? ` · ${item.visitNumber}` : ''}
-          </option>)}
-        </NativeSelect>
+        <FieldSelect label={text.step} value={stepId} onChange={setStepId}
+          data={[{value:'',label:text.choose},...steps.map(item=>({value:item.id,
+            label:item.label+(item.visitNumber && item.visitNumber>1?' · '+item.visitNumber:'')}))]}/>
         {step && <TextInput label={text.file} value={path} maxLength={1024} error={path && !valid ? text.invalid : undefined}
           onChange={event => setPath(event.currentTarget.value)} />}
         {step && valid && <ProjectArtifactCapture key={JSON.stringify([step.id, step.turnId, segments])}
@@ -43,5 +41,5 @@ export function WorkflowArtifacts({ run }: { run: WorkflowRun }) {
       </div>}
       <ArtifactHistoryPane projectId={run.projectId} runId={run.id} refresh={refresh} />
     </>}
-  </details>
+  </Disclosure>
 }

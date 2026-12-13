@@ -72,7 +72,7 @@ async function startRun(page, revision, text) {
   await openScreen(page, 'Запуски');
   await page.getByRole('button', { name: 'Новый запуск', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Новый запуск workflow' });
-  await dialog.getByRole('combobox', { name: 'Ревизия схемы', exact: true }).selectOption(revision.id);
+  await require('./choose-field.cjs')(dialog.getByRole('combobox', { name: 'Ревизия схемы', exact: true }), revision.id);
   await dialog.getByRole('textbox', { name: 'Входные данные запуска', exact: true }).fill(text);
   await dialog.getByRole('button', { name: 'Запустить схему', exact: true }).click();
 }

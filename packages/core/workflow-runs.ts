@@ -1170,9 +1170,19 @@ export class WorkflowRuns {
     }
     if (node.reviewRetry) {
       const validation = validateWorkflowAgentResult('verdict', text);
+      if (node.reviewRetry.shared && validation.ok && validation.result?.format === 'verdict' && validation.result.value.verdict === 'BLOCK') {
+        this.activationState(activationId,'failed',REVIEW_BLOCK);
+        this.runState(runId,'failed',null,REVIEW_BLOCK);
+        return;
+      }
       if (validation.ok && validation.result?.format === 'verdict' && validation.result.value.verdict === 'FAIL') {
-        const round = this.reviewProgress(runId, graph).get(node.id)?.round ?? 1;
+        const round = this.reviewRound(runId, node.reviewRetry, this.reviewProgress(runId, graph).get(node.id));
         if (round < node.reviewRetry.maxAttempts) target = node.reviewRetry.reworkNodeId;
+        else if (node.reviewRetry.shared) {
+          this.activationState(activationId, 'succeeded');
+          this.runState(runId, 'failed', null, 'Лимит попыток исчерпан');
+          return;
+        }
       }
     }
     this.activationState(activationId, 'succeeded');
@@ -1308,6 +1318,14 @@ export class WorkflowRuns {
       .get(runId, nodeId ?? null, nodeId ?? null) as AcceptedAgentOutput | undefined;
   }
 
+  private reviewRound(runId: string, policy: NonNullable<WorkflowNode['reviewRetry']>, progress?: ReviewProgress) {
+    if (!policy.shared) return progress?.round ?? 1;
+    // Technical retries reuse an activation. Only a new visit creates a new draft.
+    const row = this.db.prepare(`SELECT count(*) AS visits FROM workflow_activations
+      WHERE run_id = ? AND node_id = ? AND superseded_by_rework_id IS NULL`).get(runId, policy.reworkNodeId) as {visits:number};
+    return Math.max(1, row.visits);
+  }
+
   private reviewProgress(runId: string, graph: WorkflowGraph): Map<string, ReviewProgress> {
     const policies = new Map(graph.nodes.flatMap(node => node.reviewRetry ? [[node.id, node.reviewRetry]] as const : []));
     const activations = this.db.prepare(`SELECT node_id AS nodeId, status FROM workflow_activations
@@ -1326,6 +1344,13 @@ export class WorkflowRuns {
 
   private stepContext(runId: string, graph: WorkflowGraph, node: WorkflowNode) {
     const review = this.reviewContext(runId, graph, node);
+    if (review?.reviewContext.review && node.previousAgentOutput &&
+      graph.nodes.some(n => n.reviewRetry?.shared && n.reviewRetry.reworkNodeId === node.id)) {
+      const incoming = graph.edges.find(e => e.target === node.id);
+      const previousOutput = incoming && this.latestAgentOutput(runId, incoming.source);
+      if (!previousOutput) throw new RequestError('Нет исходных материалов для доработки.');
+      return { ...review, previousOutput };
+    }
     if (review || !node.previousAgentOutput) return review ?? {};
     // Every incoming edge must start at an agent. The latest accepted visit
     // follows the executed branch and includes any human correction.
@@ -1360,7 +1385,7 @@ export class WorkflowRuns {
     const review = returning ? this.latestAgentOutput(runId, route.reviewerId) : undefined;
     const sources: SourceRef[] = [{ kind: 'draft', turnId: draft.turnId }];
     if (review) sources.push({ kind: 'review', turnId: review.turnId });
-    return { sources, reviewContext: { round: progress.get(ownReview.reviewerId)?.round ?? 1,
+    return { sources, reviewContext: { round: this.reviewRound(runId, ownReview.policy, progress.get(ownReview.reviewerId)),
       maxAttempts: ownReview.policy.maxAttempts, draft: draft.text, ...(review ? { review: review.text } : {}) } };
   }
 

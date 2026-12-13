@@ -18,6 +18,7 @@ export interface WorkflowExecutableCheck {
 }
 
 export interface WorkflowReviewRetry {
+  shared?: true;
   maxAttempts: number;
   reworkNodeId: string;
 }
@@ -149,7 +150,7 @@ export function isWorkflowExecutablePath(path: string): boolean {
 }
 
 function isWorkflowReviewRetry(value: unknown): value is WorkflowReviewRetry {
-  return record(value) && Object.keys(value).length === 2 && Object.hasOwn(value, 'maxAttempts') && Object.hasOwn(value, 'reworkNodeId') &&
+  return record(value) && Object.keys(value).length === (value.shared === true ? 3 : 2) && Object.hasOwn(value, 'maxAttempts') && Object.hasOwn(value, 'reworkNodeId') &&
     typeof value.maxAttempts === 'number' && Number.isInteger(value.maxAttempts) && value.maxAttempts >= 2 &&
     value.maxAttempts <= MAX_WORKFLOW_NODE_VISITS && text(value.reworkNodeId, 128, true);
 }
@@ -342,7 +343,9 @@ export function validateWorkflowGraph(graph: WorkflowGraph, agentRevisionIds: Re
     if (node.reviewRetry) {
       const { maxAttempts, reworkNodeId } = node.reviewRetry;
       const path = workflowReviewPath(graph, node.id, reworkNodeId);
-      if (!path.length || path.some(step => (step.maxVisits ?? MAX_WORKFLOW_NODE_VISITS) < maxAttempts)) {
+      if ((node.reviewRetry.shared && graph.nodes.some(other => other.reviewRetry?.shared &&
+        other.reviewRetry.reworkNodeId === reworkNodeId && other.reviewRetry.maxAttempts !== maxAttempts)) ||
+        !path.length || path.some(step => (step.maxVisits ?? MAX_WORKFLOW_NODE_VISITS) < maxAttempts)) {
         issues.push({ code: 'invalid_review_retry', nodeId: node.id });
       }
     }

@@ -66,3 +66,14 @@ test('real workspace extension adds only pi_pa and intersects revision grants wi
     assert.deepEqual(unconfigured.systemPromptOptions.sections,stock);
   } finally {if(old===undefined)delete process.env[WORKSPACE_CONTEXT_ENV];else process.env[WORKSPACE_CONTEXT_ENV]=old;}
 });
+
+test('only active Work chat tools advertise workflow design within the shared context budget',()=>{
+  const tools=[...onlyLocal,'workflow_catalog','workflow_propose',...Array.from({length:32},(_,i)=>alias(i))];
+  const input={tools,scope:'chat',mode:'work',diagnostics:['BRW-303','PI-102','PI-101','BRW-309']} as const;
+  const section=buildPiPaContext(input);
+  assert.match(section,/workflow_catalog then workflow_propose/);
+  assert.ok(bytes(section)<=1024);
+  for(const scope of ['workflow','subagent'] as const)assert.doesNotMatch(buildPiPaContext({...input,scope}),/workflow_propose/);
+  assert.doesNotMatch(buildPiPaContext({...input,mode:'ask'}),/workflow_propose/);
+  assert.doesNotMatch(buildPiPaContext({...input,tools:['workflow_catalog']}),/workflow_catalog/);
+});

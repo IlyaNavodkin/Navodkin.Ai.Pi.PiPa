@@ -39,6 +39,7 @@ export type PiSessionOptions = ConnectionOptions & {
   mcp?: McpConnectionOptions;
   subagent?: SubagentConnectionOptions;
   configuration?: PiSessionConfiguration;
+  onWorkflow?: (name:string,callId:string,args:unknown)=>unknown;
   onHumanQuestion?: (pending: PiHumanQuestion) => void;
 };
 type ModelIdentity = { provider: string; modelId: string };
@@ -142,7 +143,7 @@ export async function preparePiSession(options: PiSessionOptions) {
     }),
   } : undefined;
   const tools = capabilities.filter(tool => tool !== BROWSER_TOOL_CAPABILITY && tool !== BROWSER_INPUT_CAPABILITY && tool !== BROWSER_NAVIGATION_CAPABILITY &&
-    tool !== ASK_HUMAN_CAPABILITY && tool !== SUBAGENT_CAPABILITY);
+    tool !== ASK_HUMAN_CAPABILITY && tool !== SUBAGENT_CAPABILITY && tool !== "workflow_design");
   if (tools.some((tool) => !permittedTools.has(tool))) {
     throw new PiConfigurationError("Ревизия агента содержит неподдерживаемые инструменты Pi.");
   }
@@ -182,6 +183,8 @@ export async function preparePiSession(options: PiSessionOptions) {
   if (agentWantsHumanQuestions && !onHumanQuestion) {
     throw new PiConfigurationError("Для ревизии агента не настроены вопросы пользователю в этом чате.");
   }
+  const onWorkflow = !ask && (options.scope ?? "chat") === "chat" ? options.onWorkflow : undefined;
+  if (onWorkflow) tools.push("workflow_catalog", "workflow_propose");
   if (onHumanQuestion) tools.push(ASK_HUMAN_CAPABILITY);
   if (thinking !== undefined && !permittedThinking.has(thinking)) {
     throw new PiConfigurationError("Указанный уровень thinking не поддерживается.");
@@ -212,7 +215,7 @@ export async function preparePiSession(options: PiSessionOptions) {
     if (allowsBrowserInput) privateEnv[browserEnvironment.input] = "1";
   }
   return { cwd, sessionDir, sessionFile, model, thinking, tools, projectTools, skills, skillNames, extensionPaths, privateEnv, inspection,
-    instructions: agent?.instructions ?? "", onHumanQuestion };
+    instructions: agent?.instructions ?? "", onHumanQuestion, onWorkflow };
 }
 
 export function piChildEnvironment(privateEnv: Record<string, string> = {}): NodeJS.ProcessEnv {

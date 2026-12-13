@@ -35,6 +35,7 @@ export interface WorkerSessionOptions extends WorkerOpenOptions {
   execArgv?: string[];
   env?: NodeJS.ProcessEnv;
   signal?: AbortSignal;
+  onWorkflow?: (name:string,callId:string,args:unknown)=>unknown;
   onHumanQuestion?: (pending:PiHumanQuestion)=>void;
   onUiRequest?: (request: {
     requestId: string; method: string; payload: Record<string, unknown>; expectsResponse: boolean;
@@ -52,6 +53,7 @@ export class PiWorkerSession implements PiSession {
   private active?: ActiveTurn;
   private closing?: Promise<void>;
   private failure?: Error;
+  private onWorkflow?: WorkerSessionOptions["onWorkflow"];
   private onHumanQuestion?: WorkerSessionOptions["onHumanQuestion"];
   private onUiRequest?: WorkerSessionOptions["onUiRequest"];
 
@@ -89,9 +91,9 @@ export class PiWorkerSession implements PiSession {
   }
 
   static async open(options: WorkerSessionOptions): Promise<WorkerOpened> {
-    const {workerPath,execArgv,env,signal,onUiRequest,onHumanQuestion,...open}=options;
+    const {workerPath,execArgv,env,signal,onUiRequest,onHumanQuestion,onWorkflow,...open}=options;
     const session=this.launch(options);
-    session.onUiRequest=onUiRequest;session.onHumanQuestion=onHumanQuestion;
+    session.onWorkflow=onWorkflow;session.onUiRequest=onUiRequest;session.onHumanQuestion=onHumanQuestion;
     try {
       const opened=await session.data<{state:WorkerState;capabilities:WorkerCapabilitiesHandshake}>({type:"open",options:{...open,version:WORKER_PROTOCOL_VERSION}});
       if (!opened?.state || opened.capabilities?.protocolVersion !== WORKER_PROTOCOL_VERSION) throw new Error("SDK worker handshake rejected.");
@@ -136,6 +138,14 @@ export class PiWorkerSession implements PiSession {
         if(active.input?.id===event.id&&["delivered","not_delivered","unknown"].includes(event.outcome))active.input.done.resolve(event.outcome);return;
       case "settled": active.ready=false;return;
       case "human_tool": this.observeHumanTool(active,event);return;
+      case "workflow_request": {
+        let result="Workflow tools unavailable";
+        try {
+          if(this.onWorkflow) result=JSON.stringify(this.onWorkflow(event.name,event.callId,event.args));
+        } catch { result="Outcome unknown. Check workflow_catalog before retrying."; }
+        void this.data({type:"workflow_response",requestId:event.requestId,result}).catch(()=>{});
+        return;
+      }
       case "ui_request":
         this.onUiRequest?.(event);
         if(this.onHumanQuestion&&event.method==="input"&&event.expectsResponse)this.observeHumanDialog(active,event);
@@ -252,9 +262,9 @@ export class PiWorkerSession implements PiSession {
   verifyCapabilities(projectTools:readonly string[],skills:readonly string[]):Promise<WorkerCapabilities>{return this.data({type:"verify_capabilities",projectTools,skills});}
   async getAvailableModels():Promise<WorkerModel[]>{return(await this.data<{models:WorkerModel[]}>({type:"get_available_models"})).models;}
   configure(revision:number,config:WorkerConfiguration):Promise<WorkerConfigureResult>{return this.data({type:"configure",revision,config});}
-  async rebind(options:WorkerOpenOptions,onHumanQuestion?:WorkerSessionOptions["onHumanQuestion"]):Promise<WorkerState>{
+  async rebind(options:WorkerOpenOptions,onHumanQuestion?:WorkerSessionOptions["onHumanQuestion"],onWorkflow?:WorkerSessionOptions["onWorkflow"]):Promise<WorkerState>{
     if(this.active||this.closing)throw Error("SDK-worker has no idle session.");
-    const {state}=await this.data<{state:WorkerState}>({type:"rebind",options});this.onHumanQuestion=onHumanQuestion;return state;
+    const {state}=await this.data<{state:WorkerState}>({type:"rebind",options});this.onWorkflow=onWorkflow;this.onHumanQuestion=onHumanQuestion;return state;
   }
   prepareRewind(sourceFile:string,targetDir:string,turnId:string):Promise<{file?:string;empty?:true}>{return this.data({type:"rewind",sourceFile,targetDir,turnId});}
   async forkTranscript(sourceFile:string,targetDir:string):Promise<string>{return(await this.data<{file:string}>({type:"fork",sourceFile,targetDir})).file;}

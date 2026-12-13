@@ -23,6 +23,7 @@ const windows = process.platform === 'win32';
 const ordinaryAsk = windows ? ['ask_human', ...readOnly] : readOnly;
 function assertOrdinaryWork(options: Options) {
   assert.equal(options.mode, 'work');
+  assert.equal(typeof options.onWorkflow, 'function');
   assert.deepEqual(options.agent?.piTools, windows
     ? ['read', 'grep', 'find', 'ls', 'edit', 'write', 'powershell', 'ask_human', 'subagent']
     : undefined);
@@ -88,6 +89,7 @@ test('an ordinary Work session must close before Ask is committed; no racing inp
     await assert.rejects(send(core,chat.id,'/skill:not-selected'));
     await send(core,chat.id,'second');await idle(core);assert.deepEqual([...opened[1].agent!.piTools].sort(),ordinaryAsk);
     assert.equal(Boolean(opened[1].onHumanQuestion), windows);
+    assert.equal(opened[1].onWorkflow,undefined);
     assertNoLeases(opened[1]);assert.deepEqual(closed,[0]);assert.deepEqual(prompts,[0,1]);
     await core.handle(mode(chat.id,1,'work'));await send(core,chat.id,'third');await idle(core);
     assertOrdinaryWork(opened[2]);assert.deepEqual(closed,[0,1]);assert.deepEqual(prompts,[0,1,2]);
@@ -103,6 +105,7 @@ test('a pinned writable revision remains intact and Ask only passes its pre-exis
     const chat=await ordinary(core,root,published.revisions[0].id);await core.handle(mode(chat.id,0,'ask'));await send(core,chat.id,'review');await idle(core);
     assert.deepEqual(opened[0].agent?.piTools,['read']);assertNoLeases(opened[0]);
     await core.handle(mode(chat.id,1,'work'));await send(core,chat.id,'work');await idle(core);
+    assert.equal(opened[1].onWorkflow,undefined);
     assert.deepEqual(opened[1].agent,base);assert.equal((await snap(core,chat.id)).conversations[0].agentRevisionId,published.revisions[0].id);
   } finally { await core.close(); }
 });
@@ -175,3 +178,31 @@ test('the actual session dispatch issues no browser or delegation lease for an A
     assert.equal(authorizations,0);assertNoLeases(opened[0]);assert.deepEqual([...(opened[0].agent?.piTools??[])].sort(),['ask_human','read']);assert.equal(typeof opened[0].onHumanQuestion,'function');
   } finally {await core.close();}
 });
+
+test('only a pinned workflow designer in active Work may propose, even after switching modes',async t=>{
+  const {dir,root}=await profile(t)
+  const opened:Options[]=[]
+  const core=new Core(dir,async options=>{
+    opened.push(options)
+    return {async prompt(){
+      if(options.onWorkflow){
+        const result=options.onWorkflow('workflow_catalog','catalog',{}) as {agents:unknown[]}
+        assert.ok(Array.isArray(result.agents))
+      }
+      return {status:'succeeded'}
+    },async abort(){},async close(){}}
+  },()=>{})
+  try{
+    await core.handle({type:'agent.save',id:'designer',expectedVersion:0,settings:{...base,piTools:['workflow_design']}})
+    const published=await core.handle({type:'agent.publish',id:'designer',expectedVersion:1}) as AgentDefinition
+    const chat=await ordinary(core,root,published.revisions[0].id)
+    await send(core,chat.id,'work');await idle(core)
+    assert.ok(opened[0].onWorkflow)
+    assert.throws(()=>opened[0].onWorkflow!('workflow_catalog','late',{}))
+    await core.handle(mode(chat.id,0,'ask'));await send(core,chat.id,'ask');await idle(core)
+    assert.equal(opened[1].onWorkflow,undefined)
+    assert.deepEqual(opened[1].agent?.piTools,[])
+    await core.handle(mode(chat.id,1,'work'));await send(core,chat.id,'work again');await idle(core)
+    assert.ok(opened[2].onWorkflow)
+  }finally{await core.close()}
+})

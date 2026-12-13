@@ -42,6 +42,7 @@ export type WorkerCommandBody =
   | { type: "abort" }
   | { type: "compact" }
   | { type: "configure"; revision: number; config: WorkerConfiguration }
+  | { type: "workflow_response"; requestId:string; result:string }
   | { type: "ui_response"; requestId: string; status: WorkerUiStatus; value?: string; expectResponse?: boolean }
   | { type: "get_state" }
   | { type: "verify_capabilities"; projectTools: readonly string[]; skills: readonly string[] }
@@ -72,6 +73,7 @@ export type WorkerEvent =
   | { type: "input_state"; ready: boolean }
   | { type: "input_outcome"; id: string; outcome: "delivered" | "not_delivered" | "unknown" }
   | { type: "human_tool"; phase: "start" | "end"; callId: string; question?: string; choices?: string[]; outcome?: string; isError?: boolean }
+  | { type: "workflow_request"; requestId:string; name:string; callId:string; args:unknown }
   | { type: "ui_request"; requestId: string; method: string; payload: Record<string, unknown>; expectsResponse: boolean }
   | { type: "ui_closed"; requestId: string; status: WorkerUiStatus }
   | { type: "activity"; activity: PiActivity }

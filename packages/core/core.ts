@@ -76,7 +76,7 @@ const MAX_SUBAGENT_OUTPUT_BYTES = 8 * 1024;
 const WORKTREE_PREVIEW_MS = 5 * 60_000;
 const MAX_WORKTREE_PREVIEWS = 32;
 const BACKUP_READS: ReadonlySet<CoreRequest['type']> = new Set([
-  'usage.report','logs.read','snapshot','chat.history.page','chat.history.search', 'workspace.shelf.list', 'workspace.diagnostics', 'agent.list', 'mcp.list', 'skill.list', 'skill.preview', 'chat.group.list', 'workflow.list', 'workflow.revision.get', 'workflow.run.list', 'workflow.run.get', 'workflow.attempt.input', 'workflow.attempt.files', 'workflow.approval.list',
+  'usage.report','logs.read','snapshot','chat.history.page','chat.history.search', 'workspace.shelf.list', 'workspace.diagnostics', 'agent.list', 'mcp.list', 'skill.list', 'skill.preview', 'chat.group.list', 'workflow.proposal.list', 'workflow.list', 'workflow.revision.get', 'workflow.run.list', 'workflow.run.get', 'workflow.attempt.input', 'workflow.attempt.files', 'workflow.approval.list',
   'workflow.comments.list', 'workflow.check.output', 'recovery.list', 'human.questions.list',
   'project.files.list', 'project.files.read', 'project.files.media', 'project.files.suggest', 'project.diff.read', 'project.worktree.list',
   'artifact.list', 'artifact.read',
@@ -446,6 +446,11 @@ export class Core {
         return this.store.saveAgent(request.id, request.expectedVersion, this.agentSettings(request.settings));
       case 'agent.publish':
         return this.publishAgentRevision(request.id, request.expectedVersion);
+      case 'workflow.proposal.list':
+        return { proposals: this.store.proposals.list(request.conversationId) };
+      case 'workflow.proposal.edit':
+      case 'workflow.proposal.save':
+        return { proposals: [this.store.proposals.apply(request)] };
       case 'workflow.list':
         return { workflows: this.store.listWorkflows() };
       case 'workflow.example.list': {
@@ -737,7 +742,7 @@ export class Core {
       throw new RequestError('Неподдерживаемый уровень мышления Pi.');
     }
     const supportedTools = [...AGENT_PI_TOOLS, ...AGENT_PROJECT_TOOLS, BROWSER_TOOL_CAPABILITY, BROWSER_INPUT_CAPABILITY,
-      ASK_HUMAN_CAPABILITY, SUBAGENT_CAPABILITY];
+      ASK_HUMAN_CAPABILITY, SUBAGENT_CAPABILITY, 'workflow_design'];
     if (piTools.some(tool => tool !== BROWSER_NAVIGATION_CAPABILITY && !supportedTools.some(supported => supported === tool))) {
       throw new RequestError('Доступные инструменты перечислены в рабочем каталоге агента.');
     }
@@ -1715,6 +1720,14 @@ export class Core {
           !run.turn.operation && !run.settled && !run.abortRequested && boundSession && run.session === boundSession &&
           this.store.conversation(conversationId).mode === 'work') return run;
     };
+    if (mode === 'work' && !managedChild && !conversation.managedWorkflowRunId &&
+      (!storedAgent || storedAgent.piTools.includes('workflow_design'))) {
+      options.onWorkflow = (name, callId, args) => {
+        const run = activeTurn();
+        if (!run) throw new RequestError('Нет активного хода Work.');
+        return this.store.proposals.invoke({projectId:project.id,conversationId,turnId:run.turn.id},name,callId,args);
+      };
+    }
     let releasing: Promise<void> | undefined;
     const release = () => releasing ??= (async () => {
       browserLease?.release(); mcpLease?.release(); subagentLease?.release();

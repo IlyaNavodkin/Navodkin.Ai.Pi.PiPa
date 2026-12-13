@@ -1,3 +1,4 @@
+import {workflowResponse,workflowTools} from './workflow-tools.js';
 import { isHumanChoices } from "../../contracts/human-questions.js";
 import { FileTurnCoverage } from '../../pi-adapter/src/rewind-evidence.js';
 import { isRewindId, TURN_BOUNDARY } from '../../contracts/chat-rewind.js';
@@ -196,6 +197,7 @@ async function openSession(options:WorkerOpenOptions):Promise<Session>{
     ?SessionManager.open(options.sessionFile,options.sessionDir):SessionManager.create(options.cwd,options.sessionDir);
   const {session,modelFallbackMessage}=await createAgentSession({cwd:options.cwd,agentDir:options.agentDir,
     resourceLoader,settingsManager,sessionManager,tools:[...options.tools],
+    ...(!inspectionTools && options.tools.includes("workflow_propose") ? { customTools: await workflowTools(send) } : {}),
     ...(inspectionTools ? { customTools: inspectionTools, excludeTools: ["mcp__*","codemode","tool_search"] } : {})});
   try{
     if(modelFallbackMessage&&!options.model)throw Error("Pi could not restore the transcript model.");
@@ -256,7 +258,7 @@ async function main():Promise<void>{
   let configurationRevision=-1;
   const gate=new ConfigurationGate();
   const capabilities:WorkerCapabilitiesHandshake={protocolVersion:WORKER_PROTOCOL_VERSION,imagePrompt:true,markImages:true,
-    commands:["open_catalog","open","rebind","fork","rewind","prompt","steer","follow_up","abort","compact","configure","ui_response","get_state","verify_capabilities","get_available_models","close"],
+    commands:["open_catalog","open","rebind","fork","rewind","prompt","steer","follow_up","abort","compact","configure","ui_response","workflow_response","get_state","verify_capabilities","get_available_models","close"],
     ui:{bridge:true,methods:[...UI_METHODS]}};
   const ready=()=>!!(active&&primaryEnded&&!extra&&!aborting&&!didSettle&&session?.pendingMessageCount===0);
   const reportReady=()=>send({type:"input_state",ready:ready()});
@@ -445,6 +447,7 @@ async function main():Promise<void>{
         case "abort":
           if(!session)throw Error("Worker has no session.");
           aborting=true;if(active)reportReady();await session.abort();reply({status:"aborted"});break;
+        case "workflow_response": workflowResponse(command.requestId, command.result);reply({});break;
         case "ui_response":{
           const finish=pendingUi.get(command.requestId);
           const disposition:WorkerUiDisposition=finish?"accepted":resolvedUi.includes(command.requestId)?"already_resolved":"unknown_request";

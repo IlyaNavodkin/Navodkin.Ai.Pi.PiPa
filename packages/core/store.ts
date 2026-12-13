@@ -1,3 +1,4 @@
+import { WorkflowProposals } from './workflow-proposals';
 import {validMarkImage,type MarkImage} from '../contracts/browser-picker';
 import {CHAT_PAGE_SIZE,type ChatHistoryPage,type ChatHistoryRequest,type ChatHistoryHits} from '../contracts/chat-history-page';
 import {safeToolInput,safeToolOutput,safeInputUsage,safeEpoch,safeDuration,safeToolFailure} from '../contracts/activity-display';
@@ -162,7 +163,7 @@ function serializeWorkflowGraph(graph: WorkflowGraph): string {
       id, kind, label, position: { x: position.x, y: position.y }, detail, agentRevisionId, resultFormat, reviewPolicy, maxVisits,
       ...(browser ? { browser } : {}),
       ...(previousAgentOutput ? { previousAgentOutput } : {}),
-      ...(reviewRetry ? { reviewRetry: { maxAttempts: reviewRetry.maxAttempts, reworkNodeId: reviewRetry.reworkNodeId } } : {}),
+      ...(reviewRetry ? { reviewRetry: { maxAttempts: reviewRetry.maxAttempts, reworkNodeId: reviewRetry.reworkNodeId, ...(reviewRetry.shared ? { shared:true } : {}) } } : {}),
       ...(executableCheck ? { executableCheck: {
         executable: executableCheck.executable, args: [...executableCheck.args], timeoutMs: executableCheck.timeoutMs,
       } } : {}),
@@ -178,6 +179,7 @@ export class Store {
   readonly workflowRuns: WorkflowRuns;
   readonly workflowChecks: WorkflowChecks;
   readonly workflowComments: WorkflowComments;
+  readonly proposals: WorkflowProposals;
   readonly humanQuestions: HumanQuestions;
   readonly subagents: SubagentRuns;
   readonly mcpCatalog: McpCatalog;
@@ -204,6 +206,7 @@ export class Store {
         filename === ':memory:' ? undefined : join(dirname(filename), WORKFLOW_CHECK_AUTHORITY_FILENAME));
       this.workflowRuns = new WorkflowRuns(this.db, operation => this.transaction(operation), step => this.enqueueWorkflowStep(step), this.workflowChecks);
       this.workflowComments = new WorkflowComments(this.db, operation => this.transaction(operation));
+      this.proposals = new WorkflowProposals(this.db, this, operation => this.transaction(operation));
       this.humanQuestions = new HumanQuestions(this.db, operation => this.transaction(operation));
       this.subagents = new SubagentRuns(this.db, operation => this.transaction(operation));
       this.mcpCatalog = new McpCatalog(this.db, createProfileAuthority(

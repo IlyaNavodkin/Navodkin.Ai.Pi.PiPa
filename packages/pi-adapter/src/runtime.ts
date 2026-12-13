@@ -34,9 +34,10 @@ function validState(state: WorkerState, planned: WorkerOpenOptions): void {
     throw new PiConfigurationError("SDK Pi не подтвердил выбранный уровень мышления.");
   }
 }
-function checkCapabilities(cap: WorkerCapabilitiesHandshake, hasQuestions: boolean) {
+function checkCapabilities(cap: WorkerCapabilitiesHandshake, hasQuestions: boolean, design = false) {
   if (!cap || cap.protocolVersion !== WORKER_PROTOCOL_VERSION || !Array.isArray(cap.commands) ||
       !["configure", "rebind", "prompt", "abort", "steer", "follow_up", "compact", "get_state", "get_available_models", "verify_capabilities", "close"].every(c => cap.commands.includes(c)) ||
+      (design && !cap.commands.includes("workflow_response")) ||
       (hasQuestions && (!cap.ui?.bridge || !cap.ui.methods?.includes("input") || !cap.commands.includes("ui_response")))) {
     throw new PiConfigurationError("В комплекте Pi Pa несовместимый SDK-worker.");
   }
@@ -53,7 +54,7 @@ export function createPiRuntime({ workerPath = join(__dirname, "../../pi-worker/
       ...(p.inspection ? { inspection:p.inspection } : {}),
       ...(p.model ? {model:`${p.model.provider}/${p.model.modelId}`} : {}), ...(p.thinking ? {thinking:p.thinking} : options.configuration?.thinking === "default" ? {thinking:"default"} : {}),
     };
-    return { open, onHumanQuestion:p.onHumanQuestion };
+    return { open, onWorkflow:p.onWorkflow, onHumanQuestion:p.onHumanQuestion };
   }
   async function workerOpen(params: WorkerSessionOptions) {
     try { return await PiWorkerSession.open(params); }
@@ -66,7 +67,7 @@ export function createPiRuntime({ workerPath = join(__dirname, "../../pi-worker/
     options.signal?.throwIfAborted();
     const initial = await plan(options);
     const { session, state, capabilities } = await workerOpen({ ...spawnOptions, ...initial.open, signal: options.signal,
-      onHumanQuestion:initial.onHumanQuestion });
+      onWorkflow:initial.onWorkflow,onHumanQuestion:initial.onHumanQuestion });
     let applied: PiSessionConfiguration | undefined;
     let expected = initial.open;
     let sessionId = state.sessionId;
@@ -130,9 +131,9 @@ export function createPiRuntime({ workerPath = join(__dirname, "../../pi-worker/
         if (next.open.cwd !== expected.cwd || next.open.sessionDir !== expected.sessionDir) {
           throw new PiConfigurationError("Режим нельзя применить к другой рабочей области.");
         }
-        checkCapabilities(capabilities, !!next.onHumanQuestion);
+        checkCapabilities(capabilities, !!next.onHumanQuestion, !!next.onWorkflow);
         try {
-          const nextState = await session.rebind(next.open, next.onHumanQuestion);
+          const nextState = await session.rebind(next.open, next.onHumanQuestion,next.onWorkflow);
           validState(nextState, next.open);
           if (next.open.sessionFile) verifyAddress(nextState);
           applied = nextState.model ? readAppliedConfiguration({ ...nextState }) : undefined;
@@ -142,7 +143,7 @@ export function createPiRuntime({ workerPath = join(__dirname, "../../pi-worker/
       },
     };
     try {
-      checkCapabilities(capabilities, !!initial.onHumanQuestion);
+      checkCapabilities(capabilities, !!initial.onHumanQuestion, !!initial.onWorkflow);
       validState(state, initial.open);
       applied = state.model ? readAppliedConfiguration({...state}) : undefined;
       options.signal?.throwIfAborted();

@@ -1,3 +1,4 @@
+import {isProposalRequest,type ProposalRequest,type WorkflowProposal} from './workflow-proposal';
 import { isAppearance, type AssistantAppearance } from './mascot';
 import type {FeedEntry} from './chat-feed';
 import {isShelfRequest,type ShelfRequest,type ShelfSnapshot} from './workspace-shelf';
@@ -248,6 +249,7 @@ export type DesktopRequest =
   | { type: 'agent.list' }
   | { type: 'agent.save'; id: string; expectedVersion: number; settings: AgentSettings }
   | { type: 'agent.publish'; id: string; expectedVersion: number }
+  | ProposalRequest
   | { type: 'workflow.list' }
   | { type: 'workflow.example.list' }
   | { type: 'workflow.example.install'; id: ExampleId; locale: ExampleLocale }
@@ -263,7 +265,7 @@ export type DesktopRequest =
   | WorkflowRunRequest | WorkflowCommentRequest | RecoveryInboxRequest;
 
 export type DesktopValue = MemoryValue | {kind:'chat_image';image:ChatImage} | import('./files').FileSuggestions | UsageReport | LogPage | Snapshot | Project | Conversation | ConversationForkResult | Turn | AgentDefinition | { agents: AgentDefinition[] } | { models: PiModel[] } |
-  WorkflowDefinition | WorkflowRevision | { workflows: WorkflowDefinition[] } | {examples:InstalledExample[]} | ProjectFilesResult | WorkflowRunValue | ProjectDiffResult | WorkspaceDiagnostics |
+  { proposals: WorkflowProposal[] } | WorkflowDefinition | WorkflowRevision | { workflows: WorkflowDefinition[] } | {examples:InstalledExample[]} | ProjectFilesResult | WorkflowRunValue | ProjectDiffResult | WorkspaceDiagnostics |
   ProjectRevertPreview | ProjectRevertResult | WorkflowCommentsPage | WorkflowCommentResult | RecoveryInbox | HumanQuestionsResult | McpValue | ArtifactValue |
   ChatGroupValue | ProjectWorktreeValue | SkillValue | ChatRewindPreview | ChatRewindResult | ShelfSnapshot | ChatHistoryPage | ChatHistoryHits;
 
@@ -388,6 +390,10 @@ export function isDesktopRequest(value: unknown): value is DesktopRequest {
     case 'conversation.compact':
     case 'conversation.fork':
       return 'conversationId' in value && nonempty(value.conversationId, 128) && 'requestId' in value && nonempty(value.requestId, 128);
+    case 'workflow.proposal.edit':
+    case 'workflow.proposal.save':
+    case 'workflow.proposal.list':
+      return isProposalRequest(value);
     case 'workflow.example.install':
       return 'id' in value && exampleIds.some(id=>id===value.id) &&
         'locale' in value && (value.locale==='ru'||value.locale==='en');

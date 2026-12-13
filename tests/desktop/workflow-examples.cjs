@@ -9,7 +9,7 @@ const root=resolve(__dirname,'../..')
 
 async function main(){
   const dir=await mkdtemp(join(tmpdir(),'pi-pa-examples-'))
-  const fixture=await createPiFixture(dir)
+  const fixture=await createPiFixture(dir,{toolDefinitions:true})
   let app,page
   const request=command=>page.evaluate(input=>window.piPa.request(input),command)
   const button=name=>page.getByRole('button',{name,exact:true})
@@ -85,18 +85,26 @@ async function main(){
     await button('Примеры').click()
     await button('Открыть схему').nth(3).click()
     await button('Запустить v1').click()
-    await dialog.getByRole('textbox').fill('Про чайник')
+    await dialog.getByText(/Агенты не могут записывать файлы/).waitFor()
+    await dialog.getByRole('textbox').fill('Про чайник. Сохрани как joke.md')
     await dialog.getByRole('button',{name:'Запустить схему'}).click()
     await dialog.waitFor({state:'hidden'})
     const verdict=ok=>JSON.stringify({verdict:ok?'PASS':'FAIL',summary:ok?'Готово':'Правка',artifacts:[],
       findings:ok?[]:[{severity:'low',description:'Сократи финал'}]})
     const replies=['Текст','Редактура',verdict(false),'Текст 2','Редактура 2',verdict(true),verdict(false),
       '**Финал**',verdict(true),verdict(true),verdict(true)]
-    for(const [i,reply] of replies.entries())(await fixture.waitFor(i+3)).reply(reply)
+    for(const [i,reply] of replies.entries()){
+      const call=await fixture.waitFor(i+3)
+      assert.ok(!call.tools.some(tool=>['edit','write','powershell'].includes(tool.name)))
+      assert.ok(call.context.some(entry=>entry.text.includes('Report missing file permissions')))
+      call.reply(reply)
+    }
     const sample=examples.find(x=>x.id==='jokes').project.id
     await page.waitForFunction(async projectId=>(await window.piPa.request({type:'workflow.run.list',projectId})).runs.some(r=>r.status==='succeeded'),sample)
     if(await button('К запуску').isVisible())await button('К запуску').click()
     await page.locator('.wf-answer strong').filter({hasText:'Финал'}).first().waitFor()
+    await page.locator('summary').filter({hasText:'Артефакты запуска · 0'}).waitFor()
+    assert.deepEqual((await request({type:'artifact.list',projectId:sample})).artifacts,[])
     assert.equal(fixture.count,13)
     console.log('Four examples, ten agents, three reviewers, returns to writer and editor and Markdown passed.')
   }catch(error){

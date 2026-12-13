@@ -7,4 +7,3 @@
 .chat-group-icon:hover:not(:disabled), .chat-group-icon:focus-visible { color: var(--text); }
 .project-chat-list .chat-group-members { margin-block: 0 .2rem; }
 .chat-group-form { display: grid; gap: .75rem; }
-.chat-group-form-actions { display: flex; justify-content: flex-end; gap: .4rem; flex-wrap: wrap; }

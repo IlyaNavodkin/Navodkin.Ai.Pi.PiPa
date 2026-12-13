@@ -63,14 +63,16 @@
 .pp-session-dot[data-tone=waiting] {background:var(--pp-wait)}
 .pp-ticker,.pp-ticker-line,.pp-question {display:flex;align-items:center;justify-content:center;min-width:0;gap:6px}
 .pp-ticker,.pp-question {overflow:hidden;flex:1;height:100%}
-.pp-ticker-line {max-width:94%;padding:0 6px;animation:pp-scroll 6s ease-in-out infinite}
+.pp-ticker-line {max-width:94%;padding:0 6px;animation:pp-session-pulse 3s ease-in-out infinite}
+.pp-ticker-line[data-rotating] {animation:pp-session-fade 6s ease-in-out infinite}
 .pp-question {color:var(--pp-wait)}
 .pp-question strong {white-space:nowrap}
 .pp-session-menu .pp-mascot {width:26px}
 .pp-session-title[data-paused=true] * {animation-play-state:paused}
 .pp-session-title[data-paused=true] .pp-ticker-line {animation:none}
 @keyframes pp-breathe {50% {box-shadow:0 0 0 5px color-mix(in srgb,var(--pp-live) 19%,transparent)}}
-@keyframes pp-scroll {0% {transform:translateX(-22px);opacity:0} 10% {opacity:1} 20% {transform:translateX(-4px)} 80% {transform:translateX(4px)} 91% {opacity:1} 100% {transform:translateX(22px);opacity:0}}
+@keyframes pp-session-pulse {50% {opacity:.72}}
+@keyframes pp-session-fade {0%,100% {opacity:0} 7%,93% {opacity:1} 50% {opacity:.78}}
 @media (prefers-reduced-motion:reduce) {.pp-session-title * {animation:none!important}}
 .pp-session-menu { max-height:60vh; overflow:auto; }
 .pp-session-menu bdi { display:block; font-weight:600; overflow-wrap:anywhere; }

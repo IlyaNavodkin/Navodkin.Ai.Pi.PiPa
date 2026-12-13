@@ -1,3 +1,4 @@
+import { Dialog, DialogActions } from './ui/dialog'
 import {CollapsedDock} from './workspace-layout'
 import {useContext,useEffect,useMemo,useRef,useState} from 'react'
 import {Menu,Modal,TextInput} from '@mantine/core'
@@ -336,22 +337,22 @@ export function Sidebar(props:SidebarProps){
       </div>}
     </div>
     {error&&!dialog&&!confirm&&!showHidden&&<p className="pipa-tree-empty error-text" role="alert">{error}</p>}
-    {dialog&&<Modal opened centered title={dialog.kind==='create'?t.create:dialog.kind==='hide'?t.hide:t.rename}
-      onClose={()=>{if(!busy)setDialog(undefined)}} closeOnEscape={!busy} withCloseButton={!busy}>
+    {dialog&&<Dialog opened busy={busy} icon="folder" title={dialog.kind==='create'?t.create:dialog.kind==='hide'?t.hide:t.rename}
+      onClose={()=>{if(!busy)setDialog(undefined)}}>
       <form className="pipa-shelf-dialog" onSubmit={event=>{event.preventDefault();void apply(dialog)}}>
         {dialog.kind==='hide'?<><strong><bdi>{dialog.title}</bdi></strong><p>{t.explain}</p></>:
           <TextInput data-autofocus label={dialog.kind==='create'?t.folder:t.name} maxLength={120} value={name}
             error={dialog.kind==='create'&&name&&!validFolderName(name.trim())?t.invalid:undefined}
             disabled={busy} onChange={event=>setName(event.currentTarget.value)}/>}
         {error&&<p className="error-text" role="alert">{error}</p>}
-        <div className="pipa-shelf-dialog-actions">
+        <DialogActions>
           <button type="button" className="button" disabled={busy} onClick={()=>setDialog(undefined)}>{actions.cancel}</button>
           <button type="submit" className="button button-primary" disabled={busy||props.navigationDisabled||
             (dialog.kind==='create'?!validFolderName(name.trim()):dialog.kind!=='hide'&&!validWorkspaceTitle(name))}>
             {dialog.kind==='create'?t.choose:dialog.kind==='hide'?t.hide:t.save}</button>
-        </div>
+        </DialogActions>
       </form>
-    </Modal>}
+    </Dialog>}
     <div className="pipa-sidebar-navtree">
       <PaneTabs label={t.sessions} value={props.tab} onChange={props.onTab} variant="segmented" tabs={[
         {id:'chats',label:t.chats,content:props.tab==='chats'?folderList('chats'):null},
@@ -364,14 +365,13 @@ export function Sidebar(props:SidebarProps){
         <Icon name={icons[screen]} size={15}/>{labels.screens[screen]}
       </button>)}
     </nav>
-    {confirm&&<Modal opened centered title={actions.remove} onClose={()=>{if(!busy)setConfirm(undefined)}} closeOnClickOutside={false}
-      closeOnEscape={!busy} withCloseButton={!busy}>
+    {confirm&&<Dialog opened busy={busy} icon="trash" title={actions.remove} onClose={()=>{if(!busy)setConfirm(undefined)}} closeOnClickOutside={false}>
       <div className="pipa-shelf-dialog">
         <strong><bdi>{confirm.title}</bdi></strong><p>{actions.explain}</p>
         {error&&<p className="error-text" role="alert">{error}</p>}
-        <div className="pipa-shelf-dialog-actions"><button type="button" className="button" data-autofocus disabled={busy} onClick={()=>setConfirm(undefined)}>{actions.cancel}</button>
-        <button type="button" className="button button-primary" disabled={busy} onClick={()=>{void removeChat(confirm.id,confirm.title,confirm.token)}}>{actions.confirm}</button></div>
+        <DialogActions><button type="button" className="button" data-autofocus disabled={busy} onClick={()=>setConfirm(undefined)}>{actions.cancel}</button>
+        <button type="button" className="button button-primary" disabled={busy} onClick={()=>{void removeChat(confirm.id,confirm.title,confirm.token)}}>{actions.confirm}</button></DialogActions>
       </div>
-    </Modal>}
+    </Dialog>}
   </aside>
 }

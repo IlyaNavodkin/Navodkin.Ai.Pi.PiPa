@@ -64,6 +64,8 @@ async function moveChat(page, title, destination) {
   await move.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Переместить чат', exact: true });
   await dialog.getByRole('combobox', { name: 'Группа назначения', exact: true }).selectOption({ label: destination });
+  await dialog.getByText(title, { exact:true }).waitFor();
+  if (process.env.PIPA_EXAMPLE_SHOTS) await dialog.screenshot({path:join(repo,'.npm-cache','move65.png'),animations:'disabled'});
   await dialog.getByRole('button', { name: 'Переместить', exact: true }).press('Enter');
   await dialog.waitFor({ state: 'hidden' });
   await activeChat(page, title).waitFor();

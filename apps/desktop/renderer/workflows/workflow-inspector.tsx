@@ -16,7 +16,7 @@ import {
 
 import { WorkflowRights } from './workflow-rights'
 
-const palette: NodeKind[] = ['start', 'end', 'agent', 'check', 'condition', 'approval', 'fanout', 'join']
+const palette: NodeKind[] = ['start', 'end', 'agent', 'check', 'condition', 'approval']
 const singletonKinds: ReadonlySet<NodeKind> = new Set(['start', 'fanout', 'join'])
 
 interface InspectorProps {

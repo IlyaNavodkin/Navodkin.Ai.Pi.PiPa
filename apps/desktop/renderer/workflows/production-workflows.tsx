@@ -20,9 +20,8 @@ async function request<T extends WorkflowDefinition | WorkflowRevision | { workf
   }
 }
 
-export function ProductionWorkflows({ revisions, inspectorHost, workspace, project, projects, onStarted }: {
+export function ProductionWorkflows({ revisions, inspectorHost, workspace, project, onStarted }: {
   project?: Project
-  projects: readonly Project[]
   onStarted(projectId: string, runId: string): void
   workspace: [WorkflowWorkspace, React.Dispatch<React.SetStateAction<WorkflowWorkspace>>]
   revisions: readonly AgentRevision[]; inspectorHost?: HTMLElement | null
@@ -78,7 +77,7 @@ export function ProductionWorkflows({ revisions, inspectorHost, workspace, proje
     onOpenRevision={revisionId => request<WorkflowRevision>({ type: 'workflow.revision.get', revisionId }, labels.requestError)}
   />
   {launch && <Suspense fallback={<p role="status">{labels.loading}</p>}>
-    <StartWorkflow project={launch.project} projects={projects} revisions={revisions}
+    <StartWorkflow project={launch.project} revisions={revisions}
       pinnedRevisionId={launch.revisionId} unpublished={launch.unpublished}
       onClose={() => setLaunch(undefined)} onStarted={run => onStarted(run.projectId, run.id)} />
   </Suspense>}</>

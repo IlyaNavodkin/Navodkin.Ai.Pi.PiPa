@@ -2,10 +2,10 @@ import {Icon} from '../ui/lucide'
 import {StatusBadge} from '../ui/status-badge'
 import {runExecution} from '../ui/workbench-state'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { Button, Modal, NativeSelect, Textarea } from '@mantine/core'
+import { Button, Modal, Textarea } from '@mantine/core'
 import type { AgentDefinition, DesktopRequest, Project } from '../../../../packages/contracts'
-import type { ProjectWorktreeList } from '../../../../packages/contracts/project-worktree'
-import { findWorkflowParallelBlock, type WorkflowDefinition, type WorkflowRevision } from '../../../../packages/contracts/workflow'
+import { Dialog, DialogActions, DialogSelect } from '../ui/dialog'
+import { type WorkflowDefinition, type WorkflowRevision } from '../../../../packages/contracts/workflow'
 import { MAX_WORKFLOW_REWORK_FEEDBACK_LENGTH, MAX_WORKFLOW_INPUT_LENGTH, type WorkflowActivation, type WorkflowAttempt, type WorkflowApproval, type WorkflowCheckExecution,
   type WorkflowCheckOutput, type WorkflowCheckPreview, type WorkflowRun,
   type WorkflowRunControlAction, type WorkflowRunStatus, type WorkflowRunSummary } from '../../../../packages/contracts/workflow-run'
@@ -23,7 +23,7 @@ import { WorkflowRework } from './workflow-rework'
 import { WorkflowPartialAcceptance, WorkflowResultRecovery, WorkflowStepOutput } from './workflow-result-recovery'
 import { RecoveryInbox } from './recovery-inbox'
 import { HumanQuestionsPane } from './human-questions'
-import { eligibleParallelWorktrees, WorkflowParallelProgress, WorkflowWorktreePicker } from './workflow-parallel'
+import { WorkflowParallelProgress } from './workflow-parallel'
 import './workflows.css'
 import './workflow-runs.css'
 
@@ -73,24 +73,26 @@ function agentAssignments(revision: WorkflowRevision | undefined, agents: readon
     ? [[node.id, names.get(node.agentRevisionId) ?? '#' + node.agentRevisionId.slice(0, 8)] as const] : []))
 }
 
-export function StartWorkflow({ project, projects, revisions, pinnedRevisionId, unpublished, onClose, onStarted }: {
+export function StartWorkflow({ project, revisions, pinnedRevisionId, unpublished, onClose, onStarted }: {
   revisions: readonly AgentRevision[]; pinnedRevisionId?: string; unpublished?: boolean
-  project: Project; projects: readonly Project[]; onClose(): void; onStarted(run: WorkflowRun): void
+  project: Project; onClose(): void; onStarted(run: WorkflowRun): void
 }) {
   const { locale } = useInterfaceLocale()
-  const { start: labels, parallel: parallelLabels, close, commandError } = workflowRunMessages[locale]
+  const { start: labels, cancel, commandError } = workflowRunMessages[locale]
   const [revisionId, setRevisionId] = useState(pinnedRevisionId ?? '')
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
   const [preview, setPreview] = useState<WorkflowCheckPreview>()
-  const [selectedWorktrees, setSelectedWorktrees] = useState<readonly [string, string]>(['', ''])
-  const [worktreeRefresh, refreshWorktrees] = useState(0)
   const pending = useRef(false)
   const outgoing = useRef<Omit<StartRequest, 'type' | 'projectId'> | undefined>(undefined)
   const listCommand = useMemo((): DesktopRequest => ({ type: 'workflow.list' }), [])
   const library = useWorkflowQuery<{ workflows: WorkflowDefinition[] }>(listCommand, 0, false)
   const options = library.value?.workflows.flatMap(workflow => workflow.revisions.toReversed()) ?? []
+  const suggested = library.value?.workflows.find(item => item.id === 'example-' + project.id)?.revisions.at(-1)
+  useEffect(() => {
+    if (!pinnedRevisionId && suggested) setRevisionId(current => current || suggested.id)
+  }, [pinnedRevisionId, suggested])
   const revisionCommand = useMemo((): DesktopRequest | undefined =>
     revisionId ? { type: 'workflow.revision.get', revisionId } : undefined, [revisionId])
   const revision = useWorkflowQuery<WorkflowRevision>(revisionCommand, 0, false)
@@ -105,20 +107,7 @@ export function StartWorkflow({ project, projects, revisions, pinnedRevisionId, 
   const assignments = agentAssignments(revision.value, availableAgents)
   const toolProblems = graph && workflowToolProblems(graph, availableAgents, locale)
   const ru = locale === 'ru'
-  const parallel = graph && findWorkflowParallelBlock(graph)
-  const hasParallelNodes = graph?.nodes.some(node => node.kind === 'fanout' || node.kind === 'join') === true
-  const needsWorktrees = parallel !== undefined
-  const worktreeCommand = useMemo((): DesktopRequest | undefined =>
-    needsWorktrees ? { type: 'project.worktree.list', projectId: project.id } : undefined,
-  [needsWorktrees, project.id, worktreeRefresh])
-  const worktrees = useWorkflowQuery<ProjectWorktreeList>(worktreeCommand, 0, false)
-  const choices = eligibleParallelWorktrees(worktrees.value, project.id)
-  const first = choices.find(worktree => worktree.projectId === selectedWorktrees[0])
-  const secondChoices = first ? choices.filter(worktree => worktree.projectId !== first.projectId && worktree.baseOid === first.baseOid) : []
-  const second = secondChoices.find(worktree => worktree.projectId === selectedWorktrees[1])
-  const worktreeProjectIds = first && second ? [first.projectId, second.projectId] as const : undefined
-  const canRun = graph !== undefined && rightsReady && !toolProblems?.size && options.some(option => option.id === revisionId) &&
-    (!hasParallelNodes || Boolean(parallel && worktreeProjectIds && !worktrees.error))
+  const canRun = graph !== undefined && rightsReady && !toolProblems?.size && options.some(option => option.id === revisionId)
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -140,10 +129,9 @@ export function StartWorkflow({ project, projects, revisions, pinnedRevisionId, 
       }
       const checkApprovalId = preview?.checkApprovalId
       const previous = outgoing.current
-      const changed = !previous || previous.revisionId !== revisionId || previous.input !== input || previous.checkApprovalId !== checkApprovalId ||
-        previous.worktreeProjectIds?.[0] !== worktreeProjectIds?.[0] || previous.worktreeProjectIds?.[1] !== worktreeProjectIds?.[1]
+      const changed = !previous || previous.revisionId !== revisionId || previous.input !== input || previous.checkApprovalId !== checkApprovalId
       const command = changed ? { revisionId, input, requestId: crypto.randomUUID(),
-        ...(checkApprovalId ? { checkApprovalId } : {}), ...(worktreeProjectIds ? { worktreeProjectIds } : {}) } : previous
+        ...(checkApprovalId ? { checkApprovalId } : {}) } : previous
       outgoing.current = command
       onStarted(await request<WorkflowRun>({ type: 'workflow.run.start', projectId: project.id, ...command }))
     }
@@ -151,16 +139,14 @@ export function StartWorkflow({ project, projects, revisions, pinnedRevisionId, 
     finally { pending.current = false; setBusy(false) }
   }
 
-  return <Modal opened title={labels.title} onClose={onClose} centered closeOnClickOutside={!busy} closeOnEscape={!busy} withCloseButton={!busy}
-    closeButtonProps={{ 'aria-label': close }}>
+  return <Dialog opened title={labels.title} icon="play" wide busy={busy} onClose={onClose}>
     <form className="workflow-run-form" onSubmit={event => { void submit(event) }}>
-      <p className="wf-muted">{labels.project} {project.title}</p>
+      <div className="pp-dialog-context"><Icon name="folder" size={15} />{labels.project} <bdi title={project.title}>{project.title}</bdi></div>
       {library.loading && <p role="status">{labels.loading}</p>}
       {!library.loading && !library.error && !options.length && <p>{labels.empty}</p>}
       {(error ?? library.error) && <p role="alert" className="error-text">{error ?? library.error}</p>}
-      <NativeSelect className={pinnedRevisionId ? 'wf-pinned-revision' : undefined} label={labels.revision} value={revisionId} onChange={event => {
+      <DialogSelect className={pinnedRevisionId ? 'wf-pinned-revision' : undefined} label={labels.revision} value={revisionId} onChange={event => {
         setRevisionId(event.currentTarget.value)
-        setSelectedWorktrees(['', ''])
         setError(undefined)
       }} disabled={busy || Boolean(preview) || Boolean(pinnedRevisionId)}
         data={[{ value: '', label: labels.choose }, ...options.map(revision => ({ value: revision.id, label: `${revision.name} · v${revision.number}` }))]} />
@@ -171,35 +157,31 @@ export function StartWorkflow({ project, projects, revisions, pinnedRevisionId, 
         ? 'Права агентов ещё не загружены.' : 'Agent permissions have not loaded yet.')}</p>}
       {graph && <section className="wf-run-preview" aria-label={ru ? 'План запуска' : 'Run plan'}>
         <strong>{ru ? 'Агенты' : 'Agents'} · {assignments.size}</strong>
-        <span>{ru ? 'Согласования' : 'Approvals'} · {graph.nodes.filter(n => n.kind === 'approval').length}</span>
-        <span>{ru ? 'Команды' : 'Commands'} · {graph.nodes.filter(n => n.executableCheck).length}</span>
+        {graph.nodes.some(n => n.kind === 'approval') && <span>{ru ? 'Согласования' : 'Approvals'} · {graph.nodes.filter(n => n.kind === 'approval').length}</span>}
+        {graph.nodes.some(n => n.executableCheck) && <span>{ru ? 'Команды' : 'Commands'} · {graph.nodes.filter(n => n.executableCheck).length}</span>}
         {assignments.size > 0 && <ul>{plannedAgents(graph).map(node =>
-          <li key={node.id}><bdi>{node.label}</bdi><span>{assignments.get(node.id)}</span>
+          <li key={node.id}><bdi><Icon name="agent" size={15} />{assignments.get(node.id)}</bdi>
+            {!assignments.get(node.id)?.split(' · ').includes(node.label) && <span>{node.label}</span>}
             <WorkflowRights revision={availableAgents.find(item => item.id === node.agentRevisionId)} />
             {node.previousAgentOutput && <small>{ru ? 'Получит результат предыдущего агента' : 'Receives previous agent output'}</small>}
             {node.browser && <small>{ru ? 'Потребуется открыть браузер шага' : 'Open the step browser when prompted'}</small>}
             {toolProblems?.has(node.id) && <p className="error-text" role="alert">{toolProblems.get(node.id)}</p>}
           </li>)}</ul>}
       </section>}
-      <Textarea spellCheck={true} label={labels.input} value={input} onChange={event => setInput(event.currentTarget.value)}
+      <Textarea spellCheck={true} label={labels.input} placeholder={ru ? 'Что нужно сделать?' : 'What should the workflow do?'} value={input} onChange={event => setInput(event.currentTarget.value)}
         maxLength={MAX_WORKFLOW_INPUT_LENGTH} rows={4} disabled={busy || Boolean(preview)} />
-      {hasParallelNodes && !parallel && <p role="alert" className="error-text">{parallelLabels.invalid}</p>}
-      {parallel && <WorkflowWorktreePicker agents={parallel.agents} projects={projects}
-        choices={choices} secondChoices={secondChoices} selection={[first, second]}
-        disabled={busy || Boolean(preview)} loading={worktrees.loading} unavailable={Boolean(worktrees.error)}
-        onSelectFirst={id => setSelectedWorktrees([id, ''])} onSelectSecond={id => setSelectedWorktrees(current => [current[0], id])}
-        onRefresh={() => refreshWorktrees(value => value + 1)} />}
       {busy && <p role="status">{preview ? labels.running : labels.preparing}</p>}
       {preview && <WorkflowCheckReview preview={preview} />}
-      <div className="workflow-run-actions">
+      <DialogActions>
+        {!preview && <Button className="button" variant="default" type="button" disabled={busy} onClick={onClose}>{cancel}</Button>}
         {preview && <Button className="button" variant="default" type="button" disabled={busy}
           onClick={() => { setPreview(undefined); setError(undefined) }}>{labels.edit}</Button>}
         <Button className="button button-primary" type="submit" disabled={busy || !canRun}>
           {preview ? labels.confirm : labels.run}
         </Button>
-      </div>
+      </DialogActions>
     </form>
-  </Modal>
+  </Dialog>
 }
 
 function WorkflowCheckReview({ preview }: { preview: WorkflowCheckPreview }) {
@@ -351,7 +333,7 @@ export function WorkflowRuns({ project, projects = [], revisions, initialRunId, 
         <WorkflowArtifacts key={`artifacts:${selectedRun.id}`} run={selectedRun} />
       </section> : !runs.loading && !activeId && <p className="wf-muted">{labels.empty}</p>}
     </div>
-    {creating && project && <StartWorkflow key={project.id} project={project} projects={projects} revisions={revisions} onClose={() => create(false)} onStarted={started => {
+    {creating && project && <StartWorkflow key={project.id} project={project} revisions={revisions} onClose={() => create(false)} onStarted={started => {
       create(false); onSelectRun(started.projectId, started.id)
     }} />}
   </main>

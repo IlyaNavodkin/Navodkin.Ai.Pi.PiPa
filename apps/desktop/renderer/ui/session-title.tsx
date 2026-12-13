@@ -72,7 +72,7 @@ export function SessionTitle({idleTitle,current,chats,allChats,states,agents,run
         onMouseEnter={()=>setHover(true)} onMouseLeave={()=>setHover(false)}
         onFocus={()=>setFocused(true)} onBlur={()=>setFocused(false)}>
         {question ? <span className="pp-question" role="status"><Icon name="inbox" size={15}/><strong>{notice}</strong><bdi>{question.question}</bdi></span>
-          : item ? <span className="pp-ticker"><span className="pp-ticker-line" key={item.id}>
+          : item ? <span className="pp-ticker"><span className="pp-ticker-line" key={item.id} data-rotating={queue.length > 1 || undefined}>
             <span className="pp-session-dot" data-tone={item.waiting?'waiting':'active'}/>
             <span className="pp-session-kind">{item.kind}</span><bdi>{item.title}</bdi>
           </span></span>

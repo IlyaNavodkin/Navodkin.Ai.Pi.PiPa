@@ -121,22 +121,11 @@ async function main() {
     assert.equal(worktrees[0].baseOid, worktrees[1].baseOid);
     await Promise.all(worktrees.map(({ root }, index) => writeFile(join(root, file), `${fileContents[index]}\n`)));
     const revision = await publishRevision(page);
+    // Compatibility with a run created by a previous client with explicit worktrees.
+    await request(page, { type: 'workflow.run.start', projectId: source.id, revisionId: revision.id,
+      requestId: randomUUID(), input: 'PIPA_LOCAL_PARALLEL_INPUT', worktreeProjectIds: worktrees.map(w => w.id) });
     await page.reload();
     await page.getByRole('navigation', { name: 'Разделы приложения' }).getByRole('button', { name: 'Запуски', exact: true }).click();
-    await page.getByRole('button', { name: 'Новый запуск', exact: true }).click();
-    const dialog = page.getByRole('dialog', { name: 'Новый запуск workflow' });
-    await dialog.getByRole('combobox', { name: 'Ревизия схемы', exact: true }).selectOption(revision.id);
-    const start = dialog.getByRole('button', { name: 'Запустить схему', exact: true });
-    const first = dialog.getByRole('combobox', { name: 'Рабочая копия для ветки 1', exact: true });
-    const second = dialog.getByRole('combobox', { name: 'Рабочая копия для ветки 2', exact: true });
-    await first.waitFor();
-    assert.equal(await start.isDisabled(), true);
-    await first.selectOption(worktrees[0].id);
-    await second.selectOption(worktrees[1].id);
-    await dialog.getByText(worktrees[0].baseOid, { exact: true }).waitFor();
-    await dialog.getByRole('textbox', { name: 'Входные данные запуска', exact: true }).fill('PIPA_LOCAL_PARALLEL_INPUT');
-    await start.click();
-    await dialog.waitFor({ state: 'hidden' });
 
     const live = callsForLanes(await Promise.all([fixture.waitFor(1), fixture.waitFor(2)]));
     const { runs: [summary] } = await request(page, { type: 'workflow.run.list', projectId: source.id });

@@ -737,7 +737,7 @@ export function App() {
       {screen === 'workflows' && <div className="catalog-stage">
         <Suspense fallback={<div className="wf-empty" role="status">{labels.loadingWorkflows}</div>}>
           <ProductionWorkflows workspace={workflowWorkspace} revisions={actualRevisions} inspectorHost={inspectorHost}
-            project={project} projects={projects} onStarted={openWorkflowRun} />
+            project={project} onStarted={openWorkflowRun} />
         </Suspense>
       </div>}
       {screen === 'runs' && <Suspense fallback={<p role="status">{labels.loadingRuns}</p>}>

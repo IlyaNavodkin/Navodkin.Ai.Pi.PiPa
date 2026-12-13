@@ -1,6 +1,7 @@
+import { Dialog, DialogActions, DialogSelect } from './ui/dialog'
 import { Icon } from './ui/lucide'
 import { useEffect, useRef, useState } from 'react'
-import { Button, Modal, NativeSelect, TextInput } from '@mantine/core'
+import { Button, TextInput } from '@mantine/core'
 import type { Conversation, Project } from '../../../packages/contracts'
 import { MAX_CHAT_GROUP_NAME_LENGTH, MAX_CHAT_GROUPS_PER_PROJECT, normalizeChatGroupName,
   type ChatGroup, type ChatGroupRequest, type ChatGroupState } from '../../../packages/contracts/chat-groups'
@@ -202,28 +203,29 @@ export function ProjectChatList({ project, conversations, attention, currentChat
       })}
       {chatsByGroup.get(null)?.map(renderChat)}
     </ul>
-    {dialog && <Modal opened={open} centered
+    {dialog && <Dialog opened={open} busy={busy} icon={dialog.kind === 'move' ? 'folder-input' : 'folder'}
       title={dialog.kind === 'create' ? labels.newGroup : dialog.kind === 'rename' ? labels.rename : labels.move}
-      onClose={() => { if (!pending.current) setOpen(false) }} closeOnEscape={!busy} closeOnClickOutside={!busy} withCloseButton={!busy}
+      onClose={() => { if (!pending.current) setOpen(false) }}
       returnFocus={dialog.kind !== 'move'} onExitTransitionEnd={() => {
         if (dialog.kind === 'move') list.current?.querySelector<HTMLButtonElement>(`[data-chat-id="${CSS.escape(dialog.chat.id)}"] .chat-button`)?.focus()
         setDialog(undefined)
       }}>
       <form className="chat-group-form" onSubmit={event => { event.preventDefault(); void save() }}>
-        {dialog.kind === 'move' ? <NativeSelect data-autofocus label={labels.destination} value={input} disabled={busy}
+        {dialog.kind === 'move' && <div className="pp-dialog-context"><Icon name="chat" size={15} /><bdi title={dialog.chat.title}>{dialog.chat.title}</bdi></div>}
+        {dialog.kind === 'move' ? <DialogSelect data-autofocus label={labels.destination} value={input} disabled={busy}
           data={[{ value: '', label: labels.ungrouped }, ...names.map(group => ({ value: group.id, label: group.name }))]}
           onChange={event => setInput(event.currentTarget.value)} /> :
           <TextInput spellCheck={true} data-autofocus label={labels.groupName} value={input} maxLength={MAX_CHAT_GROUP_NAME_LENGTH} disabled={busy}
             onChange={event => setInput(event.currentTarget.value)} />}
         {error && <p className="error-text" role="alert">{labels.mutationFailed}</p>}
-        <div className="chat-group-form-actions">
+        <DialogActions>
           <Button className="button" variant="default" type="button" disabled={busy} onClick={() => setOpen(false)}>{labels.cancel}</Button>
           <Button className="button button-primary" type="submit" disabled={disabled || busy || !draft() ||
             (dialog.kind === 'move' && (input || null) === dialog.groupId)}>
             {dialog.kind === 'create' ? labels.create : dialog.kind === 'rename' ? labels.save : labels.moveSubmit}
           </Button>
-        </div>
+        </DialogActions>
       </form>
-    </Modal>}
+    </Dialog>}
   </>
 }

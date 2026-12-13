@@ -6,6 +6,7 @@ import {endHeaps} from './browser-diagnostic-heap'
 import {captureIssue} from '../../../packages/contracts/capture-status'
 import {validPick} from '../../../packages/contracts/browser-picker'
 import {MAX_ANNOTATION_NOTE} from '../../../packages/contracts/browser'
+import {windowsAppId,registerWindowsIdentity} from './windows-identity'
 import {nativeNotices} from './notifications'
 import {validNoticePrefs} from '../../../packages/contracts/notices'
 import {attachEditMenu} from './edit-menu'
@@ -32,7 +33,7 @@ import { exportArtifact } from './artifact-export'
 import { backupProfile, incompleteRestoreMarker, restoredProfileFlag, restoreProfile } from './profile-backup'
 
 protocol.registerSchemesAsPrivileged([{scheme:'pipa-project',privileges:{standard:true,secure:true,supportFetchAPI:true,corsEnabled:true}}])
-if(process.platform==='win32')app.setAppUserModelId('PiPa.Workspace')
+if(process.platform==='win32')app.setAppUserModelId(windowsAppId)
 const restoreArg = process.argv.indexOf(restoredProfileFlag)
 const profile = restoreArg >= 0 ? process.argv[restoreArg + 1] : process.env.PIPA_PROFILE_DIR
 if (restoreArg >= 0 && !profile) throw new Error('The restored profile path is missing')
@@ -85,6 +86,14 @@ async function userRegion(): Promise<string> {
 }
 
 async function openWindow(): Promise<void> {
+  // The display name must not migrate existing pi-pa profiles.
+  const profilePath = app.getPath('userData')
+  app.setName('Pi Pa')
+  if(app.getPath('userData')!==profilePath)app.setPath('userData',profilePath)
+  if(process.platform==='win32'&&!profile){
+    try{registerWindowsIdentity()}
+    catch{console.warn('Windows could not register Pi Pa as the notification sender.')}
+  }
   Menu.setApplicationMenu(null)
   const window = new BrowserWindow({
     title: 'Pi Pa',
@@ -116,7 +125,7 @@ async function openWindow(): Promise<void> {
       window.setTitleBarOverlay(titleBarOverlay(scheme==='dark'))
     }
   })
-  let editLocale:'ru'|'en'='ru';
+  let editLocale:'ru'|'en'='en';
   attachEditMenu(window,rendererUrl,()=>editLocale);
   const notices=nativeNotices(window,()=>editLocale,projectId=>core?.reportFault('APP-003',projectId))
   ipcMain.handle('pipa:notice-prefs',(event,prefs:unknown)=>{

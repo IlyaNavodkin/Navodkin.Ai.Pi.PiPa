@@ -136,6 +136,7 @@ async function main() {
   try {
     await copyTree(runtime, staging, path => basename(path) === 'default_app.asar');
     await rename(join(staging, 'electron.exe'), join(staging, 'pi-pa.exe'));
+    await require('./brand-windows.cjs')(join(staging,'pi-pa.exe'),join(repo,'dist/apps/desktop/renderer/pi-pa.png'),pkg.version);
     const app = join(staging, 'resources', 'app');
     await mkdir(app, { recursive: true });
     await writeFile(join(app, 'package.json'), JSON.stringify({

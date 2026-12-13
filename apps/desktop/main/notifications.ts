@@ -1,3 +1,4 @@
+import {join} from 'node:path'
 import {Notification,type BrowserWindow} from 'electron'
 import {NoticeQueue,noticeLabel,type NoticePresentation,type WorkspaceNotice} from '../../../packages/contracts/notices'
 
@@ -19,7 +20,7 @@ export function nativeNotices(window:BrowserWindow,locale:()=>'ru'|'en',fault:(p
     const failed=()=>{fault(notice.projectId);if(prefs.inApp)send(notice,'failed')}
     try{
       if(!Notification.isSupported()){failed();return}
-      const notification=new Notification({title:'Pi Pa',body:noticeLabel(notice,locale()),silent:true})
+      const notification=new Notification({title:'Pi Pa',icon:join(__dirname,'../renderer/pi-pa.png'),body:noticeLabel(notice,locale()),silent:true})
       if(shown.size>=24){const oldest=shown.values().next().value;oldest?.close();if(oldest)shown.delete(oldest)}
       shown.add(notification)
       notification.once('failed',()=>{shown.delete(notification);failed()})

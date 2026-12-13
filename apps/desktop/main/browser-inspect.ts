@@ -1,4 +1,4 @@
-// Adapted from OpenCode gui-plugins/src/browser/chromium.ts (MIT, third-party/opencode-MIT.txt).
+// Adapted from OpenCode gui-plugins/src/browser/chromium.ts (MIT, THIRD_PARTY_NOTICES.md#opencode-mit).
 import type {WebContents,Input,Event} from 'electron'
 import {validMarkTarget,validNodePath,type MarkTarget} from '../../../packages/contracts/browser-picker'
 import {captureError} from '../../../packages/contracts/capture-status'

@@ -1,5 +1,5 @@
 // Address and shortcut handling adapted from OpenCode gui-plugins/browser/address.ts and keys.ts.
-// Copyright (c) 2025 opencode, MIT. See third-party/opencode-MIT.txt.
+// Copyright (c) 2025 opencode, MIT. See THIRD_PARTY_NOTICES.md#opencode-mit.
 export type BrowserShortcut = 'address'|'find'|'history'|'new'|'close'|'restore'|'next'|'previous'|
   'back'|'forward'|'reload'|'zoomIn'|'zoomOut'|'zoomReset'|'mobile'
 export type BrowserVisit = {url:string; title:string}

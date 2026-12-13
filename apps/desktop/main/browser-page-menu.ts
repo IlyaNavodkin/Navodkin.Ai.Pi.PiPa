@@ -1,5 +1,5 @@
 // Adapted from OpenCode gui-plugins/src/browser/{page-menu,native-page-menu}.ts.
-// Copyright (c) 2025 opencode, MIT. See third-party/opencode-MIT.txt.
+// Copyright (c) 2025 opencode, MIT. See THIRD_PARTY_NOTICES.md#opencode-mit.
 import {Menu,clipboard,shell,dialog,type BrowserWindow,type ContextMenuParams,type MenuItemConstructorOptions as Item,type WebContents} from 'electron'
 import {zoomSteps} from '../../../packages/contracts/browser-workspace'
 import {browserNavigationUrl} from '../../../packages/contracts/browser'

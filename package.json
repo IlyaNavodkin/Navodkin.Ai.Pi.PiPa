@@ -2,6 +2,7 @@
   "name": "pi-pa",
   "version": "0.1.0",
   "private": true,
+  "license": "AGPL-3.0-only",
   "description": "Local desktop workspace for Pi",
   "main": "dist/apps/desktop/main/index.js",
   "engines": {

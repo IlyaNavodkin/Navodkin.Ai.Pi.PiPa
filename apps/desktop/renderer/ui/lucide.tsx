@@ -1,4 +1,4 @@
-/* Icons from Lucide 0.468.0 (f12b0de177fbc2a6795e99be065887e72b237123); ISC/Feather MIT, see third-party. */
+/* Icons from Lucide 0.468.0 (f12b0de177fbc2a6795e99be065887e72b237123); ISC/Feather MIT, see THIRD_PARTY_NOTICES.md. */
 import type {ReactNode} from 'react'
 const paths={
   'arrow-left':<path d="M12 19 5 12l7-7m7 7H5"/>,

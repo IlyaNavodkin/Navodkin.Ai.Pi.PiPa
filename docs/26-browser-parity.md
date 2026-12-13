@@ -1,6 +1,6 @@
 # R12 · матрица браузера OpenCode
 
-База сравнения — локальная копия `D:\repo\herdr-workflows\opencode-dev\opencode-dev`, пакет `@opencode/plugin-browser` версии 2.4.5. Перечень на 12.12.2026 взят из `packages/plugin-browser/src/rpc.ts`, массив `Operations`. Для интерфейса и поведения сверяем `packages/gui-plugins/src/browser/`, для инструментов — `packages/plugin-browser/src/`. В R10 использовалась другая версия исходников. При переносе сохраняем уведомления [MIT](../third-party/opencode-MIT.txt).
+База сравнения — локальная копия `D:\repo\herdr-workflows\opencode-dev\opencode-dev`, пакет `@opencode/plugin-browser` версии 2.4.5. Перечень на 12.12.2026 взят из `packages/plugin-browser/src/rpc.ts`, массив `Operations`. Для интерфейса и поведения сверяем `packages/gui-plugins/src/browser/`, для инструментов — `packages/plugin-browser/src/`. В R10 использовалась другая версия исходников. При переносе сохраняем уведомления [MIT](../THIRD_PARTY_NOTICES.md#opencode-mit).
 
 Сверены 44 операции по порядку в `Operations`. Для 41 есть соответствующий вызов с указанными границами, для Lighthouse есть частичная проверка DOM. `evaluate` и `dialog` остаются ограничениями. Команды для Windows запускаются после сборки как `npm.cmd run test:ИМЯ`. Каждая приведённая проверка выполнена через Electron и локальный провайдер. Общие границы доступа проверяют `chat-mode`, `browser-r12` и `browser-diagnostics`. Проверки относятся к перечисленным сценариям и не гарантируют полного совпадения всех параметров OpenCode. [Правила диагностики](../adr/ADR-049.md).
 

@@ -39,8 +39,8 @@ async function stageRuntime(source,dest){
 }
 async function writeApp(app,pkg,lock){
   await mkdir(app,{recursive:true})
-  const {name,description,version,main}=pkg
-  await writeFile(join(app,'package.json'),JSON.stringify({name,description,version,main,private:true},null,2)+'\n',{flag:'wx'})
+  const {name,description,version,main,license}=pkg
+  await writeFile(join(app,'package.json'),JSON.stringify({name,description,version,main,license,private:true},null,2)+'\n',{flag:'wx'})
   for(const entry of compiledPaths){
     const destination=join(app,'dist',entry)
     await mkdir(dirname(destination),{recursive:true})
@@ -97,7 +97,8 @@ async function packageNative(){
       assert.ok((await lstat(join(app,path))).isFile(),path)
     const binary=join(bundle,launcherPath)
     await access(binary,win?0:1)
-    await copyTree(join(repo,'third-party'),join(bundle,'third-party'))
+    // Keep the runtime's own LICENSE intact alongside the application's terms.
+    await copyTree(join(repo,'LICENSE'),join(bundle,'LICENSE-Pi-Pa.txt'))
     await copyTree(join(repo,'THIRD_PARTY_NOTICES.md'),join(bundle,'THIRD_PARTY_NOTICES.md'))
     if(mac){
       // Electron uses the main executable name to distinguish packaged builds.
@@ -134,6 +135,9 @@ async function packageNative(){
     exec(tar,['-xf',staged,'-C',check])
     const extracted=join(check,fileName)
     const restored=join(extracted,launcherPath)
+    for (const [source, shipped] of [['LICENSE','LICENSE-Pi-Pa.txt'],['THIRD_PARTY_NOTICES.md','THIRD_PARTY_NOTICES.md']]) {
+      assert.equal(await digest(join(extracted,shipped)),await digest(join(repo,source)))
+    }
     assert.equal(await digest(restored),await digest(binary))
     assert.deepEqual(await json(join(extracted,'build-info.json')),info)
     if(mac)exec('/usr/bin/codesign',['--verify','--deep','--strict',join(extracted,'Pi Pa.app')])

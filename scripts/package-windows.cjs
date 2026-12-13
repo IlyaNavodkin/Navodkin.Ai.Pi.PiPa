@@ -140,7 +140,7 @@ async function main() {
     const app = join(staging, 'resources', 'app');
     await mkdir(app, { recursive: true });
     await writeFile(join(app, 'package.json'), JSON.stringify({
-      name: pkg.name, version: pkg.version, description: pkg.description, private: true, main: pkg.main,
+      name: pkg.name, version: pkg.version, description: pkg.description, private: true, main: pkg.main, license: pkg.license,
     }, null, 2) + '\n', { encoding: 'utf8', flag: 'wx' });
     for (const path of compiledPaths) {
       const destination = join(app, 'dist', path);

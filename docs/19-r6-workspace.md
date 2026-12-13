@@ -16,7 +16,7 @@
 
 ## Orca: что перенесено и что адаптировано
 
-Источник зафиксирован до изменений: [stablyai/orca@da592e06dd8230636db21764c6914c3f3078da48](https://github.com/stablyai/orca/commit/da592e06dd8230636db21764c6914c3f3078da48), [MIT на том же SHA](https://raw.githubusercontent.com/stablyai/orca/da592e06dd8230636db21764c6914c3f3078da48/LICENSE), локальный [MIT notice](../third-party/orca-MIT.txt).
+Источник зафиксирован до изменений: [stablyai/orca@da592e06dd8230636db21764c6914c3f3078da48](https://github.com/stablyai/orca/commit/da592e06dd8230636db21764c6914c3f3078da48), [MIT на том же SHA](https://raw.githubusercontent.com/stablyai/orca/da592e06dd8230636db21764c6914c3f3078da48/LICENSE), локальный [MIT notice](../THIRD_PARTY_NOTICES.md#orca-mit).
 
 | Путь в Orca на указанном SHA | Куда и какие роли |
 |---|---|

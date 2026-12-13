@@ -1,7 +1,7 @@
 /**
  * Adapted from packages/gui-plugins/src/browser/capture.ts and chromium.ts in
  * anomalyco/opencode d98c6c183c72d0f9aa66108721b2a27c04936df2 (MIT).
- * Copyright (c) 2025 opencode. See third-party/opencode-MIT.txt.
+ * Copyright (c) 2025 opencode. See THIRD_PARTY_NOTICES.md#opencode-mit.
  * No debugger transport: one frame consumer per WebContents, never a hidden tab.
  */
 import type {WebContents} from 'electron'

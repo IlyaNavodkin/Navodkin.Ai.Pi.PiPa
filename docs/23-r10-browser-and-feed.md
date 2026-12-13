@@ -21,7 +21,7 @@
 
 ## Перенос из OpenCode
 
-Сопоставление на [MIT, v2.5.1, d98c6c183c72d0f9aa66108721b2a27c04936df2](https://github.com/anomalyco/opencode/tree/d98c6c183c72d0f9aa66108721b2a27c04936df2/packages/gui-plugins/src/browser). [Лицензия](../third-party/opencode-MIT.txt). Дополняет карты [R8](21-r8-browser-and-audit.md) и [R9](22-r9-workspace.md). Это порт отдельных механизмов, а не полный движок.
+Сопоставление на [MIT, v2.5.1, d98c6c183c72d0f9aa66108721b2a27c04936df2](https://github.com/anomalyco/opencode/tree/d98c6c183c72d0f9aa66108721b2a27c04936df2/packages/gui-plugins/src/browser). [Лицензия](../THIRD_PARTY_NOTICES.md#opencode-mit). Дополняет карты [R8](21-r8-browser-and-audit.md) и [R9](22-r9-workspace.md). Это порт отдельных механизмов, а не полный движок.
 
 | Первичный файл | В Pi Pa | Перенос и отличие |
 |---|---|---|

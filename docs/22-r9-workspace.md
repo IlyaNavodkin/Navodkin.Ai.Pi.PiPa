@@ -16,7 +16,7 @@
 
 ### Источник и адаптация
 
-Проверенный upstream: [OpenCode d98c6c1, picker-machine.ts](https://github.com/anomalyco/opencode/blob/d98c6c183c72d0f9aa66108721b2a27c04936df2/packages/gui-plugins/src/browser/picker-machine.ts), [лицензия MIT](../third-party/opencode-MIT.txt). [Карта адаптаций R8](21-r8-browser-and-audit.md#карта-переноса-opencode).
+Проверенный upstream: [OpenCode d98c6c1, picker-machine.ts](https://github.com/anomalyco/opencode/blob/d98c6c183c72d0f9aa66108721b2a27c04936df2/packages/gui-plugins/src/browser/picker-machine.ts), [лицензия MIT](../THIRD_PARTY_NOTICES.md#opencode-mit). [Карта адаптаций R8](21-r8-browser-and-audit.md#карта-переноса-opencode).
 
 | Исходный приём | Реализация Pi Pa | Отличие |
 |---|---|---|

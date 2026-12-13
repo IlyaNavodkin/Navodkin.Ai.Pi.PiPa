@@ -1,5 +1,5 @@
 // Adapted from OpenCode gui-plugins/src/browser/mobile-emulation.ts.
-// Copyright (c) 2025 opencode, MIT. See third-party/opencode-MIT.txt.
+// Copyright (c) 2025 opencode, MIT. See THIRD_PARTY_NOTICES.md#opencode-mit.
 import type {WebContents} from 'electron'
 import {deviceDimensions,type BrowserDevice} from '../../../packages/contracts/browser-workspace'
 

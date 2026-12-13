@@ -164,7 +164,7 @@ ${link('check.js')}
   if(checked.status!==0)throw Error(checked.stderr)
   const hash=createHash('sha256').update(js).digest('base64')
   const csp=`default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; frame-src 'self' about:; img-src blob:; base-uri 'none'; form-action 'none'; connect-src 'none'`
-  const notices=['orca','opencode'].map(name=>readFileSync(root+'third-party/'+name+'-MIT.txt','utf8')).join('\n')
+  const notices=readFileSync(root+'THIRD_PARTY_NOTICES.md','utf8').replaceAll('-->', '--&gt;')
   const html=`<!doctype html><!-- Third-party notices accompanying these local modules:
 ${notices}
 --><html lang="ru"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}">

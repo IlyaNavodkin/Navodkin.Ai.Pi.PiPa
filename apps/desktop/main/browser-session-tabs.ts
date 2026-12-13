@@ -1,7 +1,7 @@
 /*
  * OpenCode Desktop routing conventions adapted from anomalyco/opencode@d98c6c183c72d0f9aa66108721b2a27c04936df2,
  * packages/plugin-browser/src/rpc.ts (TabID/TabTarget) and packages/plugin/src/gui/browser.ts (onscreen session).
- * Copyright (c) 2025 opencode, MIT. See third-party/opencode-MIT.txt.
+ * Copyright (c) 2025 opencode, MIT. See THIRD_PARTY_NOTICES.md#opencode-mit.
  */
 import type {BrowserInputScope,BrowserTabTarget} from '../../../packages/contracts/browser'
 

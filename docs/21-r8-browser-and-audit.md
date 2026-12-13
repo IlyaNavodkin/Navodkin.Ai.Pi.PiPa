@@ -19,7 +19,7 @@
 
 ## Карта переноса OpenCode
 
-Проверены [официальные инструменты OpenCode Desktop](https://opencode.ai/docs/tools), [официальный коммит v2.5.1](https://github.com/anomalyco/opencode/commit/d98c6c183c72d0f9aa66108721b2a27c04936df2), [LICENSE на коммите](https://github.com/anomalyco/opencode/blob/d98c6c183c72d0f9aa66108721b2a27c04936df2/LICENSE). Лицензия и авторство сохранены в [third-party/opencode-MIT.txt](../third-party/opencode-MIT.txt).
+Проверены [официальные инструменты OpenCode Desktop](https://opencode.ai/docs/tools), [официальный коммит v2.5.1](https://github.com/anomalyco/opencode/commit/d98c6c183c72d0f9aa66108721b2a27c04936df2), [LICENSE на коммите](https://github.com/anomalyco/opencode/blob/d98c6c183c72d0f9aa66108721b2a27c04936df2/LICENSE). Лицензия и авторство сохранены в [opencode-MIT.txt](../THIRD_PARTY_NOTICES.md#opencode-mit).
 
 | Файл точного коммита OpenCode | Перенесённое поведение | Реализация в Pi Pa |
 |---|---|---|

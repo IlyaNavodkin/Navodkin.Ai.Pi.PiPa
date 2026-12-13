@@ -18,7 +18,7 @@ function fixture(t:TestContext){
   const scope={turnId,conversationId,projectId};
   const plan:WorkflowPlan={name:'Article',steps:['Research','Writer','Editor','Facts','Structure','Style'].map((name,i)=>({
     name,task:'Task '+name,instructions:'Act as '+name,...(i>=3?{reviewOf:2,maxAttempts:5}:{})}))};
-  const propose=(args:unknown,key=randomUUID() as string)=>store.proposals.invoke(scope,'workflow_propose',key,args);
+  const propose=(args:unknown,key=randomUUID() as string)=>store.proposals.invoke(scope,'workflow',key,args);
   return {get store(){return store;},scope,plan,propose,reopen(){store.close();store=new Store(path);}};
 }
 
@@ -30,7 +30,7 @@ test('proposals are isolated, versioned and only materialized after operator app
     s.revisionId=store.publishAgent(a.id,1).revisions[0].id;
     delete s.instructions;
   }
-  const catalog=store.proposals.invoke(scope,'workflow_catalog','list',{});
+  const catalog=store.proposals.invoke(scope,'catalog','list',{});
   assert.doesNotMatch(JSON.stringify(catalog),/private prompt/);
   assert.match(JSON.stringify(catalog),/Research/);
   assert.ok('error' in propose({...plan,projectId:'other'}));
@@ -108,23 +108,23 @@ test('standalone agents are edited in place, permission checked, isolated, durab
   const f=fixture(t);
   const {scope}=f;
   const agents=['Writer','Reviewer'].map(name=>({name,description:'Article '+name,instructions:'Internal '+name,tools:['read']}));
-  const propose=(args:unknown,key='create')=>f.store.proposals.invoke(scope,'agent_propose',key,args);
+  const propose=(args:unknown,key='create')=>f.store.proposals.invoke(scope,'agents',key,args);
   assert.ok('error' in propose({agents:[agents[0],agents[0]]}));
   assert.ok('error' in propose({agents,grants:['0:read']}));
   assert.ok('error' in propose({agents:[{...agents[0],tools:['agent_design']}]}));
-  assert.ok('error' in f.store.proposals.invoke(scope,'agent_propose','x',{agents},{workflows:true,agents:false}));
-  assert.ok('error' in f.store.proposals.invoke(scope,'workflow_propose','x',f.plan,{workflows:false,agents:true}));
+  assert.ok('error' in f.store.proposals.invoke(scope,'agents','x',{agents},{workflows:true,agents:false}));
+  assert.ok('error' in f.store.proposals.invoke(scope,'workflow','x',f.plan,{workflows:false,agents:true}));
   const created=propose({agents});
   assert.ok('validated' in created);
   assert.deepEqual(propose({agents}),created);
   const {id,expectedVersion}=created;
   assert.ok('error' in f.propose({...f.plan,id,expectedVersion}));
-  assert.ok('error' in f.store.proposals.invoke({...scope,conversationId:'x'},'workflow_catalog','lookup',{proposalId:id}));
+  assert.ok('error' in f.store.proposals.invoke({...scope,conversationId:'x'},'catalog','lookup',{proposalId:id}));
   const change={id,expectedVersion,agents:[{...agents[0],name:'Author'},agents[1]]};
   assert.ok('validated' in propose(change,'edit'));
   assert.ok('error' in propose(change,'late'));
   f.reopen();
-  const catalog=f.store.proposals.invoke(scope,'workflow_catalog','lookup',{proposalId:id});
+  const catalog=f.store.proposals.invoke(scope,'catalog','lookup',{proposalId:id});
   assert.ok('editableAgents' in catalog);
   assert.deepEqual(catalog.editableAgents,{...change,expectedVersion:2});
   const approve=(message:string,version:number,key=randomUUID() as string)=>f.store.enqueue(scope.conversationId,key,message,
@@ -141,7 +141,7 @@ test('standalone agents are edited in place, permission checked, isolated, durab
   assert.throws(()=>approve('Сохрани агентов',1,key));
   assert.equal(f.store.listAgents().length,2);
   assert.equal(f.store.listWorkflows().length,0);
-  const found=f.store.proposals.invoke(scope,'workflow_catalog','lookup',{search:'article author'});
+  const found=f.store.proposals.invoke(scope,'catalog','lookup',{search:'article author'});
   assert.ok('agents' in found);
   assert.equal(found.agents?.length,1);
   assert.doesNotMatch(JSON.stringify(found),/Internal/);
@@ -151,7 +151,7 @@ test('insertion preserves writer identity and saved workflows can supply a reusa
   const {scope,store,plan,propose}=fixture(t);
   const draft=store.saveAgent(randomUUID(),0,{name:'Helper',description:'Look up facts',avatar:'initials',avatarTone:'iris',
     model:'default',thinking:'default',instructions:'private prompt',piTools:['workflow_design','read'],mcpTools:[]});
-  const before=store.proposals.invoke(scope,'workflow_catalog','list',{});
+  const before=store.proposals.invoke(scope,'catalog','list',{});
   assert.ok('draftAgents' in before && before.draftAgents?.length===1 && !before.agents?.length);
   const revisionId=store.publishAgent(draft.id,1).revisions[0].id;
   const ready={revisionId,name:'Helper',task:'Find references'};
@@ -164,7 +164,7 @@ test('insertion preserves writer identity and saved workflows can supply a reusa
   const saved=store.proposals.apply({type:'workflow.proposal.save',conversationId:scope.conversationId,id:p.id,
     expectedVersion:1,requestId:randomUUID(),publish:false,grants:['1:read']});
   assert.equal(store.listAgents().length,7);
-  const catalog=store.proposals.invoke(scope,'workflow_catalog','list',{workflowId:saved.saved!.workflowId});
+  const catalog=store.proposals.invoke(scope,'catalog','list',{workflowId:saved.saved!.workflowId});
   assert.ok('workflow' in catalog && catalog.workflow && 'steps' in catalog.workflow);
   assert.deepEqual(catalog.workflow.steps?.[1],ready);
   assert.equal(catalog.workflow.steps?.[4].reviewOf,3);
@@ -174,7 +174,7 @@ test('insertion preserves writer identity and saved workflows can supply a reusa
 test('only an explicit single-agent confirmation in Work can publish the current version',t=>{
   const {store,scope}=fixture(t);
   const agents=[{name:'Frontend',description:'UI',instructions:'Design screens'}];
-  const result=store.proposals.invoke(scope,'agent_propose','create',{agents});
+  const result=store.proposals.invoke(scope,'agents','create',{agents});
   assert.ok('validated' in result);
   const approve=(chat:string)=>store.enqueue(chat,randomUUID(),'Сохрани агента',[],undefined,[],[],undefined,
     {id:result.id,expectedVersion:result.expectedVersion});

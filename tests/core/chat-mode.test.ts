@@ -186,7 +186,7 @@ test('only a pinned workflow designer in active Work may propose, even after swi
     opened.push(options)
     return {async prompt(){
       if(options.onWorkflow){
-        const result=options.onWorkflow('workflow_catalog','catalog',{}) as {agents:unknown[]}
+        const result=options.onWorkflow('pipa_workflows','catalog',{action:'list'}) as {agents:unknown[]}
         assert.ok(Array.isArray(result.agents))
       }
       return {status:'succeeded'}
@@ -198,7 +198,7 @@ test('only a pinned workflow designer in active Work may propose, even after swi
     const chat=await ordinary(core,root,published.revisions[0].id)
     await send(core,chat.id,'work');await idle(core)
     assert.ok(opened[0].onWorkflow)
-    assert.throws(()=>opened[0].onWorkflow!('workflow_catalog','late',{}))
+    assert.throws(()=>opened[0].onWorkflow!('pipa_workflows','late',{action:'list'}))
     await core.handle(mode(chat.id,0,'ask'));await send(core,chat.id,'ask');await idle(core)
     assert.equal(opened[1].onWorkflow,undefined)
     assert.deepEqual(opened[1].agent?.piTools,[])

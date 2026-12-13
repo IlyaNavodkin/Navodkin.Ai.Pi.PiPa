@@ -1,3 +1,4 @@
+import {invokeProductTool} from './product-tools';
 import {modelBrowserNote} from './browser-subject';
 import type {SkillRevealPath,SkillRevealRequest} from '../contracts/skill-reveal';
 import type {BrowserCaptureRead,BrowserCaptureContent} from '../contracts/browser-capture';
@@ -447,7 +448,7 @@ export class Core {
       case 'agent.publish':
         return this.publishAgentRevision(request.id, request.expectedVersion);
       case 'workflow.proposal.list':
-        return { proposals: this.store.proposals.list(request.conversationId) };
+        return { proposals: this.store.proposals.suggestions(request.conversationId) };
       case 'workflow.proposal.edit':
       case 'workflow.proposal.save':
         return { proposals: [this.store.proposals.apply(request)] };
@@ -1720,14 +1721,18 @@ export class Core {
           !run.turn.operation && !run.settled && !run.abortRequested && boundSession && run.session === boundSession &&
           this.store.conversation(conversationId).mode === 'work') return run;
     };
-    const design = { workflows: !storedAgent || storedAgent.piTools.includes('workflow_design'),
+    const design = { workspace: !storedAgent, capture:!storedAgent&&!!agent?.piTools.includes('write'), workflows: !storedAgent || storedAgent.piTools.includes('workflow_design'),
       agents: !storedAgent || storedAgent.piTools.includes('agent_design') };
     if (mode === 'work' && !managedChild && !conversation.managedWorkflowRunId && (design.workflows || design.agents)) {
       options.design = design;
       options.onWorkflow = (name, callId, args) => {
         const run = activeTurn();
         if (!run) throw new RequestError('Нет активного хода Work.');
-        return this.store.proposals.invoke({projectId:project.id,conversationId,turnId:run.turn.id},name,callId,args,design);
+        return invokeProductTool({
+          store:this.store, access:design, scope:{projectId:project.id,conversationId,turnId:run.turn.id},
+          signal:run.toolAbort.signal, recent:()=>this.logs.recent(project.id),
+          skills:async()=> (await this.skills.list(this.skillProject(project.id))).candidates,
+        },name,callId,args);
       };
     }
     let releasing: Promise<void> | undefined;

@@ -1,4 +1,4 @@
-import {confirmsAgents,isAgentApproval,type AgentApproval,isProposalRequest,type ProposalRequest,type ChatProposal} from './workflow-proposal';
+import {confirmsAgents,isAgentApproval,type AgentApproval,isProposalRequest,type ProposalRequest,type ChatSuggestion} from './workflow-proposal';
 import { isAppearance, type AssistantAppearance } from './mascot';
 import type {FeedEntry} from './chat-feed';
 import {isShelfRequest,type ShelfRequest,type ShelfSnapshot} from './workspace-shelf';
@@ -265,7 +265,7 @@ export type DesktopRequest =
   | WorkflowRunRequest | WorkflowCommentRequest | RecoveryInboxRequest;
 
 export type DesktopValue = MemoryValue | {kind:'chat_image';image:ChatImage} | import('./files').FileSuggestions | UsageReport | LogPage | Snapshot | Project | Conversation | ConversationForkResult | Turn | AgentDefinition | { agents: AgentDefinition[] } | { models: PiModel[] } |
-  { proposals: ChatProposal[] } | WorkflowDefinition | WorkflowRevision | { workflows: WorkflowDefinition[] } | {examples:InstalledExample[]} | ProjectFilesResult | WorkflowRunValue | ProjectDiffResult | WorkspaceDiagnostics |
+  { proposals: ChatSuggestion[] } | WorkflowDefinition | WorkflowRevision | { workflows: WorkflowDefinition[] } | {examples:InstalledExample[]} | ProjectFilesResult | WorkflowRunValue | ProjectDiffResult | WorkspaceDiagnostics |
   ProjectRevertPreview | ProjectRevertResult | WorkflowCommentsPage | WorkflowCommentResult | RecoveryInbox | HumanQuestionsResult | McpValue | ArtifactValue |
   ChatGroupValue | ProjectWorktreeValue | SkillValue | ChatRewindPreview | ChatRewindResult | ShelfSnapshot | ChatHistoryPage | ChatHistoryHits;
 

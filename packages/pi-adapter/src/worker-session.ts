@@ -139,11 +139,16 @@ export class PiWorkerSession implements PiSession {
       case "settled": active.ready=false;return;
       case "human_tool": this.observeHumanTool(active,event);return;
       case "workflow_request": {
-        let result="Workflow tools unavailable";
+        const handler=this.onWorkflow;
+        const respond=(result:string)=>{
+          if(this.active!==active)return;
+          void this.data({type:"workflow_response",requestId:event.requestId,result}).catch(()=>{});
+        };
         try {
-          if(this.onWorkflow) result=JSON.stringify(this.onWorkflow(event.name,event.callId,event.args));
-        } catch { result="Outcome unknown. Check workflow_catalog before retrying."; }
-        void this.data({type:"workflow_response",requestId:event.requestId,result}).catch(()=>{});
+          const outcome=handler?.(event.name,event.callId,event.args);
+          void Promise.resolve(outcome).then(value=>respond(JSON.stringify(value??{error:"Tool unavailable"})))
+            .catch(()=>respond(JSON.stringify({outcome:"unknown",error:"Inspect current state before retrying."})));
+        } catch { respond(JSON.stringify({outcome:"unknown",error:"Inspect current state before retrying."})); }
         return;
       }
       case "ui_request":

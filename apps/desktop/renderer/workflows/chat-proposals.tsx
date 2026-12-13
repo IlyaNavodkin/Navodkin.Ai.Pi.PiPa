@@ -2,7 +2,7 @@ import { createContext, lazy, Suspense, useContext, useEffect, useRef, useState 
 import { CodeBlock } from '../ui/code-block'
 import { Button, Checkbox, Textarea } from '@mantine/core'
 import type { Project, AgentRevision } from '../../../../packages/contracts'
-import type { WorkflowProposal as Proposal, ChatProposal, WorkflowPlan, ProposalRequest } from '../../../../packages/contracts/workflow-proposal'
+import type { WorkflowProposal as Proposal, ChatSuggestion, RunProposal, WorkflowPlan, ProposalRequest } from '../../../../packages/contracts/workflow-proposal'
 import { MAX_WORKFLOW_INPUT_LENGTH } from '../../../../packages/contracts/workflow-run'
 import { useInterfaceLocale } from '../locale-provider'
 import { Dialog, DialogActions } from '../ui/dialog'
@@ -14,7 +14,7 @@ import './chat-proposals.css'
 const Preview = lazy(()=>import('./proposal-preview.js').then(m=>({default:m.ProposalPreview})))
 const Start = lazy(()=>import('./workflow-run-screens.js').then(m=>({default:m.StartWorkflow})))
 type Action = 'view'|'edit'|'save'|'run'
-const Context = createContext<{items:ChatProposal[]; open:(item:Proposal,action:Action)=>void}>({items:[],open:()=>{}})
+const Context = createContext<{items:ChatSuggestion[]; launch:(item:RunProposal)=>void; open:(item:Proposal,action:Action)=>void}>({items:[],launch:()=>{},open:()=>{}})
 export const ProposalProvider = Context.Provider
 
 async function request(command:ProposalRequest) {
@@ -26,12 +26,13 @@ async function request(command:ProposalRequest) {
 export function useProposals(chat:string|undefined, project:Project|undefined, sequence:{current:number},
   otherRequest:number, refresh:()=>void, editSaved:(id:string)=>void, started:(project:string,run:string)=>void, failure:(message:string)=>void,
   agents:AgentRevision[], compose:(text:string)=>void) {
-  const [records,setRecords]=useState<ChatProposal[]>([])
+  const [records,setRecords]=useState<ChatSuggestion[]>([])
   const [panel,setPanel]=useState<{id:string;edit:boolean;sequence:number}>()
+  const [launch,setLaunch]=useState<RunProposal>()
   const [dialog,setDialog]=useState<{item:Proposal;run:boolean}>()
   const generation=useRef(0)
   const items=records.filter(p=>p.conversationId===chat && p.projectId===project?.id)
-  const selected=panel && panel.sequence>=otherRequest ? items.find((p):p is Proposal=>p.kind!=='agents'&&p.id===panel.id) : undefined
+  const selected=panel && panel.sequence>=otherRequest ? items.find((p):p is Proposal=>p.kind!=='agents'&&p.kind!=='run'&&p.id===panel.id) : undefined
   function open(item:Proposal,action:Action) {
     if(action==='edit' && item.saved){editSaved(item.saved.workflowId);return}
     if(action==='view'||action==='edit')setPanel({id:item.id,edit:action==='edit',sequence:++sequence.current})
@@ -40,11 +41,12 @@ export function useProposals(chat:string|undefined, project:Project|undefined, s
   useEffect(()=>{
     setPanel(undefined)
     setRecords([])
+    setLaunch(undefined)
     setDialog(undefined)
     if(!chat)return
     let disposed=false
     const seen=new Set<string>()
-    let known:ChatProposal[]=[]
+    let known:ChatSuggestion[]=[]
     async function read(auto:boolean){
       const epoch=++generation.current
       try{
@@ -52,14 +54,14 @@ export function useProposals(chat:string|undefined, project:Project|undefined, s
         if(disposed||generation.current!==epoch)return
         setRecords(list)
         const latest=list.at(-1)
-        if(auto && latest && latest.kind!=='agents' && !known.some(p=>p.id===latest.id&&p.version===latest.version))open(latest,'view')
+        if(auto && latest && latest.kind!=='agents' && latest.kind!=='run' && !known.some(p=>p.id===latest.id&&p.version===latest.version))open(latest,'view')
         known=list
       }catch(e){if(!disposed)failure(String(e))}
     }
     const off=window.piPa.onEvent(event=>{
       if(event.type!=='turn'||event.turn.conversationId!==chat)return
       const t=event.turn
-      const action=t.activity?.tools.findLast(tool=>(tool.name==='workflow_propose'||tool.name==='agent_propose') && tool.status==='succeeded')
+      const action=t.activity?.tools.findLast(tool=>['pipa_agents','pipa_workflows','pipa_runs'].includes(tool.name) && tool.status==='succeeded')
       const key=t.id+':'+action?.id+':'+action?.occurredAt
       if(action && !seen.has(key)){seen.add(key);void read(true)}
     })
@@ -75,13 +77,13 @@ export function useProposals(chat:string|undefined, project:Project|undefined, s
   async function change(p:Proposal,action:{type:'workflow.proposal.edit';plan:WorkflowPlan}|{type:'workflow.proposal.save';publish:boolean;grants:string[]}) {
     const [item]=await request({...action,conversationId:p.conversationId,id:p.id,expectedVersion:p.version,requestId:crypto.randomUUID()})
     setRecords(rows=>rows.map(r=>r.id===item.id?item:r))
-    if(item.kind==='agents')throw Error('Unexpected agent proposal')
+    if(item.kind==='agents'||item.kind==='run')throw Error('Unexpected agent proposal')
     if(item.saved)refresh()
     return item
   }
-  const done=(run:{projectId:string;id:string})=>{setDialog(undefined);started(run.projectId,run.id)}
+  const done=(run:{projectId:string;id:string})=>{setDialog(undefined);setLaunch(undefined);started(run.projectId,run.id)}
   return {
-    value:{items,open}, published,
+    value:{items,open,launch:setLaunch}, published,
     approval:latestAgents&&!latestAgents.published?{id:latestAgents.id,expectedVersion:latestAgents.version}:undefined,
     sequence:selected?panel?.sequence:undefined,
     panel:selected&&<Suspense fallback={null}><Preview key={selected.id+':'+selected.version+':'+panel?.edit} item={selected}
@@ -89,7 +91,10 @@ export function useProposals(chat:string|undefined, project:Project|undefined, s
         await change(selected,{type:'workflow.proposal.edit',plan})
         setPanel(current=>current && {...current,edit:false})
       }}/></Suspense>,
-    dialog:dialog&&project&&dialog.item.conversationId===chat&&dialog.item.projectId===project.id&&
+    dialog:launch&&project&&launch.projectId===project.id&&launch.conversationId===chat?
+      <Suspense fallback={null}><Start project={project} revisions={[]} pinnedRevisionId={launch.revisionId}
+        initialInput={launch.input} onClose={()=>setLaunch(undefined)} onStarted={done}/></Suspense>:
+      dialog&&project&&dialog.item.conversationId===chat&&dialog.item.projectId===project.id&&
       (dialog.item.saved?.revisionId ? <Suspense fallback={null}><Start project={project} revisions={[]}
         pinnedRevisionId={dialog.item.saved.revisionId} onClose={()=>setDialog(undefined)} onStarted={done}/></Suspense> :
         <Confirm item={dialog.item} project={project} run={dialog.run} close={()=>setDialog(undefined)}
@@ -98,11 +103,18 @@ export function useProposals(chat:string|undefined, project:Project|undefined, s
 }
 
 export function ProposalCard({turnId}:{turnId:string}){
-  const {items,open}=useContext(Context)
+  const {items,open,launch}=useContext(Context)
   const {locale}=useInterfaceLocale()
   const ru=locale==='ru'
   const p=items.find(r=>r.turnId===turnId)
   if(!p)return null
+  if(p.kind==='run')return <section className="pp-proposal" aria-label={ru?'Предложенный запуск':'Proposed run'}>
+    <div className="pp-proposal-actions"><Icon name="flow" size={16}/><strong>{p.name} · v{p.number}</strong></div>
+    {p.input&&<div>{p.input}</div>}
+    <div className="pp-proposal-actions"><Button size="xs" className="button button-primary" onClick={()=>launch(p)}>
+      {ru?'Проверить и запустить':'Review and run'}
+    </Button></div>
+  </section>
   if(p.kind==='agents'){
     const latest=items.findLast(a=>a.kind==='agents')
     return <div className="message-body pipa-markdown">

@@ -1,3 +1,4 @@
+import {productTools} from '../../contracts/product-tools.js';
 import { createHash } from "node:crypto";
 import { AGENT_PI_TOOLS, AGENT_PROJECT_TOOLS, type PiActivity } from "../../contracts/index.js";
 import {safeInputUsage,safeDuration,type ThinkingStage} from '../../contracts/activity-display.js';
@@ -11,6 +12,8 @@ import { browserInputToolNames, browserNavigationToolNames, browserTabToolName, 
 const browserOutcomes = new Set<string>([...Object.values(browserInputToolNames), ...Object.values(browserNavigationToolNames),
   ...Object.values(browserFileToolNames),...diagnosticOps.map(diagnosticTool)]);
 const displayedTools = new Set<string>([
+  ...productTools,
+  // Recognize historical activity in conversations recorded before ADR-070.
   'workflow_catalog','workflow_propose','agent_propose',
   ...AGENT_PI_TOOLS,
   ...AGENT_PROJECT_TOOLS,

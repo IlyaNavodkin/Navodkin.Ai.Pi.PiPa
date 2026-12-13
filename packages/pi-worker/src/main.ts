@@ -197,7 +197,7 @@ async function openSession(options:WorkerOpenOptions):Promise<Session>{
     ?SessionManager.open(options.sessionFile,options.sessionDir):SessionManager.create(options.cwd,options.sessionDir);
   const {session,modelFallbackMessage}=await createAgentSession({cwd:options.cwd,agentDir:options.agentDir,
     resourceLoader,settingsManager,sessionManager,tools:[...options.tools],
-    ...(!inspectionTools && options.tools.includes("workflow_catalog") ? { customTools: (await workflowTools(send)).filter(t=>options.tools.includes(t.name)) } : {}),
+    ...(!inspectionTools && options.tools.includes("pipa_capabilities") ? { customTools: await workflowTools(send,options.tools) } : {}),
     ...(inspectionTools ? { customTools: inspectionTools, excludeTools: ["mcp__*","codemode","tool_search"] } : {})});
   try{
     if(modelFallbackMessage&&!options.model)throw Error("Pi could not restore the transcript model.");

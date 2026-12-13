@@ -4,7 +4,7 @@ import { AGENT_PI_TOOLS, AGENT_PROJECT_TOOLS, ASK_HUMAN_CAPABILITY } from '../co
 import { MAX_WORKFLOW_RUN_ACTIVATIONS } from '../contracts/workflow-run';
 import { isWorkflowGraph, validateWorkflowGraph, describeWorkflowIssue, type WorkflowGraph } from '../contracts/workflow';
 import { workflowPiTools, proposalRestriction } from '../contracts/workflow-tools';
-import { confirmsAgents, isAgentBatch, proposalGraph, type AgentProposal, type ChatProposal, type ProposedAgent, type AgentApproval, isWorkflowPlan, type WorkflowPlan, type WorkflowProposal, type ProposalAction } from '../contracts/workflow-proposal';
+import { confirmsAgents, isAgentBatch, proposalGraph, type AgentProposal, type ChatProposal, type ChatSuggestion, type RunProposal, type ProposedAgent, type AgentApproval, isWorkflowPlan, type WorkflowPlan, type WorkflowProposal, type ProposalAction } from '../contracts/workflow-proposal';
 import { RequestError } from './request-error';
 import type { Store } from './store';
 
@@ -43,13 +43,31 @@ export class WorkflowProposals {
   }
 
   list(chat:string): ChatProposal[] {
+    return this.suggestions(chat).filter((p):p is ChatProposal=>p.kind!=='run');
+  }
+
+  suggestRun(scope:Scope,callId:string,revisionId:string,input:string){
+    const revision=this.store.workflowRevision(revisionId);
+    const key='pi:'+scope.turnId+':'+callId;
+    const existing=this.suggestions(scope.conversationId).find(p=>p.turnId===scope.turnId);
+    if(existing){
+      if(existing.kind!=='run'||!this.delivered(existing.id,key)||existing.revisionId!==revisionId||existing.input!==input)
+        return {error:'Use a separate turn for a new run request.'};
+      return {outcome:'awaiting_confirmation',proposalId:existing.id};
+    }
+    const p:RunProposal={...scope,id:randomUUID(),kind:'run',name:revision.name,number:revision.number,revisionId,input,version:1};
+    this.atomic(()=>this.record(p,key));
+    return {outcome:'awaiting_confirmation',proposalId:p.id};
+  }
+
+  suggestions(chat:string): ChatSuggestion[] {
     return this.db.prepare(`SELECT value FROM workflow_proposals p WHERE conversation_id=?
       AND NOT EXISTS (SELECT 1 FROM chat_archived_turns a WHERE a.turn_id=p.turn_id)
       ORDER BY (SELECT max(rowid) FROM workflow_proposal_receipts WHERE proposal_id=p.id)`)
       .all(chat).map(r=>JSON.parse(String(r.value)));
   }
 
-  private catalog(agents=this.store.listAgents()) {
+  catalog(agents=this.store.listAgents()) {
     return agents.flatMap(a=>[...a.revisions].reverse()).map(r=>({revisionId:r.id, name:r.name, number:r.number,
       description:r.settings.description.slice(0,320),tools:workflowPiTools(r.settings),chatTools:r.settings.piTools,
       skills:r.settings.skillSnapshotIds?.length??0,mcpTools:r.settings.mcpTools.length,
@@ -68,7 +86,7 @@ export class WorkflowProposals {
     const graphs=this.store.listWorkflows();
     const workflow=graphs.find(w=>w.id===workflowId);
     if(workflowId!==undefined&&!workflow)return {error:'Workflow not found'};
-    const workflows=graphs.map(w=>({workflowId:w.id,name:w.draft.name,version:w.revisions.at(-1)?.number,
+    const workflows=graphs.map(w=>({workflowId:w.id,name:w.draft.name,version:w.revisions.at(-1)?.number,revisionId:w.revisions.at(-1)?.id,
       draft:!w.revisions.some(r=>r.draftVersion===w.draftVersion),route:w.draft.nodes.map(n=>n.label)})).filter(matches);
     const open=all.filter(p=>pending(p)&&(p.kind==='agents'?design.agents:design.workflows));
     const selected=open.filter(p=>proposalId===undefined||p.id===proposalId);
@@ -78,20 +96,21 @@ export class WorkflowProposals {
     const page=<T,>(rows:T[])=>rows.slice(offset,offset+20);
     return {agents:page(agents),draftAgents:page(drafts),workflows:page(workflows),
       nextOffset:offset+20<Math.max(agents.length,drafts.length,workflows.length)?offset+20:undefined,
-      workflow:workflow&&{name:workflow.draft.name,...route(workflow.draft)},
+      workflow:workflow&&{name:workflow.draft.name,revisions:workflow.revisions.map(r=>({name:r.name,revisionId:r.id,number:r.number})),...route(workflow.draft)},
       proposals:open.map(p=>({id:p.id,name:p.kind==='agents'?p.agents.map(a=>a.name).join(', '):p.plan.name,kind:p.kind??'workflow'})),
       tools:allowed,limits:'1–12 sequential agents. Optional final reviewers share a writer and 2–8 total drafts. User must approve tools. Only published revisions without unavailable can be reused.',
       editable:current&&summary(current),editableAgents:batch&&summary(batch)};
   }
 
-  invoke(scope:Scope,name:string,callId:string,args:unknown,design:Design={agents:true,workflows:true}) {
+  invoke(scope:Scope,name:'catalog'|'agents'|'workflow',callId:string,args:unknown,design:Design={agents:true,workflows:true}) {
     if (!args || typeof args!=='object' || Array.isArray(args) || typeof callId!=='string' || !callId || callId.length>512)
       return {error:'Invalid arguments'};
     if(!design.agents&&!design.workflows)return {error:'Design disabled'};
     const all=this.list(scope.conversationId);
-    if(name==='workflow_catalog')return this.lookup(args,all,design);
-    const batch=name==='agent_propose';
-    if(!(batch&&design.agents || name==='workflow_propose'&&design.workflows))return {error:'Tool unavailable'};
+    if(name==='catalog')return this.lookup(args,all,design);
+    if(this.suggestions(scope.conversationId).some(p=>p.turnId===scope.turnId&&p.kind==='run'))return {error:'This turn already has a run request.'};
+    const batch=name==='agents';
+    if(!(batch&&design.agents || name==='workflow'&&design.workflows))return {error:'Tool unavailable'};
     const {id,expectedVersion,...plan}=args as Record<string,unknown>;
     const operation='pi:'+scope.turnId+':'+callId;
     const repeated=all.find(p=>this.delivered(p.id,operation));
@@ -177,7 +196,7 @@ export class WorkflowProposals {
   private delivered(id:string,key:string) {
     return !!this.db.prepare('SELECT 1 FROM workflow_proposal_receipts WHERE proposal_id=? AND operation=?').get(id,key);
   }
-  private record(p:ChatProposal,key:string) {
+  private record(p:ChatSuggestion,key:string) {
     this.db.prepare(`INSERT INTO workflow_proposals VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET value=excluded.value,turn_id=excluded.turn_id`)
       .run(p.id,p.conversationId,p.turnId,JSON.stringify(p));
     this.db.prepare('INSERT INTO workflow_proposal_receipts VALUES(?,?)').run(p.id,key);

@@ -68,12 +68,12 @@ test('real workspace extension adds only pi_pa and intersects revision grants wi
 });
 
 test('only active Work chat tools advertise workflow design within the shared context budget',()=>{
-  const tools=[...onlyLocal,'workflow_catalog','workflow_propose',...Array.from({length:32},(_,i)=>alias(i))];
+  const tools=[...onlyLocal,'pipa_capabilities','pipa_workflows','pipa_agents',...Array.from({length:32},(_,i)=>alias(i))];
   const input={tools,scope:'chat',mode:'work',diagnostics:['BRW-303','PI-102','PI-101','BRW-309']} as const;
   const section=buildPiPaContext(input);
-  assert.match(section,/workflow_catalog then workflow_propose/);
+  assert.match(section,/pipa_capabilities/);
   assert.ok(bytes(section)<=1024);
-  for(const scope of ['workflow','subagent'] as const)assert.doesNotMatch(buildPiPaContext({...input,scope}),/workflow_propose/);
-  assert.doesNotMatch(buildPiPaContext({...input,mode:'ask'}),/workflow_propose/);
-  assert.doesNotMatch(buildPiPaContext({...input,tools:['workflow_catalog']}),/workflow_catalog/);
+  for(const scope of ['workflow','subagent'] as const)assert.doesNotMatch(buildPiPaContext({...input,scope}),/pipa_capabilities/);
+  assert.doesNotMatch(buildPiPaContext({...input,mode:'ask'}),/pipa_capabilities/);
+  assert.doesNotMatch(buildPiPaContext({...input,tools:['pipa_workflows']}),/pipa_capabilities/);
 });

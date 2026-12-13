@@ -1,3 +1,4 @@
+import {productTools} from '../../contracts/product-tools.js';
 import { AGENT_PI_TOOLS, AGENT_PROJECT_TOOLS, ASK_HUMAN_CAPABILITY, SUBAGENT_CAPABILITY, type ConversationMode } from "../../contracts/index.js";
 import { browserInputToolNames, browserNavigationToolNames, browserTabToolName, browserToolNames, browserFilesListName, browserFileToolNames } from "./browser-channel.js";
 
@@ -9,7 +10,7 @@ const ENCLOSURE_BYTES = Buffer.byteLength("<pi_pa>\n\n</pi_pa>", "utf8");
 const READ = AGENT_PI_TOOLS;
 const BROWSER_VIEW = [...Object.values(browserToolNames), browserTabToolName, browserFilesListName];
 const BROWSER_CONTROL = [...Object.values(browserNavigationToolNames), ...Object.values(browserInputToolNames), ...Object.values(browserFileToolNames)];
-const KNOWN_TOOLS = new Set<string>([...READ, ...AGENT_PROJECT_TOOLS, ASK_HUMAN_CAPABILITY, SUBAGENT_CAPABILITY, ...BROWSER_VIEW, ...BROWSER_CONTROL, "workflow_catalog", "workflow_propose", "agent_propose"]);
+const KNOWN_TOOLS = new Set<string>([...READ, ...AGENT_PROJECT_TOOLS, ASK_HUMAN_CAPABILITY, SUBAGENT_CAPABILITY, ...BROWSER_VIEW, ...BROWSER_CONTROL, ...productTools]);
 const MCP_ALIAS = /^mcp_[0-9a-f]{32}$/;
 export interface WorkspaceContext {
   mode: ConversationMode;
@@ -66,9 +67,8 @@ export function buildPiPaContext({ mode, scope, tools,diagnostics }: WorkspaceCo
     ? "Mode: Ask. Inspect and explain; do not change files, run commands, or invoke write tools."
     : "Mode: Work. Use only the capabilities enabled for this scope.";
   const codes=scope!=='subagent'&&grant.has('read')?summary(diagnostics):[];
-  const design = mode === "work" && scope === "chat" && grant.has("workflow_catalog");
-  const designs = ["workflow_propose","agent_propose"].filter(name=>grant.has(name));
-  const rules = (design && designs.length ? "For agents/workflows inspect workflow_catalog then "+designs.join(" or ")+". Only users publish/run. " : "") + "Report unknown action outcomes; do not retry them without inspecting or asking the operator."+
+  const product = mode === "work" && scope === "chat" && grant.has("pipa_capabilities");
+  const rules = (product ? "Use pipa_capabilities for Pi Pa guides. List before proposing. Only users publish/run. " : "") + "Report unknown action outcomes; do not retry them without inspecting or asking the operator."+
     (scope === "workflow"
       ? " Report missing file permissions if needed. Never bypass them. Reply text is not a saved artifact."
       : "")+

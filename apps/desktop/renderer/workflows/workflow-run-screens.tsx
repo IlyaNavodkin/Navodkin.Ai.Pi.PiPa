@@ -75,14 +75,14 @@ function agentAssignments(revision: WorkflowRevision | undefined, agents: readon
     ? [[node.id, names.get(node.agentRevisionId) ?? '#' + node.agentRevisionId.slice(0, 8)] as const] : []))
 }
 
-export function StartWorkflow({ project, revisions, pinnedRevisionId, unpublished, onClose, onStarted }: {
-  revisions: readonly AgentRevision[]; pinnedRevisionId?: string; unpublished?: boolean
+export function StartWorkflow({ project, revisions, pinnedRevisionId, initialInput, unpublished, onClose, onStarted }: {
+  revisions: readonly AgentRevision[]; pinnedRevisionId?: string; initialInput?:string; unpublished?: boolean
   project: Project; onClose(): void; onStarted(run: WorkflowRun): void
 }) {
   const { locale } = useInterfaceLocale()
   const { start: labels, cancel, commandError } = workflowRunMessages[locale]
   const [revisionId, setRevisionId] = useState(pinnedRevisionId ?? '')
-  const [input, setInput] = useState('')
+  const [input, setInput] = useState(initialInput??'')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
   const [preview, setPreview] = useState<WorkflowCheckPreview>()

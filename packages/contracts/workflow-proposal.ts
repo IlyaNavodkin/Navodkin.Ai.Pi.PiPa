@@ -30,7 +30,20 @@ export interface AgentProposal {
   agents:ProposedAgent[];
   published?:{id:string;revisionId:string;number:number}[];
 }
+export interface RunProposal {
+  kind:'run';
+  id:string;
+  conversationId:string;
+  projectId:string;
+  turnId:string;
+  version:number;
+  name:string;
+  number:number;
+  revisionId:string;
+  input:string;
+}
 export type ChatProposal = WorkflowProposal | AgentProposal;
+export type ChatSuggestion = ChatProposal | RunProposal;
 export interface WorkflowProposal {
   kind?:'workflow';
   id: string;

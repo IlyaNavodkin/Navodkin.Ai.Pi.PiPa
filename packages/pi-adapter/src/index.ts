@@ -1,3 +1,4 @@
+import {grantedProductTools,type ProductAccess} from '../../contracts/product-tools.js';
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { mkdir, readdir, realpath } from "node:fs/promises";
@@ -39,7 +40,7 @@ export type PiSessionOptions = ConnectionOptions & {
   mcp?: McpConnectionOptions;
   subagent?: SubagentConnectionOptions;
   configuration?: PiSessionConfiguration;
-  design?: {workflows:boolean;agents:boolean};
+  design?: ProductAccess;
   onWorkflow?: (name:string,callId:string,args:unknown)=>unknown;
   onHumanQuestion?: (pending: PiHumanQuestion) => void;
 };
@@ -185,11 +186,7 @@ export async function preparePiSession(options: PiSessionOptions) {
     throw new PiConfigurationError("Для ревизии агента не настроены вопросы пользователю в этом чате.");
   }
   const onWorkflow = !ask && (options.scope ?? "chat") === "chat" ? options.onWorkflow : undefined;
-  if (onWorkflow) {
-    tools.push("workflow_catalog");
-    if (options.design?.workflows ?? true) tools.push("workflow_propose");
-    if (options.design?.agents) tools.push("agent_propose");
-  }
+  if (onWorkflow && options.design) tools.push(...grantedProductTools(options.design));
   if (onHumanQuestion) tools.push(ASK_HUMAN_CAPABILITY);
   if (thinking !== undefined && !permittedThinking.has(thinking)) {
     throw new PiConfigurationError("Указанный уровень thinking не поддерживается.");

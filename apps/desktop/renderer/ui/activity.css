@@ -74,7 +74,6 @@
   .pp-trace .pipa-audit-values {grid-template-columns:minmax(0,1fr)}
   .pipa-composer-box .pipa-composer-actions .pipa-model-open {max-width:13rem}
   .chat-heading {flex-wrap:wrap}
-  .pipa-toolbar-item .pipa-toolbar-popup {max-width:65cqi}
   .pp-source .pipa-code-toolbar {font-size:.74rem}
 }
 @container pp-runs (max-width:690px){.workflow-runs-grid {grid-template-columns:minmax(0,1fr)}.workflow-runs-grid>.wf-library-list {max-height:180px;overflow:auto}}

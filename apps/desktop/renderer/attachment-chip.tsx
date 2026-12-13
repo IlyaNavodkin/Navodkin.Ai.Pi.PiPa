@@ -1,3 +1,4 @@
+import {usePanelEscape} from './ui/popovers'
 import { Popover } from '@mantine/core'
 import { useState, type ReactNode } from 'react'
 import { isProjectFileSegment, isProjectPathShape, MAX_ATTACHED_FILES, type ProjectFileAttachment } from '../../../packages/contracts/files'
@@ -44,6 +45,7 @@ interface Props {
 export function AttachmentChip({icon,label,title,removeLabel,remove,children}:Props){
   const [boundary,setBoundary]=useState<HTMLElement|null>(null)
   const opened=!!boundary
+  const button=usePanelEscape(opened,()=>setBoundary(null))
   return <section className={'chat-annotation pp-chip '+(icon==='globe'?'pp-browser-chip':'pp-chat-file')}
     aria-label={label} onKeyDown={event=>{
       if(remove && event.key==='Backspace' && !event.repeat && event.target instanceof HTMLButtonElement &&
@@ -56,7 +58,7 @@ export function AttachmentChip({icon,label,title,removeLabel,remove,children}:Pr
       middlewares={{flip:true,shift:{boundary:boundary??undefined}}}
       preventPositionChangeWhenVisible={false} position="top-start" shadow="md" width="min(360px, calc(100vw - 28px))" transitionProps={{duration:0}}>
       <Popover.Target>
-        <button type="button" className="pp-chip-label" title={title} onClick={e=>setBoundary(opened?null:e.currentTarget.closest("main"))}>
+        <button ref={button} type="button" className="pp-chip-label" title={title} onClick={e=>setBoundary(opened?null:e.currentTarget.closest("main"))}>
           <Icon name={icon} size={14}/><bdi>{title}</bdi>
         </button>
       </Popover.Target>

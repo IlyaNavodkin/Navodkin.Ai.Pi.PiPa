@@ -1,0 +1,29 @@
+/* Floating surfaces share one scale and use the active theme even in a portal. */
+.pipa-menu-surface.mantine-Menu-dropdown,.pipa-toolbar-popup,.pipa-model-popover.mantine-Popover-dropdown,.pp-chip-preview.mantine-Popover-dropdown {
+  color:var(--text);background:var(--pipa-popover);border:1px solid var(--pipa-popover-border);
+  border-radius:calc(var(--pipa-radius) + 3px);box-shadow:var(--pp-shadow);
+  padding:10px;font-size:.84rem;line-height:1.45;overflow-wrap:anywhere;max-width:calc(100vw - 20px);
+  overscroll-behavior:contain;overflow:auto;scroll-padding:6px;app-region:no-drag;
+}
+.pipa-toolbar-item .mantine-Popover-dropdown {max-height:min(65vh,460px);z-index:20}
+.pipa-toolbar-item[open] summary,.pipa-model-open[aria-expanded=true] {color:var(--text);background:var(--pp-selected)}
+.pipa-toolbar-popup button {border-radius:var(--pipa-radius-md);min-height:32px}
+.pipa-toolbar-popup button:disabled {color:var(--muted);opacity:.7}
+.pipa-toolbar-popup button:enabled:hover,.pipa-menu-surface .mantine-Menu-item:is(:hover,[data-hovered]):not([data-disabled]) {background:var(--pipa-row-hover)}
+.pipa-toolbar-popup button[aria-pressed=true],.pipa-menu-surface .mantine-Menu-item[aria-current=page] {background:var(--pp-selected)}
+.pipa-menu-surface.mantine-Menu-dropdown {padding:5px;max-height:min(65vh,520px);min-width:min(185px,80vw)}
+.pipa-menu-surface .mantine-Menu-item {border-radius:var(--pipa-radius-md);padding:7px 10px;min-height:34px;font-weight:550}
+.pipa-menu-surface .mantine-Menu-itemSection {color:var(--muted)}
+.pipa-menu-surface .mantine-Menu-item[data-danger]:enabled,.pipa-menu-surface [data-danger]:enabled .mantine-Menu-itemSection {color:var(--error)}
+.pipa-menu-surface .mantine-Menu-label {font-size:.77rem;padding:8px 10px 4px;color:var(--muted);font-weight:650}
+.pipa-menu-surface .mantine-Menu-itemLabel {min-width:0;white-space:normal}
+.pipa-toolbar-popup button:focus-visible,.pipa-menu-surface .mantine-Menu-item:focus-visible {outline:2px solid var(--focus-border);outline-offset:-2px}
+.pp-agent-menu input[type=search],.pipa-model-popover input[type=search] {background:var(--pp-fill);border-radius:var(--pipa-radius-md);min-height:32px}
+.pp-agent-menu .pp-agent-list button {min-height:36px}
+.pipa-mode-popup p {margin:9px 5px 3px;line-height:1.5}
+.pipa-mode-popup strong {color:var(--text)}
+.pipa-usage-menu .pipa-toolbar-popup>b {display:block;padding:3px 6px 6px}
+.pipa-usage-menu .pipa-toolbar-popup>p {padding-inline:6px;font-variant-numeric:tabular-nums}
+.pipa-usage-menu .pipa-toolbar-popup>button {display:flex;align-items:center;gap:7px;font-weight:600;background:var(--pp-fill)}
+.pp-mentions [role=option] bdi {min-width:0;overflow-wrap:anywhere}
+.pp-mentions p[role=status] {border-top:1px solid var(--pipa-popover-border);padding:8px}

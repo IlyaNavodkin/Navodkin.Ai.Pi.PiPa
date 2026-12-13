@@ -1,3 +1,4 @@
+import {ToolbarPopover} from './ui/popovers'
 import {Checkbox,TextInput} from '@mantine/core'
 import {useEffect,useRef,useState} from 'react'
 import type {AgentDefinition} from '../../../packages/contracts'
@@ -32,13 +33,6 @@ export function AgentSwitcher({agents,revisionId,label,pending,disabled,hasQueue
   useEffect(()=>{
     if(!open)return
     search.current?.focus({preventScroll:true})
-    function outside(e:Event){if(!root.current?.contains(e.target as Node))close()}
-    document.addEventListener('pointerdown',outside)
-    document.addEventListener('focusin',outside)
-    return ()=>{
-      document.removeEventListener('pointerdown',outside)
-      document.removeEventListener('focusin',outside)
-    }
   },[open])
   function choose(id:string|null){
     if(disabled)return
@@ -54,15 +48,12 @@ export function AgentSwitcher({agents,revisionId,label,pending,disabled,hasQueue
       needle?[r.name,r.settings.description,'v'+r.number].some(s=>s.toLocaleLowerCase().includes(needle)):
         all||r===latest||r.id===revisionId)
   }):[]
-  return <details ref={root} name="pipa-compose-tools" className="pipa-toolbar-item pp-agent-switch"
-    onToggle={e=>{
-      setOpen(e.currentTarget.open)
-      if(!e.currentTarget.open){setQuery('');setAll(false)}
-    }}>
-    <summary title={hint}><Icon name={revisionId?'agent':'chat'} size={15}/>
+  return <ToolbarPopover root={root} className="pp-agent-switch" panelClass="pp-agent-menu" title={hint}
+    onToggle={value=>{setOpen(value);if(!value){setQuery('');setAll(false)}}}
+    trigger={<><Icon name={revisionId?'agent':'chat'} size={15}/>
       <span>{pending?(ru?'Назначается…':'Changing…'):title}</span><Icon name="chevron-down" size={13}/>
-    </summary>
-    {open&&<div className="pipa-toolbar-popup pp-agent-menu" role="group" aria-label={ru?'Тип чата и агент':'Chat type and agent'}>
+    </>}>
+    {open&&<div className="pp-agent-body" role="group" aria-label={ru?'Тип чата и агент':'Chat type and agent'}>
       {published&&<TextInput type="search" ref={search} size="xs" value={query} onChange={e=>setQuery(e.currentTarget.value)}
         placeholder={ru?'Поиск по имени, описанию или версии':'Search by name, description or version'}
         aria-label={ru?'Поиск агентов':'Search agents'} leftSection={<Icon name="search" size={14}/>}
@@ -94,5 +85,5 @@ export function AgentSwitcher({agents,revisionId,label,pending,disabled,hasQueue
       {onCatalog&&<button type="button" className="pp-agent-catalog-link" onClick={()=>{close();onCatalog()}}>
         {ru?'Открыть каталог агентов':'Open agent catalog'}<Icon name="chevron-right" size={14}/></button>}
     </div>}
-  </details>
+  </ToolbarPopover>
 }

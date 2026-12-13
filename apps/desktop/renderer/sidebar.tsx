@@ -218,9 +218,9 @@ export function Sidebar(props:SidebarProps){
                   <Menu.Target><button type="button" className="pipa-quiet-action" disabled={props.navigationDisabled}
                     aria-label={actions.actions+': '+project.title}><Icon name="more" size={15}/></button></Menu.Target>
                   <Menu.Dropdown className="pipa-menu-surface">
-                    <Menu.Item onClick={()=>props.onPinProject(project.id)}>{pinned?actions.unpin:actions.pin}</Menu.Item>
-                    <Menu.Item onClick={()=>edit({kind:'project',id:project.id,title:project.title})}>{t.rename}</Menu.Item>
-                    <Menu.Item onClick={()=>edit({kind:'hide',id:project.id,title:project.title})}>{t.hide}</Menu.Item>
+                    <Menu.Item leftSection={<Icon name="pin"/>} onClick={()=>props.onPinProject(project.id)}>{pinned?actions.unpin:actions.pin}</Menu.Item>
+                    <Menu.Item leftSection={<Icon name="write"/>} onClick={()=>edit({kind:'project',id:project.id,title:project.title})}>{t.rename}</Menu.Item>
+                    <Menu.Item leftSection={<Icon name="folder"/>} onClick={()=>edit({kind:'hide',id:project.id,title:project.title})}>{t.hide}</Menu.Item>
                   </Menu.Dropdown>
                 </Menu>
               </>} onToggle={()=>{
@@ -314,8 +314,8 @@ export function Sidebar(props:SidebarProps){
         <Menu.Target><button type="button" className="pipa-quiet-action pipa-new-project" disabled={props.navigationDisabled||busy}>
           <Icon name="plus" size={15}/>{t.newProject}</button></Menu.Target>
         <Menu.Dropdown className="pipa-menu-surface">
-          <Menu.Item onClick={()=>{void apply(undefined)}}>{labels.openFolder}</Menu.Item>
-          <Menu.Item onClick={()=>edit({kind:'create'})}>{t.create}</Menu.Item>
+          <Menu.Item leftSection={<Icon name="folder"/>} onClick={()=>{void apply(undefined)}}>{labels.openFolder}</Menu.Item>
+          <Menu.Item leftSection={<Icon name="plus"/>} onClick={()=>edit({kind:'create'})}>{t.create}</Menu.Item>
         </Menu.Dropdown>
       </Menu>
       <button type="button" className="pipa-quiet-action" disabled={props.navigationDisabled||busy} aria-label={labels.openFolder} title={labels.openFolder} onClick={()=>{void apply(undefined)}}><Icon name="folder" size={15}/></button>

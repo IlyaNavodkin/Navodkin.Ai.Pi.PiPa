@@ -35,14 +35,14 @@ export function SessionRow({id,title,reference,current,pinned,status,updatedAt,d
       {updatedAt&&<time dateTime={updatedAt} title={new Date(updatedAt).toLocaleString(locale)}>{ageLabel(updatedAt,locale)}</time>}
     </div>
     {children}
-    {(onPin||onDelete||onMemory)&&<Menu position="bottom-end" offset={4} withinPortal transitionProps={{duration:0}}>
+    {(onPin||onDelete||onMemory)&&<Menu position="bottom-end" withinPortal transitionProps={{duration:0}}>
       <Menu.Target><button type="button" data-slot="dropdown-menu-trigger" className="pipa-quiet-action pipa-row-action"
         aria-label={copy.actions+': '+title} title={copy.actions} disabled={disabled}><Icon name="more" size={15}/></button></Menu.Target>
       <Menu.Dropdown className="pipa-menu-surface" data-slot="dropdown-menu-content">
-        {onPin&&<Menu.Item onClick={onPin}>{pinned?copy.unpin:copy.pin}</Menu.Item>}
-        {onRename&&<Menu.Item onClick={onRename}>{locale==='ru'?'Переименовать':'Rename'}</Menu.Item>}
-        {onMemory&&<Menu.Item onClick={onMemory}>{locale==='ru'?'Память чата':'Chat storage'}</Menu.Item>}
-        {onDelete&&<Menu.Item disabled={deleteDisabled} title={deleteDisabled?copy.cannot:undefined} onClick={onDelete}>{copy.remove}</Menu.Item>}
+        {onPin&&<Menu.Item leftSection={<Icon name="pin"/>} onClick={onPin}>{pinned?copy.unpin:copy.pin}</Menu.Item>}
+        {onRename&&<Menu.Item leftSection={<Icon name="write"/>} onClick={onRename}>{locale==='ru'?'Переименовать':'Rename'}</Menu.Item>}
+        {onMemory&&<Menu.Item leftSection={<Icon name="inbox"/>} onClick={onMemory}>{locale==='ru'?'Память чата':'Chat storage'}</Menu.Item>}
+        {onDelete&&<Menu.Item data-danger leftSection={<Icon name="trash"/>} disabled={deleteDisabled} title={deleteDisabled?copy.cannot:undefined} onClick={onDelete}>{copy.remove}</Menu.Item>}
       </Menu.Dropdown>
     </Menu>}
   </li>

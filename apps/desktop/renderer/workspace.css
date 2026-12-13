@@ -166,7 +166,7 @@
 .pp-agent-tools {display:flex;flex-wrap:wrap;gap:.3rem}
 .pp-agent-tools span {background:var(--surface);border:1px solid var(--border);border-radius:5px;font: .75rem monospace;padding:.15rem .35rem}
 .pp-agent-switch {max-width:min(16rem,55%)}
-.pp-agent-switch .pp-agent-menu {display:flex;flex-direction:column;gap:.5rem;width:min(21rem,calc(100vw - 3rem));max-height:min(25rem,60vh);font-size:.84rem}
+.pp-agent-body {display:flex;flex-direction:column;gap:.5rem;max-height:min(25rem,55vh);font-size:.84rem}
 .pp-agent-menu input[type=search] {background:var(--background);color:var(--text);border-color:var(--border)}
 .pp-agent-menu .pp-agent-list {overflow-y:auto;overscroll-behavior:contain;min-height:2.25rem}
 .pp-agent-menu .pp-agent-list button {display:grid;align-items:center;gap:.5rem;grid-template-columns:16px minmax(0,1fr) 16px;padding:.5rem}

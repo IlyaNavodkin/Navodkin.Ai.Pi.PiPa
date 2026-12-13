@@ -13,13 +13,15 @@ import './sessions.css'
 import './composer.css'
 import './ui/activity.css'
 import './ui/preferences.css'
+import './ui/popovers.css'
+import {overlayTheme} from './ui/popovers'
 
 const root = document.getElementById('root')
 if (root === null) throw new Error('Renderer root is missing')
 setInitialColorScheme()
 
 createRoot(root).render(
-  <MantineProvider
+  <MantineProvider theme={overlayTheme}
     defaultColorScheme="auto"
     colorSchemeManager={colorSchemeManager}
     withCssVariables={false}

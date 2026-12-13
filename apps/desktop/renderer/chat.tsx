@@ -1,3 +1,4 @@
+import {ToolbarPopover,usePanelEscape} from './ui/popovers'
 import {AttachmentChip,messagePaths,type DraftFile} from './attachment-chip'
 import { useProjectDrop } from './project-media'
 import { WorkflowSteer } from './workflows/workflow-steer'
@@ -197,6 +198,7 @@ export function Chat(props: ChatProps) {
   const observedInput=latestUsage?.lastInput?.modelId===model?.id?latestUsage?.lastInput?.tokens:undefined
   const occupancy=observedInput!==undefined&&model?.contextWindow?Math.min(100,100*observedInput/model.contextWindow):undefined
   const settingsOpen = !managed && !runtimeBlocked && conversationId !== undefined && conversationId === settingsFor
+  const modelButton=usePanelEscape(settingsOpen,()=>setSettingsFor(undefined))
   async function toggleSettings() {
     if(settingsOpen){setSettingsFor(undefined);return}
     props.settings?.onLoad()
@@ -565,17 +567,13 @@ export function Chat(props: ChatProps) {
                 }
               }}
             />
-            <div className="composer-actions pipa-composer-actions" onKeyDown={e=>{
-              if(e.key!=='Escape'||e.nativeEvent.isComposing)return
-              const details=(e.target as HTMLElement).closest('details')
-              if(details){details.open=false;details.querySelector('summary')?.focus()}
-            }}>
+            <div className="composer-actions pipa-composer-actions">
               <AgentSwitcher key={conversationId??props.project?.id} agents={props.agents??[]} revisionId={props.conversation?.agentRevisionId}
                 label={props.agentLabel} pending={changingBinding} disabled={modeDisabled||changingBinding}
                 loading={props.agentsLoading} error={props.agentsError} hasQueue={!!currentTurn||pendingSupplement}
                 onCatalog={props.onOpenAgents} onChoose={id=>{void bind(id)}}/>
-              <details name="pipa-compose-tools" className="pipa-toolbar-item pipa-mode-chooser"><summary><i aria-hidden="true" className="pp-mode-dot" data-mode={props.conversation?.mode??'work'}/>{labels.mode[props.conversation?.mode??'work']}<Icon name="chevron-down" size={13}/></summary>
-                <div className="pipa-toolbar-popup pipa-mode-popup">
+              <ToolbarPopover className="pipa-mode-chooser" panelClass="pipa-mode-popup"
+                trigger={<><i aria-hidden="true" className="pp-mode-dot" data-mode={props.conversation?.mode??'work'}/>{labels.mode[props.conversation?.mode??'work']}<Icon name="chevron-down" size={13}/></>}>
           {props.onChangeMode && !managed && <div className="chat-mode" role="group" aria-label={labels.mode.label}>
             {(['work', 'ask'] as const).map(mode => <button type="button" className="chat-mode-option" key={mode}
               aria-pressed={(props.conversation?.mode ?? 'work') === mode} disabled={modeDisabled||changingBinding}
@@ -585,8 +583,7 @@ export function Chat(props: ChatProps) {
 
                   <p><strong>Ask</strong> — {askHint}</p>
                   <p><strong>Work</strong> — {hints.work}</p>
-                </div>
-              </details>
+              </ToolbarPopover>
               {props.onAttachFile&&<>
                 <input type="file" key={conversationId??props.project?.id} hidden ref={drop.picker}
                   onChange={event=>{const file=event.currentTarget.files?.[0];event.currentTarget.value='';void drop.pick(file)}}/>
@@ -594,7 +591,7 @@ export function Chat(props: ChatProps) {
                 aria-label={locale==='ru'?'Приложить файл':'Attach a file'} title={locale==='ru'?'Приложить файл':'Attach a file'}><Icon name="paperclip"/></button></>}
               {props.settings&&<Popover width="min(336px, calc(100vw - 32px))" transitionProps={{duration:0}} opened={settingsOpen}
                 middlewares={{flip:true,shift:{boundary:chatRoot.current??undefined}}} preventPositionChangeWhenVisible={false} closeOnClickOutside clickOutsideCapture onDismiss={()=>setSettingsFor(undefined)} position="top-start" withinPortal shadow="md">
-                <Popover.Target><button type="button" className="pipa-quiet-action pipa-model-open" aria-label={labels.openModelSettings} title={model?.name??labels.openModelSettings} aria-busy={!!props.settings.saving} data-ack={phase}
+                <Popover.Target><button ref={modelButton} type="button" className="pipa-quiet-action pipa-model-open" aria-label={labels.openModelSettings} title={model?.name??labels.openModelSettings} aria-busy={!!props.settings.saving} data-ack={phase}
                   disabled={runtimeBlocked} onClick={e=>{
                     for(const popup of e.currentTarget.form?.querySelectorAll('details.pipa-toolbar-item[open]')??[])popup.removeAttribute('open')
                     void toggleSettings()
@@ -618,13 +615,11 @@ export function Chat(props: ChatProps) {
                 </Popover.Dropdown>
               </Popover>}
               <span className="pipa-composer-spacer"/>
-              <details name="pipa-compose-tools" className="pipa-toolbar-item pipa-usage-menu">
-                <summary aria-label={locale==='ru'?'Контекст и токены':'Context and token usage'}>
-                  <span className="pipa-context-ring" style={occupancy!==undefined?{background:`conic-gradient(var(--pipa-unread) ${occupancy}%,var(--border) 0)`}:undefined}/>
-                </summary>
-                <div className="pipa-toolbar-popup">
+              <ToolbarPopover className="pipa-usage-menu" end onToggle={value=>{if(!value)setCompactOpen(false)}}
+                label={locale==='ru'?'Контекст и токены':'Context and token usage'}
+                trigger={<span className="pipa-context-ring" style={occupancy!==undefined?{background:`conic-gradient(var(--pipa-unread) ${occupancy}%,var(--border) 0)`}:undefined}/>}>
                   <b>{locale==='ru'?'Контекст модели':'Model context'}</b>
-                  {props.onMemory&&<button type="button" onClick={props.onMemory}>{locale==='ru'?'Память чата':'Chat storage'}</button>}
+                  {props.onMemory&&<button type="button" onClick={props.onMemory}><Icon name="inbox" size={15}/> {locale==='ru'?'Память чата':'Chat storage'}</button>}
                   <p>{model?.contextWindow?.toLocaleString(locale)??(locale==='ru'?'Лимит не сообщён':'Limit unavailable')}</p>
                   {observedInput!==undefined&&<p>{locale==='ru'?'Вход последнего ответа: ':'Last reported input: '}{observedInput.toLocaleString(locale)}</p>}
                   {latestUsage?<><p>{labels.activity.tokens(latestUsage.input,latestUsage.output)}</p><p>{labels.activity.cacheRead(latestUsage.cacheRead)} · {labels.activity.cacheWrite(latestUsage.cacheWrite)}</p></>:
@@ -635,8 +630,7 @@ export function Chat(props: ChatProps) {
                     <button type="button" disabled={compactSending} onClick={()=>{void compact()}}>{labels.compact.start}</button>
                     <button type="button" onClick={()=>setCompactOpen(false)}>{labels.compact.cancel}</button>
                   </div>}
-                </div>
-              </details>
+              </ToolbarPopover>
               {currentTurn&&!currentTurn.operation&&currentTurn.status!=='queued'?<>
                 {props.draft.trim()&&<button type="submit" className="pipa-compose-send" disabled={!canSend}
                   aria-label={composer.modes.queue} title={composer.modes.queue}>

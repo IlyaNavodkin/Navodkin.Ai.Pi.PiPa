@@ -1,0 +1,34 @@
+[
+  {
+    "version": "0.1.0",
+    "date": "2026-12-13",
+    "groups": {
+      "feat": [
+        {
+          "text": "Чаты Ask и Work, очередь сообщений и выбор модели Pi.",
+          "en": "Ask and Work chats, queued messages and the Pi model picker."
+        },
+        {
+          "text": "Выбор элементов страницы и снимки областей во встроенном браузере.",
+          "en": "Element selection and region capture in the built-in browser."
+        },
+        {
+          "text": "Три учебных проекта с агентами и схемами в настройках.",
+          "en": "Three sample projects with agents and workflows in Settings."
+        }
+      ],
+      "fix": [
+        {
+          "text": "Вопросы появляются в Ask. Ответы параллельных субагентов сохраняют разметку.",
+          "en": "Questions appear in Ask. Parallel subagent replies retain their formatting."
+        }
+      ],
+      "perf": [
+        {
+          "text": "Список моделей Pi загружается без запуска временной сессии чата.",
+          "en": "The Pi model list loads without starting a temporary chat session."
+        }
+      ]
+    }
+  }
+]

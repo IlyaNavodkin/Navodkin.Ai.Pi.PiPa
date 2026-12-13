@@ -1,0 +1,59 @@
+name: Desktop release
+on:
+  push:
+    tags: ['v*.*.*']
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.x'
+          cache: npm
+      - run: npm run release:check
+      - run: npm ci
+      - run: node -e "require('electron')"
+      - name: Build and verify desktop archive
+        if: runner.os != 'Linux'
+        run: npm run bundle
+      - name: Build and verify Linux archive
+        if: runner.os == 'Linux'
+        run: xvfb-run -a -s "-screen 0 1920x1080x24" npm run bundle
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.os }}
+          path: |
+            artifacts/Pi-Pa-*.zip
+            artifacts/Pi-Pa-*.tar.gz
+            artifacts/Pi-Pa-*.sha256
+          if-no-files-found: error
+  release:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: packages-out
+          merge-multiple: true
+      - name: Verify archives
+        working-directory: packages-out
+        run: |
+          test "$(ls *.sha256 | wc -l)" = 3
+          sha256sum --check *.sha256
+      - name: Publish changes and verified packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node scripts/release.mjs --notes > notes.md
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Pi Pa $GITHUB_REF_NAME" --notes-file notes.md packages-out/*

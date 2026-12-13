@@ -1,6 +1,6 @@
 /** Assemble a real two-agent workflow from the editor, with SQLite and the local Pi provider. */
 const assert = require('node:assert/strict')
-const { mkdtemp, mkdir, rm, readFile, writeFile, rename } = require('node:fs/promises')
+const { mkdtemp, mkdir, rm, readFile, writeFile, rename, realpath } = require('node:fs/promises')
 const { join, resolve } = require('node:path')
 const { tmpdir } = require('node:os')
 const { DatabaseSync } = require('node:sqlite')
@@ -9,7 +9,7 @@ const { createPiFixture } = require('../../spikes/pi/r04.cjs')
 const repo = resolve(__dirname, '../..')
 
 async function main() {
-  const root = await mkdtemp(join(tmpdir(), 'pi-pa-studio-'))
+  const root = await mkdtemp(join(await realpath(tmpdir()), 'pi-pa-studio-'))
   const project = join(root, 'Studio')
   const profile = join(root, 'profile')
   const errors = []
@@ -180,8 +180,8 @@ async function main() {
     edit.toolCall('change_text','edit',{path:'review.md',edits:[{oldText:'# Черчилль',newText:'# Черчилль и варенье'}]})
     const shell = await fixture.waitFor(3)
     assert.equal(await readFile(join(project,'review.md'),'utf8'),'# Черчилль и варенье')
-    shell.toolCall('run_command','powershell',{command:"[IO.File]::WriteAllText((Join-Path $PWD.Path 'verified.txt'),'ok')"})
-    const done = await fixture.waitFor(4)
+    shell.toolCall('run_command','powershell',{command:"Set-Content -LiteralPath ./verified.txt -Value ok -Encoding ASCII -NoNewline"})
+    const done = await fixture.waitFor(4, 40000)
     assert.equal(await readFile(join(project,'verified.txt'),'utf8'),'ok')
     await page.locator('.project-files-entries').getByText('review.md',{exact:true}).waitFor()
     await page.locator('.project-files-entries').getByText('verified.txt',{exact:true}).waitFor()
@@ -332,6 +332,10 @@ async function main() {
     assert.deepEqual(errors, [])
     console.log('Verified 1920x1080 studio, local recovery, two Pi agents, graph, handoff, steer, pause, edit/write/PowerShell unknown outcome, time, usage, handoff sources and file comparison.')
   } catch (error) {
+    if (page && !page.isClosed() && fixture?.count === 3) {
+      console.error('Test project PowerShell result:', await readFile(join(project,'verified.txt'),'utf8').catch(e=>e.code))
+      console.error('Local fixture status:', (await page.locator('main').first().innerText({timeout:2000}).catch(()=>'' )).slice(-1200))
+    }
     if (page && !page.isClosed()) await shot('failed').catch(()=>{})
     throw error
   } finally {

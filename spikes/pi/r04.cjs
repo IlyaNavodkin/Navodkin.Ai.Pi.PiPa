@@ -134,8 +134,8 @@ async function createPiFixture(root, { compaction, images = false, collectImages
     return {
       environment,
       get count() { return calls.length; },
-      async waitFor(index) {
-        const signal = AbortSignal.timeout(20_000);
+      async waitFor(index, timeoutMs = 20_000) {
+        const signal = AbortSignal.timeout(timeoutMs);
         try {
           while (calls.length < index) await once(activity, 'request', { signal });
           return calls[index - 1];

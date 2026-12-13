@@ -22,6 +22,11 @@ jobs:
       - run: npm run release:check
       - run: npm ci
       - run: node -e "require('electron')"
+      - name: Check Windows workflow tools before packaging
+        if: runner.os == 'Windows' && github.event_name == 'workflow_dispatch'
+        run: |
+          npm run build
+          npm run test:workflow-studio
       - name: Build and verify desktop archive
         if: runner.os != 'Linux'
         run: npm run bundle

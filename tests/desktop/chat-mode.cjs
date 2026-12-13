@@ -106,12 +106,12 @@ async function send(page,fixture,index,text,mode){
         'cpu_start','cpu_stop','cpu_analyze','heap_snapshot','heap_summary','heap_query','heap_object','heap_compare',
         'close_tab', 'back', 'forward', 'reload', 'stop', 'click', 'fill', 'press', 'scroll', 'click_at', 'drag'].map(name => 'browser_' + name);
       assert.deepEqual(plain.tools.map(tool => tool.name).sort(),
-        [...readTools, ...writeTools, ...browserTools, 'subagent','workflow_catalog','workflow_propose','agent_propose'].sort());
+        [...readTools, ...writeTools, ...browserTools, 'subagent','pipa_capabilities','pipa_agents','pipa_workflows','pipa_runs','pipa_artifacts','pipa_skills','pipa_projects','pipa_settings','pipa_diagnostics'].sort());
       await switchMode(page, 'Ask');
       await waitMode(page, 'Ask');
       const restricted = await send(page, fixture, 6, 'Ordinary Ask', 'ask');
       assert.deepEqual(restricted.tools.map(tool => tool.name).sort(), readTools.sort());
-      assert.doesNotMatch(restricted.context.find(m=>m.role==='system')?.text??'',/workflow_propose/);
+      assert.doesNotMatch(restricted.context.find(m=>m.role==='system')?.text??'',/pipa_workflows/);
       assert.equal(fixture.count, 6);
     }
     console.log('Electron + Pi SDK: chat modes, provider tools, history and restart passed.');

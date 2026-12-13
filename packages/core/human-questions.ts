@@ -22,6 +22,7 @@ type QuestionRow = Omit<HumanQuestion, 'decision' | 'createdAt' | 'expiresAt' | 
   answer: string | null;
   decisionRequestId: string | null;
   decisionVersion: number | null;
+  workflowRunId: string | null;
   turnStatus: TurnStatus | null;
   continuedConversationId: string | null;
   continuedTurnId: string | null;
@@ -31,6 +32,7 @@ const DELIVERY_EVIDENCE_TIMEOUT_MS = 10_000;
 const COLUMNS = `id, project_id AS projectId, conversation_id AS conversationId, turn_id AS turnId, question, choices AS choicesJson, version, status,
   created_at AS createdAt, expires_at AS expiresAt, decision_kind AS decisionKind, answer,
   decision_request_id AS decisionRequestId, decision_version AS decisionVersion,
+  (SELECT managed_workflow_run_id FROM conversations WHERE id = human_questions.conversation_id) AS workflowRunId,
   (SELECT status FROM turns WHERE id = human_questions.turn_id AND conversation_id = human_questions.conversation_id) AS turnStatus,
   (SELECT conversation_id FROM human_question_continuations WHERE question_id = human_questions.id) AS continuedConversationId,
   (SELECT turn_id FROM human_question_continuations WHERE question_id = human_questions.id) AS continuedTurnId`;
@@ -85,11 +87,11 @@ export function migrateHumanQuestions(db: DatabaseSync): void {
 
 function project(row: QuestionRow): HumanQuestion {
   const { choicesJson, decisionKind, answer, decisionRequestId: _requestId, decisionVersion: _version, createdAt, expiresAt,
-    turnStatus, continuedConversationId, continuedTurnId, ...fields } = row;
+    workflowRunId, turnStatus, continuedConversationId, continuedTurnId, ...fields } = row;
   const decision = decisionKind === 'answer' && answer !== null ? { kind: 'answer' as const, text: answer }
     : decisionKind === 'cancel' ? { kind: 'cancel' as const } : undefined;
   const continuation = continuedConversationId && continuedTurnId ? { conversationId: continuedConversationId, turnId: continuedTurnId } : undefined;
-  const canContinue = !continuation && turnStatus === 'interrupted' && decisionKind !== 'cancel' &&
+  const canContinue = !workflowRunId && !continuation && turnStatus === 'interrupted' && decisionKind !== 'cancel' &&
     (row.status === 'expired' || row.status === 'unknown');
   const choices: unknown = choicesJson && JSON.parse(choicesJson);
   return { ...fields, ...(isHumanChoices(choices) ? { choices } : {}), createdAt: new Date(createdAt).toISOString(), expiresAt: new Date(expiresAt).toISOString(),
@@ -109,10 +111,10 @@ export class HumanQuestions {
       created_at, expires_at, choices)
       SELECT ?, c.project_id, c.id, t.id, ?, ?, 'pending', ?, ?, ?
       FROM turns t JOIN conversations c ON c.id = t.conversation_id LEFT JOIN agent_revisions agent ON agent.id = c.agent_revision_id
-      WHERE t.id = ? AND c.id = ? AND c.project_id = ? AND c.managed_workflow_run_id IS NULL AND c.runtime_fence IS NULL
+      WHERE t.id = ? AND c.id = ? AND c.project_id = ? AND c.runtime_fence IS NULL
         AND t.status = 'running' AND t.dispatched = 1 AND t.operation IS NULL AND t.input_mode IS NULL
         AND NOT EXISTS (SELECT 1 FROM subagent_runs WHERE child_conversation_id = c.id)
-        AND ((? AND c.agent_revision_id IS NULL) OR EXISTS (SELECT 1 FROM json_each(agent.settings, '$.piTools') tool WHERE tool.value = ?))
+        AND ((? AND c.agent_revision_id IS NULL AND c.managed_workflow_run_id IS NULL) OR EXISTS (SELECT 1 FROM json_each(agent.settings, '$.piTools') tool WHERE tool.value = ?))
       ON CONFLICT DO NOTHING`).run(id, toolCallId, text, now, now + timeoutMs, choices ? JSON.stringify(choices) : null, scope.turnId, scope.conversationId, scope.projectId,
         process.platform === 'win32' ? 1 : 0, ASK_HUMAN_CAPABILITY);
     if (written.changes === 1) return this.get(id);

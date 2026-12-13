@@ -1702,7 +1702,7 @@ export class Core {
       ...(skills.length ? { skills } : {}),
       signal: childSignal ? AbortSignal.any([childSignal, this.shutdownController.signal]) : this.shutdownController.signal,
       ...(configuration ? { configuration: { model: configuration.model, thinking: configuration.thinking } } : {}),
-      ...(!conversation.managedWorkflowRunId && agent?.piTools.includes(ASK_HUMAN_CAPABILITY) ? { onHumanQuestion } : {}),
+      ...(!managedChild && agent?.piTools.includes(ASK_HUMAN_CAPABILITY) ? { onHumanQuestion } : {}),
     };
     const mcpAccess = (conversation.agentRevisionId||generic) && agent && !conversation.managedWorkflowRunId && !managedChild ? 'read-write' : 'read';
     const tools = mode === 'ask' ? [] : this.mcp.definitions(agent?.mcpTools ?? [], mcpAccess);

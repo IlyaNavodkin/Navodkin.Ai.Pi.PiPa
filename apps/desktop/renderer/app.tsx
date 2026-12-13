@@ -664,6 +664,7 @@ export function App() {
           onMemory={showStorage} memoryOpen={!!storage} onManageStorage={()=>showStorage()}
           onHideProject={id=>{projectList.hide(id);if(project?.id===id){setHistoryTarget(undefined);selectScreen('chats')}}}
           selectedProjectId={project?.id} selectedConversationId={conversationId} selectedRunId={runTarget?.runId}
+          questionCount={sessions.state.questions.filter(q=>q.status==='pending').length}
           runs={sessions.state.runs} runError={sessions.state.runError} shelf={shelf} reads={seen}
           tab={navTab} onTab={setNavTab} screen={screen} navigationDisabled={!connected||navigationBusy}
           onExitSettings={exitSettings}

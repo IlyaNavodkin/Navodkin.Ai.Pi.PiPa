@@ -46,12 +46,10 @@ test('preflight points to incompatible project tools, missing browser and broken
   const original = draft()
   const graph = insertAgent(original, insertionEdge(original), author, 'a', 'after-a')
   assert.deepEqual(validateWorkflow(graph, [{ ...author, settings: { piTools: ['read','edit','write','powershell'] } }]), [])
-  const unavailable = [{ ...author, settings: { piTools: ['read','ask_human'] } }]
-  const issue = validateWorkflow(graph, unavailable)[0]
-  assert.equal(issue.nodeId,'a')
-  assert.match(issue.message,/ask_human/)
+  const withQuestions = [{ ...author, settings: { piTools: ['read','ask_human'] } }]
+  assert.deepEqual(validateWorkflow(graph, withQuestions), [])
   graph.nodes.at(-1).browser = true
-  assert.match(validateWorkflow(graph, unavailable)[0].message,/браузер/i)
+  assert.match(validateWorkflow(graph, withQuestions)[0].message,/браузер/i)
   graph.nodes.at(-1).previousAgentOutput = true
   assert.equal(validateWorkflowGraph(graph,revisions)[0].code,'missing_previous_agent')
   graph.nodes[0].previousAgentOutput = true

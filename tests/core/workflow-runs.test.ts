@@ -191,20 +191,48 @@ test('v44 workflow history retains the saved prompt and cumulative usage without
   } finally { migrated.close(); }
 });
 
-test('unsupported capabilities fail preflight before committing a run or starting Pi', async (t) => {
+test('workflow questions wait for the operator and continue the same attempt', async t => {
   const profile = fixture(t);
   const store = new Store(join(profile, 'state.sqlite'));
-  const unsupported = [ASK_HUMAN_CAPABILITY].map(tool =>
-    seed(store, profile, { ...agent, piTools: [...agent.piTools, tool] }).request);
+  const {request} = seed(store,profile,{...agent,piTools:[...agent.piTools,ASK_HUMAN_CAPABILITY]});
   store.close();
-  const core = new Core(profile, async () => { assert.fail('Preflight attempted Pi execution'); }, () => {});
+  const waiting=Promise.withResolvers<void>();
+  const done=Promise.withResolvers<'answered'>();
+  let prompts=0;
+  const core = new Core(profile,async ({onHumanQuestion})=>({
+    async prompt(_message,write){
+      prompts++;
+      assert.ok(onHumanQuestion);
+      onHumanQuestion({toolCallId:'workflow-choice',question:'Какой стиль?',timeoutMs:5000,completion:done.promise,
+        respond(answer){
+          assert.deepEqual(answer,{kind:'answer',text:'Краткий'});
+          done.resolve('answered');
+          return true;
+        }});
+      waiting.resolve();
+      await done.promise;
+      write('Ответ принят');
+      return {status:'succeeded'};
+    },
+    abort:async()=>{},close:async()=>{},
+  }),()=>{});
   try {
-    for (const request of unsupported) await assert.rejects(core.handle(request), /ask_human/);
-    assert.deepEqual(await core.handle({ type: 'workflow.run.list' }), { runs: [] });
-  } finally {
-    await core.close();
-  }
+    const initial=run(await core.handle(request));
+    await waiting.promise;
+    const listed=await core.handle({type:'human.questions.list'});
+    assert.ok('kind' in listed && listed.kind==='human_questions');
+    const [question]=listed.questions;
+    assert.equal(question.status,'pending');
+    const pending=run(await core.handle({type:'workflow.run.get',runId:initial.id}));
+    assert.equal(pending.activations[1].turnId,question.turnId);
+    await core.handle({type:'human.question.decide',questionId:question.id,conversationId:question.conversationId,
+      expectedVersion:question.version,requestId:randomUUID(),decision:{kind:'answer',text:'Краткий'}});
+    const result=await waitFor(core,initial.id,'waiting_approval');
+    assert.equal(result.activations[1].text,'Ответ принят');
+    assert.equal(prompts,1);
+  } finally {done.resolve('answered');await core.close()}
 });
+
 
 test('workflow steer binds the active chat and deduplicates unknown delivery', async t => {
   const profile = fixture(t);

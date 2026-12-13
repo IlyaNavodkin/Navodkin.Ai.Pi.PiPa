@@ -1,7 +1,7 @@
 import { Dialog, DialogActions } from './ui/dialog'
 import {CollapsedDock} from './workspace-layout'
 import {useContext,useEffect,useMemo,useRef,useState} from 'react'
-import {Menu,Modal,TextInput} from '@mantine/core'
+import {Menu,TextInput} from '@mantine/core'
 import {validFolderName,validWorkspaceTitle} from '../../../packages/contracts'
 import type {Conversation,Project,Turn} from '../../../packages/contracts'
 import type {ChatHistoryHits} from '../../../packages/contracts/chat-history-page'
@@ -29,6 +29,7 @@ interface SidebarProps {
   conversations: readonly Conversation[]
   history: readonly Turn[]
   attention?: ReadonlyMap<string, ChatRowPresentation>
+  questionCount: number
   runs: readonly WorkflowRunSummary[]
   runError: boolean
   shelf: ReadonlyMap<string,ShelfEntry>
@@ -82,6 +83,8 @@ const sidebarCopy={
 } as const
 
 export function Sidebar(props:SidebarProps){
+  const count=props.questionCount+props.runs.filter(run=>run.status==='waiting_approval').length
+  const badge=count>0?<span className="pp-request-count" aria-hidden="true">{count}</span>:null
   const {locale,text:{sidebar:labels}}=useInterfaceLocale(),t=sidebarCopy[locale],actions=sessionCopy[locale]
   const [query,setQuery]=useState('')
   const [dialog,setDialog]=useState<{kind:'create'}|{kind:'project'|'chat'|'hide';id:string;title:string}>()
@@ -271,8 +274,8 @@ export function Sidebar(props:SidebarProps){
       {props.selectedProjectId&&<button type="button" aria-label={labels.newChat} title={labels.newChat} disabled={props.navigationDisabled} onClick={props.onNewChat}><Icon name="write"/></button>}
       <nav aria-label={labels.sections}>
         {(['runs','requests','agents','workflows','settings'] as const).map(screen=><button type="button" key={screen}
-          title={labels.screens[screen]} aria-label={labels.screens[screen]} aria-current={props.screen===screen?'page':undefined}
-          onClick={()=>{props.onSelectScreen(screen);if(screen==='settings')expand()}}><Icon name={icons[screen]}/></button>)}
+          title={labels.screens[screen]} aria-label={labels.screens[screen]} aria-description={screen==='requests'&&count?String(count):undefined} aria-current={props.screen===screen?'page':undefined}
+          onClick={()=>{props.onSelectScreen(screen);if(screen==='settings')expand()}}><Icon name={icons[screen]}/>{screen==='requests'&&badge}</button>)}
       </nav>
     </aside>
   }
@@ -293,8 +296,8 @@ export function Sidebar(props:SidebarProps){
     <button type="button" className="pipa-quiet-action settings-back" onClick={props.onExitSettings}>
       <Icon name="chevron-right" size={15}/>{locale==='ru'?'Выйти из настроек':'Back to workspace'}
     </button>
-    {showHidden&&<Modal opened centered classNames={{content:'pp-hidden-projects'}} title={actions.removed} onClose={()=>{if(!busy)setShowHidden(false)}} withCloseButton={!busy}>
-      <div className="pipa-shelf-dialog">
+    {showHidden&&<Dialog opened wide busy={busy} icon="folder" title={actions.removed} onClose={()=>{if(!busy)setShowHidden(false)}}>
+      <div className="pipa-shelf-dialog pp-hidden-projects">
         {!props.hiddenProjects.length&&<p>{actions.none}</p>}
         {props.hiddenProjects.length>0&&<>
           <strong>{t.hidden}</strong>
@@ -306,7 +309,7 @@ export function Sidebar(props:SidebarProps){
         </>}
         {error&&<p className="error-text" role="alert">{error}</p>}
       </div>
-    </Modal>}
+    </Dialog>}
   </aside>
   return <aside className="sidebar pipa-session-sidebar" aria-label={labels.projectsAndChats}>
     <header className="pipa-sidebar-top">
@@ -361,8 +364,8 @@ export function Sidebar(props:SidebarProps){
     </div>
     <nav className="sidebar-nav pipa-sidebar-foot" aria-label={labels.sections}>
       {(['runs','requests','agents','workflows','settings'] as const).map(screen=><button type="button" key={screen} className="pipa-quiet-action"
-        aria-current={props.screen===screen?'page':undefined} onClick={()=>props.onSelectScreen(screen)}>
-        <Icon name={icons[screen]} size={15}/>{labels.screens[screen]}
+        aria-description={screen==='requests'&&count?String(count):undefined} aria-current={props.screen===screen?'page':undefined} onClick={()=>props.onSelectScreen(screen)}>
+        <Icon name={icons[screen]} size={15}/>{labels.screens[screen]}{screen==='requests'&&badge}
       </button>)}
     </nav>
     {confirm&&<Dialog opened busy={busy} icon="trash" title={actions.remove} onClose={()=>{if(!busy)setConfirm(undefined)}} closeOnClickOutside={false}>

@@ -1,8 +1,9 @@
+import { ASK_HUMAN_CAPABILITY } from './human-questions';
 import { AGENT_PI_TOOLS, AGENT_PROJECT_TOOLS, BROWSER_INPUT_CAPABILITY, BROWSER_NAVIGATION_CAPABILITY, BROWSER_TOOL_CAPABILITY,
   type AgentSettings } from './index';
 import { SUBAGENT_CAPABILITY } from './subagent';
 
-const supportedTools: ReadonlySet<string> = new Set([...AGENT_PI_TOOLS, ...AGENT_PROJECT_TOOLS]);
+const supportedTools: ReadonlySet<string> = new Set([...AGENT_PI_TOOLS, ...AGENT_PROJECT_TOOLS, ASK_HUMAN_CAPABILITY]);
 
 export function workflowProjectTools(settings: Pick<AgentSettings, 'piTools'>) {
   return AGENT_PROJECT_TOOLS.filter(tool => settings.piTools.includes(tool));

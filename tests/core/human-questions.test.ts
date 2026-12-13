@@ -361,14 +361,15 @@ for (const initial of ['unknown', 'expired'] as const) {
   });
 }
 
-test('ordinary Windows chats can ask questions while workflow agents cannot enable them', { timeout: 10000 }, async t => {
+test('ordinary Windows chats and opted-in workflow agents can ask questions', { timeout: 10000 }, async t => {
   const profile = fixture(t);
   const opened = Promise.withResolvers<boolean>();
+  const workflow = Promise.withResolvers<boolean>();
   let calls = 0;
   const core = new Core(profile, async ({ onHumanQuestion }) => ({
     prompt: async () => {
       calls++;
-      opened.resolve(typeof onHumanQuestion === 'function');
+      (calls === 1 ? opened : workflow).resolve(typeof onHumanQuestion === 'function');
       return { status: 'succeeded' };
     },
     abort: async () => {}, close: async () => {},
@@ -381,7 +382,7 @@ test('ordinary Windows chats can ask questions while workflow agents cannot enab
     assert.equal(calls, 1);
     assert.deepEqual(await list(core), []);
     const graph: WorkflowGraph = {
-      name: 'Сценарий с недоступным инструментом',
+      name: 'Сценарий с вопросом',
       nodes: [
         { id: 'start', kind: 'start', label: 'Начало', position: { x: 0, y: 0 }, detail: '' },
         { id: 'agent', kind: 'agent', label: 'Агент', position: { x: 1, y: 0 }, detail: 'Задай вопрос.', agentRevisionId },
@@ -393,9 +394,10 @@ test('ordinary Windows chats can ask questions while workflow agents cannot enab
     await core.handle({ type: 'workflow.save', id: workflowId, expectedVersion: 0, graph });
     const published = await core.handle({ type: 'workflow.publish', id: workflowId, expectedVersion: 1 });
     assert.ok('revisions' in published);
-    await assert.rejects(core.handle({ type: 'workflow.run.start', projectId: project.id, revisionId: published.revisions[0].id,
-      requestId: randomUUID(), input: '' }), /ask_human/);
-    assert.equal(calls, 1);
+    await core.handle({ type: 'workflow.run.start', projectId: project.id, revisionId: published.revisions[0].id,
+      requestId: randomUUID(), input: '' });
+    assert.equal(await workflow.promise, true);
+    assert.equal(calls, 2);
     assert.equal(isDesktopRequest({ type: 'human.questions.list', projectId: 'not-an-id' }), false);
     assert.equal(isDesktopRequest({ ...decision({ id: randomUUID(), conversationId: chat.id, version: 1 }),
       decision: { kind: 'answer', text: 'x'.repeat(MAX_HUMAN_ANSWER_LENGTH + 1) } }), false);

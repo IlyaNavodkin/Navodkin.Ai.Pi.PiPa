@@ -118,3 +118,7 @@
 .pipa-folder-chevron svg {transition:transform .16s ease}
 .pipa-project-fold[aria-expanded=true] .pipa-folder-chevron svg {transform:rotate(90deg)}
 @media (prefers-reduced-motion:reduce){.pipa-folder-chevron svg{transition:none}}
+.pp-request-count {display:inline-grid;place-items:center;min-width:18px;height:18px;margin-inline-start:auto;padding:0 5px;
+  border-radius:999px;background:var(--pp-blue);color:var(--background);font-size:11px;line-height:1;font-weight:700;font-variant-numeric:tabular-nums}
+nav button:has(>.pp-request-count) {position:relative}
+nav button[aria-label]>.pp-request-count {position:absolute;inset:-3px -3px auto auto;min-width:15px;height:15px;padding-inline:3px;font-size:10px}

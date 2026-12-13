@@ -2,15 +2,15 @@
 
 ## Как запустить готовое приложение
 
-| Система | Архив версии 0.1.0 | Запуск после распаковки |
+| Система | Архив версии 0.2.0 | Запуск после распаковки |
 | --- | --- | --- |
-| Windows x64 | `Pi-Pa-0.1.0-win32-x64.zip` | Откройте `pi-pa.exe` внутри папки приложения |
-| macOS arm64 | `Pi-Pa-0.1.0-darwin-arm64.tar.gz` | Распакуйте через `tar -xzf`, откройте `Pi Pa.app` |
-| Linux x64 | `Pi-Pa-0.1.0-linux-x64.tar.gz` | Распакуйте через `tar -xzf`, в каталоге приложения выполните `./pi-pa` |
+| Windows x64 | `Pi-Pa-0.2.0-win32-x64.zip` | Откройте `pi-pa.exe` внутри папки приложения |
+| macOS arm64 | `Pi-Pa-0.2.0-darwin-arm64.tar.gz` | Распакуйте через `tar -xzf`, откройте `Pi Pa.app` |
+| Linux x64 | `Pi-Pa-0.2.0-linux-x64.tar.gz` | Распакуйте через `tar -xzf`, в каталоге приложения выполните `./pi-pa` |
 
-Переносите всю папку. Внутри есть Electron, Node.js, Core, Pi SDK и файл `build-info.json`. Отдельная установка Pi CLI для работы приложения не нужна. Пакеты предназначены для внутреннего тестирования. У Windows нет подписи издателя Pi Pa. У macOS локальная подпись без нотарификации, запуск может быть ограничен политикой системы. Linux требует графической сессии и системных библиотек Electron. Исполняемые проверки workflow входят только в Windows. Файловый откат на macOS недоступен.
+Переносите всю папку. Внутри есть Electron, Node.js, Core, Pi SDK и файл `build-info.json`. Отдельная установка Pi CLI для работы приложения не нужна. Скачайте архив и его контрольную сумму со [страницы выпуска](https://github.com/IlyaNavodkin/Navodkin.Ai.Pi.PiPa/releases/tag/v0.2.0). У Windows нет подписи издателя Pi Pa. У macOS локальная подпись без нотарификации, запуск может быть ограничен политикой системы. Linux требует графической сессии и системных библиотек Electron. Исполняемые проверки workflow входят только в Windows. Файловый откат на macOS недоступен.
 
-Чтобы проверить ZIP в PowerShell, сравните вывод `Get-FileHash .\Pi-Pa-0.1.0-win32-x64.zip -Algorithm SHA256` с первой строкой соседнего файла `.sha256`. Для Linux используйте `sha256sum -c Pi-Pa-0.1.0-linux-x64.tar.gz.sha256`, для macOS — `shasum -a 256 -c Pi-Pa-0.1.0-darwin-arm64.tar.gz.sha256`. При расхождении хешей получите архив заново.
+Чтобы проверить ZIP в PowerShell, сравните вывод `Get-FileHash .\Pi-Pa-0.2.0-win32-x64.zip -Algorithm SHA256` с первой строкой соседнего файла `.sha256`. Для Linux используйте `sha256sum -c Pi-Pa-0.2.0-linux-x64.tar.gz.sha256`, для macOS — `shasum -a 256 -c Pi-Pa-0.2.0-darwin-arm64.tar.gz.sha256`. При расхождении хешей получите архив заново.
 
 ## Если компонент не найден
 
@@ -38,9 +38,7 @@
 
 Архив и SHA-256 появятся в `artifacts` после проверки распакованного приложения. Существующий архив не перезаписывается. Для повторной сборки на Windows можно выбрать другое имя командой `npm.cmd run bundle -- artifacts/Pi-Pa-test.zip`.
 
-[Шаблон GitHub Actions](../scripts/desktop.yml) хранится в `scripts/desktop.yml`. В этой поставке он не активирован. Для включения скопируйте его в `.github/workflows/desktop.yml` и сохраните в основной ветке с правом `workflow`. В веб-интерфейсе GitHub можно открыть **Add file → Create new file**, указать путь `.github/workflows/desktop.yml` и вставить содержимое шаблона.
-
-После включения в [GitHub Actions](https://github.com/IlyaNavodkin/Navodkin.Ai.Pi.PiPa/actions) выберите **Run workflow** и цель. По умолчанию `macos-linux` собирает две дополнительные платформы. Варианты `windows`, `linux`, `macos` и `all` доступны отдельно. Тег вида `v0.1.0` запускает все три платформы и должен совпадать с версией приложения и lockfile. Архивы с контрольными суммами и тестовыми снимками хранятся в артефактах запуска 7 дней. [Решение ADR-054](../adr/ADR-054.md).
+[Desktop release](../.github/workflows/release.yml) запускается вручную из [GitHub Actions](https://github.com/IlyaNavodkin/Navodkin.Ai.Pi.PiPa/actions/workflows/release.yml) или при отправке тега вида `v0.2.0`. Оба варианта собирают и проверяют приложение на Windows, macOS и Linux. При ручном запуске архивы остаются в артефактах Actions. При отправке тега GitHub сверяет версию, проверяет три контрольные суммы и публикует архивы вместе с файлами SHA-256 в Releases.
 
 ## Сборка каталога Windows без архива
 

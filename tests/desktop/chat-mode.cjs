@@ -94,7 +94,9 @@ async function send(page,fixture,index,text,mode){
       await waitMode(page, 'Work');
       await openModes(page);
       const workButton = modeGroup(page).getByRole('button', { name: 'Work', exact: true });
-      assert.match(await workButton.getAttribute('title'), /PowerShell/);
+      const workHint = await workButton.getAttribute('title');
+      assert.match(workHint, /доступных инструментов/);
+      assert.doesNotMatch(workHint, /Windows|PowerShell|macOS|Linux/);
       await page.locator('.pipa-mode-chooser > summary').click();
       const plain = await send(page, fixture, 5, 'Ordinary Work', 'work');
       const readTools = ['read', 'grep', 'find', 'ls', 'ask_human'];

@@ -10,8 +10,8 @@ const ru = {
       ask: 'Агент может читать и искать текст в проекте и задавать вопросы в пределах своих разрешений.',
     },
     chatHints: {
-      work: 'В Windows Pi может менять файлы, запускать PowerShell, управлять браузером, вызывать разрешённые MCP, задавать вопросы и делегировать задачи.',
-      ask: 'Pi может читать и искать текст в проекте, а в Windows — задавать вам вопросы.',
+      work: 'В зависимости от доступных инструментов Pi может менять файлы, выполнять команды, управлять браузером, использовать MCP и делегировать задачи.',
+      ask: 'Pi читает файлы и ищет текст в проекте. Если доступны уточняющие вопросы, Pi может задать их вам.',
     },
     askLimits: 'Изменения файлов, команды, браузер, MCP и делегирование отключены.',
     saving: 'Меняем режим…', busy: 'Режим можно изменить, когда чат свободен.', failed: 'Не удалось изменить режим.',
@@ -121,8 +121,8 @@ const en: typeof ru = {
       ask: 'The agent can read and search project text and ask questions within its permissions.',
     },
     chatHints: {
-      work: 'On Windows, Pi can edit files, run PowerShell, control the browser, call approved MCP tools, ask questions and delegate tasks.',
-      ask: 'Pi can read and search project text. On Windows, it can also ask you questions.',
+      work: 'Depending on the available tools, Pi can edit files, run commands, control the browser, use MCP and delegate tasks.',
+      ask: 'Pi reads files and searches the project. It can ask you for clarification when questions are enabled.',
     },
     askLimits: 'File changes, commands, browser control, MCP and delegation are disabled.',
     saving: 'Changing mode…', busy: 'You can switch modes when the chat is idle.', failed: 'Could not change mode.',

@@ -94,6 +94,7 @@ async function pageMenus(host){
     return Object.fromEntries((await items()).filter(([id])=>id).map(([id,enabled,checked])=>[id,{enabled,checked}]))
   }
   await native('document.body.insertAdjacentHTML("beforeend",\'<input value="hello"><img src="/image.svg"><input type="password">\')')
+  await native('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))')
   const field=await context('input')
   await until(()=>app.evaluate(()=>!!globalThis.menuProbe.closed),true)
   for(const id of ['back','forward','reload','hardReload','external','cut','copy','paste','pastePlain','selectAll','spellcheck'])assert.ok(field[id],id)
@@ -269,6 +270,11 @@ async function main(){
   }
   await viewport.click()
   await menu.waitFor()
+  const menuBox=await menu.boundingBox()
+  const menuAnchor=await viewport.boundingBox()
+  const titleBox=await page.locator('.titlebar').boundingBox()
+  assert.ok(menuBox.y>=titleBox.y+titleBox.height && menuBox.y+menuBox.height<=menuAnchor.y,JSON.stringify({menuBox,menuAnchor,titleBox}))
+  assert.ok(Math.abs(menuBox.x-menuAnchor.x)<2 || menuBox.width>menuAnchor.width,JSON.stringify({menuBox,menuAnchor}))
   await page.keyboard.press('Escape')
   await menu.waitFor({state:'hidden'})
   await viewport.waitFor()

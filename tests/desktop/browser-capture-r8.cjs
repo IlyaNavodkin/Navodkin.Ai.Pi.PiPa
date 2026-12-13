@@ -130,8 +130,9 @@ async function main(){
       assert.deepEqual(await readFile(join(project,path)),selected.bytes);
       if(!background){
         await page.getByRole('button',{name:'Настройки страницы',exact:true}).click();
-        const device=page.getByRole('combobox',{name:'Размер экрана'});
-        await device.selectOption('phone');
+        const device=page.getByRole('button',{name:'Размер экрана'});
+        await device.click();
+        await page.locator('.pp-select-options').getByText('Телефон').click();
         await app.evaluate(async({webContents},url)=>{
           const w=webContents.getAllWebContents().find(w=>w.getURL()===url&&!w.isOffscreen());
           await w.executeJavaScript('new Promise((resolve,reject)=>{let n=0;function tick(){if(innerWidth===390)resolve(true);else if(++n>150)reject(Error("Phone size unavailable"));else requestAnimationFrame(tick)}tick()})');
@@ -139,7 +140,8 @@ async function main(){
         const mobile=await shot({mode:'region',clip},'Область');
         assert.equal(mobile.viewportWidth,390);
         assert.deepEqual(mobile.bytes,region.bytes);
-        await device.selectOption('auto');
+        await device.click();
+        await page.locator('.pp-select-options').getByText('По панели').click();
         await page.getByRole('region',{name:'Общий браузер'}).getByRole('button',{name:'Закрыть панель'}).click();
       }
     }

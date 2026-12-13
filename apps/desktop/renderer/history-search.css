@@ -25,9 +25,4 @@
   font-size: .78rem;
   line-height: 1.35;
 }
-.turn[data-search-match='true'] {
-  border-radius: .5rem;
-  outline: 2px solid var(--accent);
-  outline-offset: 4px;
-  background: color-mix(in srgb, var(--surface) 90%, var(--accent));
-}
+.turn[data-search-match='true']:focus { outline: none; }

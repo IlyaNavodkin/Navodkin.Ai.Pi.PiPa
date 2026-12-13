@@ -78,6 +78,8 @@ async function main() {
 
     const highlighted = page.locator('li[data-search-match="true"]');
     await highlighted.waitFor();
+    assert.equal(await highlighted.evaluate(element => getComputedStyle(element).outlineStyle),'none');
+    assert.equal(await highlighted.evaluate(element => getComputedStyle(element).backgroundColor),'rgba(0, 0, 0, 0)');
     assert.ok((await highlighted.textContent()).includes(marker));
     assert.equal(await highlighted.evaluate(element => document.activeElement === element), true);
     assert.equal(await highlighted.evaluate(element => {

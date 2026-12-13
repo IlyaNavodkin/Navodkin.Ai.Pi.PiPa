@@ -155,13 +155,14 @@ export function createPiRuntime({ workerPath = join(__dirname, "../../pi-worker/
   async function models(options: ConnectionOptions): Promise<PiModel[]> {
     options.signal?.throwIfAborted();
     const cwd=await realpath(options.cwd);
-    const profile=await mkdtemp(join(tmpdir(),"pi-pa-models-"));
+    let session: PiWorkerSession;
     try {
-      const { session, state, capabilities }=await workerOpen({...spawnOptions,version:WORKER_PROTOCOL_VERSION,cwd,sessionDir:profile,tools:[],
-        extensionPaths:[],skills:[],instructions:"",ephemeral:true,signal:options.signal});
-      try {
-        checkCapabilities(capabilities,false);validState(state,{...spawnOptions,version:WORKER_PROTOCOL_VERSION,cwd,sessionDir:profile,tools:[],
-          extensionPaths:[],skills:[],instructions:"",ephemeral:true});
+      session=await PiWorkerSession.openCatalog({...spawnOptions,cwd,signal:options.signal});
+    } catch (error) {
+      if(error instanceof PiWorkerRetirementError) throw error;
+      throw new PiConfigurationError("Не удалось открыть каталог моделей Pi.",{cause:error});
+    }
+    try {
         const available=await session.getAvailableModels();
         if (!Array.isArray(available) || available.some(m=>typeof m?.provider!=="string"||!m.provider||m.provider.includes("/")||
             typeof m.id!=="string"||!m.id||typeof m.name!=="string"||typeof m.reasoning!=="boolean")) throw new PiConfigurationError("Некорректный список моделей SDK Pi.");
@@ -169,8 +170,7 @@ export function createPiRuntime({ workerPath = join(__dirname, "../../pi-worker/
           ...(Array.isArray(m.thinkingLevels)?{thinkingLevels:PI_THINKING_LEVELS.filter(level=>m.thinkingLevels!.includes(level))}:{}),
           ...(typeof m.contextWindow==="number"&&Number.isSafeInteger(m.contextWindow)&&m.contextWindow>0&&m.contextWindow<=100_000_000?{contextWindow:m.contextWindow}:{}),
           ...(typeof m.vision==="boolean"?{vision:m.vision}:{})}));
-      } finally {await session.close();}
-    } finally {await rm(profile,{recursive:true,force:true});}
+    } finally {await session.close();}
   }
   async function clone(options: ConnectionOptions & {sourceDir:string;targetDir:string}) {
     options.signal?.throwIfAborted();

@@ -67,13 +67,30 @@ export class PiWorkerSession implements PiSession {
     const exited=()=>{signal?.removeEventListener("abort",stop);this.exited.resolve();this.fail("worker process closed");};
     child.once("exit",exited); child.once("close",exited);
   }
-  static async open(options: WorkerSessionOptions): Promise<WorkerOpened> {
-    const {workerPath,execArgv,env,signal,onUiRequest,onHumanQuestion,...open}=options;
+  private static launch({workerPath,execArgv,env,signal,cwd,agentDir}: Pick<WorkerSessionOptions,'workerPath'|'execArgv'|'env'|'signal'|'cwd'|'agentDir'>) {
     signal?.throwIfAborted();
     const child=spawn(process.execPath,[...(execArgv??[]),workerPath],{
-      cwd:options.cwd,env:{...(env??process.env),PI_CODING_AGENT_DIR:options.agentDir},stdio:["pipe","pipe","pipe"],windowsHide:true,
+      cwd,env:{...(env??process.env),PI_CODING_AGENT_DIR:agentDir},stdio:["pipe","pipe","pipe"],windowsHide:true,
     });
-    const session=new PiWorkerSession(child,signal);
+    return new PiWorkerSession(child,signal);
+  }
+
+  static async openCatalog(options: Pick<WorkerSessionOptions,'workerPath'|'execArgv'|'env'|'signal'|'cwd'|'agentDir'>) {
+    const session=this.launch(options);
+    try {
+      const result=await session.data<{version:number}>({type:"open_catalog",version:WORKER_PROTOCOL_VERSION});
+      if(result.version!==WORKER_PROTOCOL_VERSION)throw Error("Invalid catalogue handshake");
+      options.signal?.throwIfAborted();
+      return session;
+    } catch (error) {
+      try { await session.close(); } catch (cause) { throw new PiWorkerRetirementError(cause); }
+      throw error;
+    }
+  }
+
+  static async open(options: WorkerSessionOptions): Promise<WorkerOpened> {
+    const {workerPath,execArgv,env,signal,onUiRequest,onHumanQuestion,...open}=options;
+    const session=this.launch(options);
     session.onUiRequest=onUiRequest;session.onHumanQuestion=onHumanQuestion;
     try {
       const opened=await session.data<{state:WorkerState;capabilities:WorkerCapabilitiesHandshake}>({type:"open",options:{...open,version:WORKER_PROTOCOL_VERSION}});

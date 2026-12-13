@@ -24,7 +24,7 @@ async function main() {
     }
     const runtime = createPiRuntime();
     const samples = [];
-    for (const [target, method] of [[PiWorkerSession, 'open'], [PiWorkerSession.prototype, 'getAvailableModels'], [PiWorkerSession.prototype, 'close']]) {
+    for (const [target, method] of [[PiWorkerSession, 'openCatalog'], [PiWorkerSession.prototype, 'getAvailableModels'], [PiWorkerSession.prototype, 'close']]) {
       const original = target[method];
       mock.method(target, method, async function (...args) {
         const start = performance.now();
@@ -40,8 +40,24 @@ async function main() {
       const models = await runtime.models({ cwd, signal: AbortSignal.timeout(30000) });
       sample.total = Math.round(performance.now() - start);
       sample.models = models.length;
-      assert.ok(['open', 'getAvailableModels', 'close'].every(name => Number.isFinite(sample[name])));
+      assert.ok(['openCatalog', 'getAvailableModels', 'close'].every(name => Number.isFinite(sample[name])));
     }
+    mock.restoreAll();
+    const options = {
+      cwd, agentDir: process.env.PI_CODING_AGENT_DIR || join(require('node:os').homedir(), '.pi', 'agent'),
+      workerPath: join(root, 'dist/packages/pi-worker/src/main.js'),
+      version: require(join(adapter, 'worker-protocol.js')).WORKER_PROTOCOL_VERSION,
+      env: require(join(adapter, 'index.js')).piChildEnvironment(), sessionDir: cwd,
+      tools: [], extensionPaths: [], skills: [], instructions: '', ephemeral: true,
+    };
+    const catalog = await PiWorkerSession.openCatalog(options);
+    let actual;
+    try { actual = await catalog.getAvailableModels(); } finally { await catalog.close(); }
+    const { session } = await PiWorkerSession.open(options);
+    try {
+      // Compare all metadata, including provider, vision and supported thinking levels.
+      assert.deepEqual(actual, await session.getAvailableModels());
+    } finally { await session.close(); }
     if (fixture) assert.equal(fixture.count, 0);
     console.log(JSON.stringify({ configured, samples }));
   } finally {

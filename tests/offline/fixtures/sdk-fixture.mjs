@@ -236,3 +236,4 @@ export function parseFrontmatter(text){
   return {frontmatter:Object.fromEntries(match[1].split('\n').map(line=>[line.slice(0,line.indexOf(':')).trim(),line.slice(line.indexOf(':')+1).trim()])),
     body:text.slice(match[0].length)}
 }
+export const ModelRuntime = {async create(){return {async getAvailable(){return [MODEL,OTHER]}}}};

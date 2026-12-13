@@ -2,6 +2,7 @@ import { isHumanChoices } from "../../contracts/human-questions.js";
 import { FileTurnCoverage } from '../../pi-adapter/src/rewind-evidence.js';
 import { isRewindId, TURN_BOUNDARY } from '../../contracts/chat-rewind.js';
 import { makeTranscriptPrefix } from './rewind-transcript.js';
+import { existsSync } from 'node:fs';
 import { createInterface } from "node:readline";
 import { open, realpath, stat } from "node:fs/promises";
 import { isAbsolute, join, relative } from "node:path";
@@ -230,7 +231,23 @@ function userText(message:unknown):string|undefined{
   if(Array.isArray(message.content)&&message.content.length===1&&isRecord(message.content[0])&&message.content[0].type==="text"&&
      typeof message.content[0].text==="string")return message.content[0].text;
 }
+async function openCatalog() {
+  const agentDir=process.env.PI_CODING_AGENT_DIR;
+  if(!agentDir||!isAbsolute(agentDir))throw Error("Invalid agent directory");
+  const entry="./catalog/catalog.mjs";
+  type Api = Pick<typeof import("@earendil-works/pi-coding-agent",{with:{"resolution-mode":"import"}}),"ModelRuntime"> &
+    Pick<typeof import("@earendil-works/pi-ai",{with:{"resolution-mode":"import"}}),"getSupportedThinkingLevels">;
+  // Source and tsc-only runs use the same public APIs without the prebuilt bundle.
+  const api:Api=typeof __dirname!=="undefined"&&existsSync(join(__dirname,entry))
+    ? await import(entry)
+    : {ModelRuntime:(await import("@earendil-works/pi-coding-agent")).ModelRuntime,
+       getSupportedThinkingLevels:(await import("@earendil-works/pi-ai")).getSupportedThinkingLevels};
+  const registry=await api.ModelRuntime.create({authPath:join(agentDir,"auth.json"),modelsPath:join(agentDir,"models.json")});
+  return {registry,getSupportedThinkingLevels:api.getSupportedThinkingLevels};
+}
+
 async function main():Promise<void>{
+  let catalog:Awaited<ReturnType<typeof openCatalog>>|undefined;
   let session:Session|undefined, options:WorkerOpenOptions|undefined;
   let active=false, compacting=false, closing=false, bindingFailed=false, didSettle=false, aborted=false, primaryEnded=false, aborting=false;
   let lastStopReason:unknown, activity:ChatActivity|undefined, extra:Input|undefined;
@@ -239,7 +256,7 @@ async function main():Promise<void>{
   let configurationRevision=-1;
   const gate=new ConfigurationGate();
   const capabilities:WorkerCapabilitiesHandshake={protocolVersion:WORKER_PROTOCOL_VERSION,imagePrompt:true,markImages:true,
-    commands:["open","rebind","fork","rewind","prompt","steer","follow_up","abort","compact","configure","ui_response","get_state","verify_capabilities","get_available_models","close"],
+    commands:["open_catalog","open","rebind","fork","rewind","prompt","steer","follow_up","abort","compact","configure","ui_response","get_state","verify_capabilities","get_available_models","close"],
     ui:{bridge:true,methods:[...UI_METHODS]}};
   const ready=()=>!!(active&&primaryEnded&&!extra&&!aborting&&!didSettle&&session?.pendingMessageCount===0);
   const reportReady=()=>send({type:"input_state",ready:ready()});
@@ -371,7 +388,12 @@ async function main():Promise<void>{
     const reply=(data?:unknown)=>send({type:"response",id:command.id,ok:true,...(data===undefined?{}:{data})});
     try{
       if(bindingFailed&&command.type!=="close")throw Error("Worker must be retired after failed capability reconciliation.");
+      if(catalog&&command.type!=="get_available_models"&&command.type!=="close")throw Error("Catalogue worker is read only.");
       switch(command.type){
+        case "open_catalog":
+          if(session||options||command.version!==WORKER_PROTOCOL_VERSION)throw Error("Invalid catalogue request");
+          catalog=await openCatalog();
+          reply({version:WORKER_PROTOCOL_VERSION});break;
         case "open":
           if(session||options)throw Error("Worker already opened.");
           options=command.options;session=await openSession(options);subscribe(session);reply({state:stateOf(session),capabilities});break;
@@ -477,9 +499,10 @@ async function main():Promise<void>{
           const data:WorkerCapabilities={ready:!missingTools.length&&!missingSkills.length,missingTools,missingSkills};reply(data);break;
         }
         case "get_available_models":{
-          if(!session)throw Error("Worker has no session.");
-          const {getSupportedThinkingLevels}=await import("@earendil-works/pi-ai");
-          const available=await session.modelRuntime.getAvailable();
+          const registry=catalog?.registry??session?.modelRuntime;
+          if(!registry)throw Error("Worker has no model registry.");
+          const {getSupportedThinkingLevels}=catalog??await import("@earendil-works/pi-ai");
+          const available=await registry.getAvailable();
           const models:WorkerModel[]=available.map(m=>({provider:m.provider,id:m.id,name:m.name,reasoning:m.reasoning===true,
             thinkingLevels:getSupportedThinkingLevels(m),
             ...(Number.isSafeInteger(m.contextWindow)&&m.contextWindow>0?{contextWindow:m.contextWindow}:{}),

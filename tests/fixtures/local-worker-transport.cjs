@@ -55,6 +55,7 @@ function configuration(c){
 io.on('line',(line)=>{
   const c=JSON.parse(line);
   switch(c.type){
+    case 'open_catalog':return success(c.id,{version:c.version});
     case 'open': return success(c.id,startOpen(c));
     case 'rebind': return success(c.id,{state:startOpen(c).state});
     case 'fork':{

@@ -30,6 +30,7 @@ export interface WorkerOpenOptions {
 
 // Тело команды отдельно от идентификатора: идентификатор присваивает клиент.
 export type WorkerCommandBody =
+  | { type: "open_catalog"; version: number }
   | { type: "open"; options: WorkerOpenOptions }
   | { type: "rebind"; options: WorkerOpenOptions }
   | { type: "fork"; sourceFile: string; targetDir: string }

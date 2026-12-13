@@ -1,11 +1,14 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {Icon} from './ui/lucide'
-import {localizedIssue} from './ui/annotation-editor'
+import {localizedIssue,pointerBox,moveBox} from './ui/annotation-editor'
 import {MAX_ANNOTATION_NOTE,type BrowserAnnotation} from '../../../packages/contracts/browser'
-import {samePick,type PickFrame,type PickScope,type PickItem} from '../../../packages/contracts/browser-picker'
+import {maskIntersects,samePick,type PickFrame,type PickScope,type PickItem} from '../../../packages/contracts/browser-picker'
+import {captureText} from '../../../packages/contracts/capture-status'
+import type {BrowserBounds} from '../../../packages/contracts/browser'
+import type {PointerEvent} from 'react'
 import type {Turn} from '../../../packages/contracts'
 import {useInterfaceLocale} from './locale-provider'
-import {mountAnnotationEditor,roleNames as names} from './ui/annotation-editor'
+import {roleNames as names} from './ui/annotation-editor'
 import './browser-selection.css'
 
 const drafts=new Map<string,{owner:PickScope;bytes:Uint8Array}>()
@@ -73,11 +76,8 @@ type EditorProps={
   onCancel:()=>void
 }
 export function BrowserSelection(props:EditorProps){
-  const {locale}=useInterfaceLocale()
-  const ref=useRef<HTMLDivElement>(null)
-  const {frame,full}=props
+  const {frame}=props
   const callbacks=useRef(props)
-  const editor=useRef<ReturnType<typeof mountAnnotationEditor>|null>(null)
   useLayoutEffect(()=>{callbacks.current=props})
   const live=useRef(false)
   useLayoutEffect(()=>{live.current=true;return ()=>{live.current=false}},[])
@@ -96,23 +96,20 @@ export function BrowserSelection(props:EditorProps){
         if(drafts.size>=32)drafts.delete(drafts.keys().next().value!)
         drafts.set(id,{owner:{...owner,id},bytes})
       }
-      callbacks.current.onAttach(result.items.map(item=>item.annotation))
+      callbacks.current.onAttach(result.items.map(({annotation})=>({...annotation,sendImage:true as const})))
     }finally{if(live.current)callbacks.current.onCommitting(false)}
   }
+  return frame.path ? <ElementComment {...props} attach={attach}/> : <RegionCapture {...props} attach={attach}/>
+}
+
+function useCancelSelection(busy:boolean,onCancel:()=>void){
   useLayoutEffect(()=>{
-    if(!ref.current)return
-    const view=mountAnnotationEditor(ref.current,{
-      frame,locale,full:callbacks.current.full,initialNote:callbacks.current.initialNote,
-      onNote:note=>callbacks.current.onNote(note),onCancel:()=>callbacks.current.onCancel(),
-      remaining:callbacks.current.remaining,onAttachMany:attach,onAttach:(selection,note)=>attach([{selection,note}])
-    })
-    editor.current=view
-    return ()=>{editor.current=null;view.destroy()}
-  },[frame,locale])
-  useLayoutEffect(()=>{editor.current?.setFull(full)},[full])
-  useLayoutEffect(()=>{editor.current?.setRemaining(props.remaining)},[props.remaining])
-  if(frame.path)return <ElementComment {...props} attach={attach}/>
-  return <div ref={ref}/>
+    function escape(e:KeyboardEvent){
+      if(e.key==='Escape'&&!busy&&!e.isComposing){e.preventDefault();onCancel()}
+    }
+    document.addEventListener('keydown',escape)
+    return ()=>document.removeEventListener('keydown',escape)
+  },[busy,onCancel])
 }
 
 function ElementComment({frame,initialNote,onNote,onCancel,attach,full,remaining}:EditorProps&{attach:(items:PickItem[])=>Promise<void>}){
@@ -144,11 +141,7 @@ function ElementComment({frame,initialNote,onNote,onCancel,attach,full,remaining
     position()
     return ()=>{observer.disconnect();URL.revokeObjectURL(url)}
   },[frame,b])
-  useLayoutEffect(()=>{
-    function escape(e:KeyboardEvent){if(e.key==='Escape'&&!busy&&!e.isComposing){e.preventDefault();onCancel()}}
-    document.addEventListener('keydown',escape)
-    return ()=>document.removeEventListener('keydown',escape)
-  },[busy,onCancel])
+  useCancelSelection(busy,onCancel)
   async function submit(){
     if(busy||full||remaining<1)return
     setBusy(true)
@@ -171,5 +164,77 @@ function ElementComment({frame,initialNote,onNote,onCancel,attach,full,remaining
       </button>
       {error&&<small role="alert">{error}</small>}
     </form>
+  </div>
+}
+
+function point(event:PointerEvent<HTMLDivElement>){
+  const rect=event.currentTarget.getBoundingClientRect()
+  const unit=(fraction:number)=>Math.max(0,Math.min(9999,Math.floor(fraction*10000)))
+  return {x:unit((event.clientX-rect.left)/rect.width),y:unit((event.clientY-rect.top)/rect.height)}
+}
+
+function RegionCapture({frame,onCancel,attach,full,remaining}:EditorProps&{attach:(items:PickItem[])=>Promise<void>}){
+  const {locale}=useInterfaceLocale(),ru=locale==='ru'
+  const img=useRef<HTMLImageElement>(null)
+  const drag=useRef<{id:number;start:ReturnType<typeof point>}|null>(null)
+  const [box,setBox]=useState<BrowserBounds>()
+  const [busy,setBusy]=useState(false)
+  const [error,setError]=useState('')
+  useLayoutEffect(()=>{
+    const url=imageUrl(frame.bytes)
+    img.current!.src=url
+    img.current!.parentElement?.focus({preventScroll:true})
+    return ()=>URL.revokeObjectURL(url)
+  },[frame])
+  useCancelSelection(busy,onCancel)
+  const blocked=box&&maskIntersects(box,frame.masks)
+  async function finish(area:BrowserBounds){
+    setBox(area)
+    if(full||remaining<1||busy||maskIntersects(area,frame.masks))return
+    const minSide=3*10000 // Three viewport pixels in basis points.
+    if(area.width*frame.width<minSide||area.height*frame.height<minSide){
+      setError(ru?'Выделите прямоугольник побольше.':'Select a larger region.')
+      return
+    }
+    setBusy(true)
+    try{await attach([{selection:{kind:'region',box:area},note:''}])}
+    catch(e){setError(localizedIssue(e,locale)??(ru?'Не удалось прикрепить снимок.':'Could not attach the screenshot.'));setBusy(false)}
+  }
+  return <div className="pp-element-overlay pp-region" aria-busy={busy}>
+    <div className="pp-picker-stage" tabIndex={0} data-blocked={!!blocked}
+      aria-label={ru?'Выделите область мышью или стрелками':'Select a region by dragging or using arrow keys'}
+      onKeyDown={e=>{
+        if(busy)return
+        if(drag.current)return
+        if(e.key==='Enter'&&box){e.preventDefault();void finish(box);return}
+        const dx=Number(e.key==='ArrowRight')-Number(e.key==='ArrowLeft')
+        const dy=Number(e.key==='ArrowDown')-Number(e.key==='ArrowUp')
+        if(!dx&&!dy)return
+        e.preventDefault();setError('')
+        setBox(moveBox(box??{x:3000,y:3000,width:4000,height:4000},dx*100,dy*100,e.shiftKey))
+      }}
+      onPointerDown={e=>{
+        if(busy||drag.current||e.button!==0||!e.isPrimary||!img.current?.naturalWidth)return
+        e.currentTarget.setPointerCapture(e.pointerId)
+        drag.current={id:e.pointerId,start:point(e)}
+        setBox(undefined);setError('')
+      }}
+      onPointerMove={e=>{if(drag.current?.id===e.pointerId)setBox(pointerBox(drag.current.start,point(e)))}}
+      onLostPointerCapture={e=>{if(drag.current?.id===e.pointerId){drag.current=null;setBox(undefined)}}}
+      onPointerUp={e=>{
+        if(drag.current?.id!==e.pointerId)return
+        const area=pointerBox(drag.current.start,point(e))
+        drag.current=null
+        void finish(area)
+      }}>
+      <img ref={img} alt="" draggable={false}/>
+      <svg viewBox="0 0 10000 10000" preserveAspectRatio="none" aria-hidden="true">
+        {frame.masks?.map((mask,i)=><rect key={i} {...mask} className="pp-picker-mask" vectorEffect="non-scaling-stroke"/>)}
+        {box&&<rect className="pp-picker-frame" {...box} vectorEffect="non-scaling-stroke"/>}
+      </svg>
+    </div>
+    <div className="pp-region-hint" role="status">{blocked?captureText('BRW-314',locale):error||
+      (box && !drag.current ? (ru?'Стрелки · Shift для размера · Enter · Esc':'Arrows · Shift to resize · Enter · Esc') :
+        (ru?'Выделите область · Esc для отмены':'Drag to select · Esc to cancel'))}</div>
   </div>
 }

@@ -285,11 +285,13 @@ function ProjectTreeFolder(props: TreeProps) {
   const request = useMemo<ProjectFilesRequest>(() => ({type:'project.files.list', projectId, segments:directoryKey ? directoryKey.split('/') : []}),
     [projectId,directoryKey])
   const directory = useProjectFileRequest(request,refresh)
-  if (directory?.kind !== 'directory') return <p className="project-files-notice" role="status">{labels.openingFolder[0]}<bdi>{segments.at(-1)??'/'}</bdi>{labels.openingFolder[1]}</p>
-  if (directory.status !== 'ok') return <p className="project-files-notice" role="status">{labels.issues[directory.status]}</p>
-  return <>
+  const notice = directory?.kind !== 'directory'
+    ? <>{labels.openingFolder[0]}<bdi>{segments.at(-1)??'/'}</bdi>{labels.openingFolder[1]}</>
+    : directory.status !== 'ok' ? labels.issues[directory.status]
+    : !directory.entries.length ? labels.emptyDirectory : directory.truncated ? labels.truncated : null
+  return (
     <ul className="project-files-entries pipa-file-tree" aria-label={segments.at(-1)??labels.entries}>
-      {directory.entries.map(entry => {
+      {directory?.kind === 'directory' && directory.status === 'ok' && directory.entries.map(entry => {
         const path=[...segments,entry.name]
         const key=path.join('/')
         const allowed=entry.type!=='blocked' && isProjectPathShape(path) && isProjectFileSegment(entry.name)
@@ -305,8 +307,7 @@ function ProjectTreeFolder(props: TreeProps) {
           {allowed&&expanded&&<ProjectTreeFolder {...props} segments={path}/>}
         </li>
       })}
+      {notice && <li className="project-files-notice"><span role="status">{notice}</span></li>}
     </ul>
-    {!directory.entries.length&&<p className="project-files-notice">{labels.emptyDirectory}</p>}
-    {directory.truncated&&<p className="project-files-notice">{labels.truncated}</p>}
-  </>
+  )
 }

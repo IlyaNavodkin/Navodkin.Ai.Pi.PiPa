@@ -350,13 +350,11 @@ async function exerciseLiveControl(app, page, origin, project) {
   await address.press('Enter');
   await browser.getByRole('button', { name: 'Control fixture', exact: true, pressed: true }).waitFor();
 
-  await browser.getByRole('button', { name: 'Аннотация', exact: true }).click();
-  await browser.getByRole('textbox', { name: 'Текст аннотации' }).fill(note);
-  await fixturePage(app, origin, selectHeading);
-  await browser.getByRole('button', { name: 'Прикрепить аннотацию' }).click();
+  await require('./region-capture.cjs')(page,browser);
   const attachment = page.getByRole('form', { name: 'Отправка сообщения' }).getByRole('region', { name: 'Аннотация браузера' });
-  await attachment.getByText(note, { exact: true }).waitFor();
-  assert.equal(await attachment.locator('blockquote').textContent(), heading);
+  await attachment.getByRole('textbox',{name:'Текст аннотации'}).fill(note);
+  await attachment.getByRole('checkbox',{name:'Передать PNG модели'}).uncheck();
+  await attachment.locator('.pp-mark-card img').waitFor();
 
   await browser.getByText('Общая вкладка с Pi', {exact:true}).waitFor();
   const gate = await holdFirstLiveFill(app);
@@ -428,7 +426,7 @@ async function verifyActivity(turn) {
 async function verifyAnnotation(page) {
   const saved = page.getByRole('list', { name: 'История чата' }).getByRole('region', { name: 'Аннотация браузера' });
   await saved.getByText(note, { exact: true }).waitFor();
-  assert.equal(await saved.locator('blockquote').textContent(), heading);
+  await saved.locator('.pp-mark-card img').waitFor();
 }
 
 async function closeApp(app) {

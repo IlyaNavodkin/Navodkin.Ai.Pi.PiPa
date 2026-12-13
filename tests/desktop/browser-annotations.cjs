@@ -71,15 +71,13 @@ async function main(images){
     const chat=(await ask({type:'snapshot',view:'shell'})).conversations[0]
     await button(page,'Браузер').click()
     await navigate(origin+'/page?hidden=1#private','Review page')
-    await button(browser(),'Выделить область').click()
-    const picker=browser().locator('.pp-picker'),frame=picker.locator('.pp-picker-stage img[src^="blob:"]')
-    await frame.waitFor()
-    const note=textbox(picker,'Замечание')
+    assert.equal(await browser().locator('.browser-actions button').count(),0)
+    const capture=require('./region-capture.cjs')
+    await capture(page,browser())
     const composer=page.locator('.pipa-composer-box'),draft=composer.locator('.chat-annotation')
     const share=composer.getByRole('checkbox',{name:'Передать PNG модели'})
     if(!images){
-      await note.fill('Describe')
-      await button(picker,'Прикрепить в чат').click()
+      await textbox(draft,'Текст аннотации').fill('Describe')
       await share.check()
       await textbox(composer,'Сообщение для Pi').fill('Review with text only model')
       await button(composer,'Отправить').click()
@@ -89,36 +87,14 @@ async function main(images){
       console.log('Browser annotations: text-only model rejected the crop before dispatch')
       return
     }
-    await note.fill('Initial')
-    async function add(top,comment){
-      await button(picker,'Добавить выделение').click()
-      await button(picker,'Область').click()
-      // Keep the entire drag in the visible area even after editing a note below the image.
-      await frame.evaluate((image,top)=>{
-        const pane=image.closest('.pp-picker-scroll')
-        const box=image.getBoundingClientRect()
-        pane.scrollTop+=box.top+box.height*(top+.06)-pane.getBoundingClientRect().top-pane.clientHeight/2
-      },top)
-      const a=await frame.boundingBox()
-      await page.mouse.move(a.x+a.width*.15,a.y+a.height*top);await page.mouse.down()
-      await page.mouse.move(a.x+a.width*.8,a.y+a.height*(top+.12),{steps:6});await page.mouse.up()
-      await note.fill(comment)
+    await textbox(draft,'Текст аннотации').fill('First')
+    for(const [index,top,comment] of [[1,.31,'Local'],[2,.54,'Last'],[3,.72,'Removed in composer']]){
+      await capture(page,browser(),top)
+      await textbox(draft.nth(index),'Текст аннотации').fill(comment)
     }
-    await add(.31,'Local')
-    await add(.52,'Removed in editor')
-    await button(picker,'Удалить выделение').click()
-    await add(.54,'Last')
-    await add(.72,'Removed in composer')
-    await button(picker,'Выделение 1').click()
-    assert.equal(await note.inputValue(),'Initial')
-    await note.fill('First')
-    const pins=await picker.locator('.pp-picker-pin:visible').evaluateAll(nodes=>nodes.map(n=>n.offsetTop/n.parentElement.clientHeight))
-    assert.equal(pins.length,4)
-    for(const [i,y] of [.31,.54,.72].entries())assert.ok(Math.abs(pins[i+1]-y)<.015)
-    await picker.locator('.pp-picker-scroll').evaluate(el=>el.scrollTop=0)
-    await shot('editor')
-    await button(picker,'Прикрепить в чат').click()
-    await picker.waitFor({state:'hidden'})
+    assert.equal(provider.count,0)
+    assert.ok(await share.first().isChecked())
+    await share.nth(1).uncheck()
     await draft.nth(3).scrollIntoViewIfNeeded()
     await draft.nth(3).locator('img[src^="blob:"]').waitFor()
     await button(draft.nth(3),'Удалить аннотацию').click()
@@ -150,7 +126,12 @@ async function main(images){
     await history().nth(2).locator('img[src^="blob:"]').waitFor()
     await page.waitForFunction(async id=>(await window.piPa.request({type:'snapshot',conversationId:id})).turns[0]?.status==='succeeded',chat.id)
     const turn=(await ask({type:'snapshot',conversationId:chat.id})).turns[0]
-    assert.deepEqual(turn.annotations.map(n=>n.mark.kind),['element','region','region'])
+    assert.deepEqual(turn.annotations.map(n=>n.mark.kind),['region','region','region'])
+    for(const [i,y] of [.15,.31,.54].entries()){
+      const box=turn.annotations[i].mark.box
+      assert.ok(Math.abs(box.y/10000-y)<.015 && Math.abs(box.width/10000-.65)<.015)
+    }
+    assert.equal(provider.count,1)
     assert.equal(new Set(turn.annotations.map(n=>n.mark.id)).size,3)
     for(const [index,item] of turn.annotations.entries()){
       assert.equal(!!item.sendImage,index!==1)
@@ -190,13 +171,11 @@ async function main(images){
     await navigate(origin+'/page','Review page')
     const askComposer=page.locator('.pipa-composer-box')
     async function attachSingle(){
-      await button(browser(),'Выделить область').click()
-      const dialog=browser().locator('.pp-picker')
-      await dialog.locator('.pp-picker-stage img[src^="blob:"]').waitFor()
-      await button(dialog,'Прикрепить в чат').click()
+      await capture(page,browser())
       await askComposer.locator('.pp-mark-card img').waitFor()
     }
     await attachSingle()
+    await askComposer.getByRole('checkbox',{name:'Передать PNG модели'}).uncheck()
     await textbox(askComposer,'Текст аннотации').fill('   ')
     await textbox(askComposer,'Сообщение для Pi').fill('Describe the heading')
     await button(askComposer,'Отправить').click()

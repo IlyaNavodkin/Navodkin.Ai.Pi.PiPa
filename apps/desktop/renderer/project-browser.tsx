@@ -3,8 +3,8 @@ import {Icon} from './ui/lucide'
 import {BrowserSelection} from './browser-selection'
 import {samePick,type PickFrame,type PickScope} from '../../../packages/contracts/browser-picker'
 import { useLayoutEffect, useRef, useState } from 'react'
-import { Button, Textarea, TextInput, Tooltip } from '@mantine/core'
-import { MAX_ANNOTATION_NOTE, type BrowserAnnotation, type BrowserBounds, type BrowserCommand, type BrowserState } from '../../../packages/contracts/browser'
+import { Button, TextInput, Tooltip } from '@mantine/core'
+import { type BrowserAnnotation, type BrowserBounds, type BrowserCommand, type BrowserState } from '../../../packages/contracts/browser'
 import { useInterfaceLocale } from './locale-provider'
 import { projectMessages } from './project-messages'
 import {useBrowserTools} from './browser-tools'
@@ -39,14 +39,14 @@ export function ProjectBrowser({ projectId, conversationId, canBrowse, canContro
   const [address, setAddress] = useState<string | null>(null)
   const [error, setError] = useState<BrowserIssue | null>(null)
   const selecting=useRef<PickScope|null>(null)
-  const mount=useRef(0)
+
   const committing=useRef(false)
   const [picker,setPicker]=useState<PickFrame|null>(null)
   const [waiting,setWaiting]=useState<false|'begin'|'inspect'>(false)
-  const choose=useRef<HTMLButtonElement>(null)
-  const [addingNote, setAddingNote] = useState(false)
+  const choose=useRef<HTMLButtonElement|null>(null)
+
   const [note, setNote] = useState('')
-  const [capturingNote, setCapturingNote] = useState(false)
+
   const current=state?.projectId===projectId&&state.conversationId===conversationId?state:null
   const tab = current?.tabs.find(item => item.id === current.activeTabId)
   const scoped = canBrowse && !suspended && conversationId !== null && tab !== undefined
@@ -64,11 +64,11 @@ export function ProjectBrowser({ projectId, conversationId, canBrowse, canContro
   // but revoke the frozen document and never copy the draft across owners or tabs.
   useLayoutEffect(()=>{setNote('');setError(null)},[projectId,conversationId,tab?.id])
   useLayoutEffect(()=>{
-    mount.current++
-    setAddingNote(false);setCapturingNote(false)
+
+
     committing.current=false;setPicker(null);setWaiting(false)
     return ()=>{
-      mount.current++
+
       const scope=selecting.current
       selecting.current=null
       if(scope)void window.piPa.pickBrowser({...scope,type:'cancel'}).catch(()=>undefined)
@@ -86,7 +86,7 @@ export function ProjectBrowser({ projectId, conversationId, canBrowse, canContro
     document.addEventListener('keydown',cancel)
     return ()=>document.removeEventListener('keydown',cancel)
   },[waiting])
-  async function beginPick(type:'begin'|'inspect'='begin'){
+  async function beginPick(type:'begin'|'inspect'){
     if(!tab?.documentId||!conversationId||!onAnnotation||selecting.current||suspended||annotationsFull)return
     const request={id:crypto.randomUUID(),projectId,conversationId,tabId:tab.id,documentId:tab.documentId}
     selecting.current=request;setWaiting(type);setError(null)
@@ -193,21 +193,8 @@ export function ProjectBrowser({ projectId, conversationId, canBrowse, canContro
   const tools=useBrowserTools({projectId,conversationId,tab,current,command,resetAddress:()=>setAddress(null),
     disabled:!!picker||!!waiting||suspended,ru:locale==='ru'})
 
-  async function attachNote() {
-    if (!conversationId || !onAnnotation || !note.trim() || capturingNote || annotationsFull) return
-    const attempt=mount.current
-    setCapturingNote(true)
-    setError(null)
-    try {
-      const result=await window.piPa.annotateBrowser({ projectId, conversationId, note })
-      if(attempt!==mount.current||result.tabId!==tab?.id||result.documentId!==tab?.documentId)return
-      onAnnotation(result)
-      setNote('')
-      setAddingNote(false)
-    } catch (failure) {
-      if(attempt===mount.current)setError(reportedIssue(failure, 'annotation'))
-    } finally { if(attempt===mount.current)setCapturingNote(false) }
-  }
+  const unavailable=!onAnnotation||!conversationId||!tab?.documentId||!tab.url||tab.loading||!!tab.error||suspended||annotationsFull
+  const sendRegion=locale==='ru'?'Отправить область':'Send region'
 
   return (
     <section className="project-browser" aria-label={labels.region} onKeyDown={tools.onKeyDown}>
@@ -245,11 +232,14 @@ export function ProjectBrowser({ projectId, conversationId, canBrowse, canContro
           value={address ?? (tab?.url === 'about:blank' ? '' : tab?.url) ?? ''} maxLength={2048}
           onChange={event => setAddress(event.currentTarget.value)} />
         {address!==null&&<button className="dock-icon" type="submit" title={labels.open} aria-label={labels.open}><Icon name="arrow-right"/></button>}
-        <button type="button" className="dock-icon pp-inspect" ref={choose} aria-pressed={waiting==='inspect'}
+        <button type="button" className="dock-icon pp-inspect" aria-pressed={waiting==='inspect'}
           title={locale==='ru'?'Выбрать элемент · Esc для отмены':'Select element · Esc to cancel'}
           aria-label={locale==='ru'?'Выбрать элемент':'Select element'}
-          disabled={waiting==='begin'||!waiting&&(!onAnnotation||!conversationId||!tab?.documentId||!tab.url||tab.loading||!!tab.error||suspended||annotationsFull||capturingNote)}
-          onClick={()=>waiting?resetPick():void beginPick('inspect')}><Icon name="inspect" size={17}/></button>
+          disabled={waiting==='begin'||!waiting&&unavailable}
+          onClick={event=>{choose.current=event.currentTarget;waiting?resetPick():void beginPick('inspect')}}><Icon name="inspect" size={17}/></button>
+        <button type="button" className="dock-icon" disabled={unavailable||!!waiting} aria-busy={waiting==='begin'}
+          aria-label={sendRegion} title={sendRegion}
+          onClick={event=>{choose.current=event.currentTarget;void beginPick('begin')}}><Icon name="focus" size={17}/></button>
         {tools.buttons}
       </form>
       {tools.controls}
@@ -257,30 +247,20 @@ export function ProjectBrowser({ projectId, conversationId, canBrowse, canContro
         {canBrowse && <span className="pp-browser-owner" role="status" data-active={!!activity} title={labels.sharedHint}>
           {waiting==='inspect' ? (locale==='ru'?'Выберите элемент · Esc':'Select element · Esc') : picker || waiting ? labels.marking : activity ? labels[activity] : canControl ? labels.shared : labels.navigationStatus}
         </span>}
-        <button type="button" className="dock-icon" aria-label={labels.annotation} title={labels.annotation}
-          aria-expanded={Boolean(onAnnotation && addingNote)} disabled={!!waiting||!onAnnotation||!conversationId||!tab||suspended||annotationsFull}
-          onClick={()=>setAddingNote(current=>!current)}><Icon name="chat" size={15}/></button>
-        <button type="button" className="dock-icon" disabled={!onAnnotation||!conversationId||!tab?.documentId||!tab.url||tab.loading||!!tab.error||suspended||annotationsFull||capturingNote||!!waiting}
-          aria-label={locale==='ru'?'Выделить область':'Select area'} title={locale==='ru'?'Выделить область':'Select area'}
-          onClick={()=>void beginPick()} aria-busy={waiting==='begin'}><Icon name="focus" size={15}/></button>
       </div>
-      {onAnnotation && addingNote && <form inert={!!picker} className="browser-note" onSubmit={event => { event.preventDefault(); void attachNote() }}>
-        <Textarea spellCheck={true} label={labels.note} size="xs" rows={2} maxLength={MAX_ANNOTATION_NOTE} value={note} onChange={event => setNote(event.currentTarget.value)} />
-        <Button className="button button-small" variant="default" type="submit" disabled={!note.trim() || capturingNote || annotationsFull}>{labels.attachNote}</Button>
-      </form>}
       {annotationsFull && <p className="browser-error">{labels.annotationsFull}</p>}
-      {errorMessage && <div className="browser-error error-text" role="alert">{errorMessage}
-        {selectionIssue&&onAnnotation&&!addingNote&&!annotationsFull&&
-          <button type="button" className="pp-button" onClick={()=>{setAddingNote(true);setError(null)}}>
-            {locale==='ru'?'Текстовая заметка':'Text note'}
-          </button>}
-      </div>}
+      {errorMessage && <div className="browser-error error-text" role="alert">{errorMessage}</div>}
       <div className="browser-host" ref={host} aria-label={labels.host}>
         {picker&&onAnnotation&&<BrowserSelection key={picker.id} frame={picker} remaining={remaining} full={!!annotationsFull} initialNote={note} onNote={setNote}
           onCancel={()=>resetPick()} onCommitting={busy=>{committing.current=busy}} onAttach={items=>{
             const a=items[0]
             if(!selecting.current||!a.mark||!samePick(selecting.current,{...a,id:a.mark.id}))return
-            selecting.current=null;setPicker(null);setError(null);setNote('');setAddingNote(false);onAnnotation(...items);choose.current?.focus()
+            selecting.current=null
+            setPicker(null)
+            setError(null)
+            if(a.mark.kind==='element')setNote('')
+            onAnnotation(...items)
+            requestAnimationFrame(()=>choose.current?.focus())
           }}/>}
       </div>
     </section>

@@ -96,3 +96,10 @@
 .pp-element-note .dock-icon {width:23px;height:23px;border-radius:6px}
 .pp-element-note button[type=submit] {background:var(--text);color:var(--background);align-self:end}
 .pp-element-note small {grid-column:1/-1;color:var(--error)}
+.pp-region .pp-picker-stage {height:100%;outline:none}
+.pp-region .pp-picker-stage img {object-fit:fill}
+.pp-region-hint {position:absolute;bottom:10px;left:50%;transform:translateX(-50%);width:max-content;max-width:95%;
+  padding:6px 12px;border-radius:9px;color:var(--text);background:var(--surface);font-size:.8rem;
+  box-shadow:0 2px 12px #0003;pointer-events:none}
+.pp-region:has([data-blocked=true]) .pp-region-hint {color:var(--error)}
+.pp-region[aria-busy=true] .pp-picker-stage {cursor:wait}

@@ -139,7 +139,7 @@ async function pageMenus(host){
 }
 async function main(){
   root=await mkdtemp(join(tmpdir(),'pipa-browser-workspace-'))
-  await mkdir(join(root,'project'))
+  await mkdir(join(root,'project','Лекции'),{recursive:true})
   await writeFile(join(root,'project','my page.html'),'<title>Project</title><script src="./page.js"></script>')
   await writeFile(join(root,'project','page.js'),'document.title="Project loaded"')
   server.listen(0,'127.0.0.1')
@@ -150,6 +150,15 @@ async function main(){
   await button('Новый чат',page).click()
   await page.getByRole('heading',{name:'Чат 1',exact:true}).waitFor()
   await button('Файлы',page.getByRole('group',{name:'Инструменты контекста'})).click()
+  const folder=page.locator('.project-files-directory').getByText('Лекции',{exact:true})
+  await folder.click()
+  const empty=page.locator('.pipa-file-tree .pipa-file-tree > .project-files-notice').getByText('Папка пуста.')
+  await empty.waitFor()
+  const hint=await empty.boundingBox()
+  const label=await folder.boundingBox()
+  assert.ok(Math.abs(hint.x-label.x)<=3 && hint.height<30,JSON.stringify({hint,label}))
+  await folder.click()
+  await empty.waitFor({state:'hidden'})
   await page.locator('.project-files-directory').getByText('page.js',{exact:true}).click()
   await page.locator('.project-file-preview').waitFor()
   await button('Развернуть панель · Контекст',page).click()
@@ -182,6 +191,13 @@ async function main(){
   await tab.hover()
   const tooltip=page.getByRole('tooltip').filter({hasText:title})
   await tooltip.waitFor()
+  const offset=await tab.locator('.mantine-Button-label').evaluate(label=>{
+    const center=el=>{const b=el.getBoundingClientRect();return b.top+b.height/2}
+    const text=document.createRange()
+    text.selectNodeContents(label)
+    return Math.abs(center(text)-center(label.closest('.browser-tab').querySelector('.dock-icon')))
+  })
+  assert.ok(offset<=2,'Tab text and close button differ by '+offset+'px')
   assert.ok((await tab.boundingBox()).height>=30)
   assert.ok(await tab.locator('.mantine-Button-label').evaluate(n=>n.scrollWidth>n.clientWidth&&getComputedStyle(n).textOverflow==='ellipsis'))
   await page.mouse.move(2,2)

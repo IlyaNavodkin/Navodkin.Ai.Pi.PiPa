@@ -1,3 +1,4 @@
+import {About} from './ui/about'
 import {withPaths,type DraftFile} from './attachment-chip'
 import {OpenCapture} from './ui/browser-capture-card'
 import type {BrowserCapture} from '../../../packages/contracts/browser-capture'
@@ -143,6 +144,7 @@ export function App() {
   const agentEdits=useState<Record<string,AgentSettings>>({})
   const workflowWorkspace = useWorkflowWorkspace()
   const [agentPicker, setAgentPicker] = useState<{revisionId?:string}>()
+  const [aboutOpen,setAboutOpen]=useState(false)
   const agentPickerOpen=agentPicker!==undefined
   function showAgentPicker(revisionId?:string){
     navigationEpoch.current++
@@ -623,7 +625,7 @@ export function App() {
           conversationId: conversationId ?? null,
           canBrowse,
           canControl: genericWork||browserTools?.includes(BROWSER_INPUT_CAPABILITY) === true,
-          suspended: agentPickerOpen || worktreeSource !== undefined,
+          suspended: aboutOpen || agentPickerOpen || worktreeSource !== undefined,
           source:browserOpenRequest?browserRequest?.source:undefined,
           consumeSource:()=>setBrowserRequest(request=>request?.sequence===browserOpenRequest&&request?{...request,source:undefined}:request),
           onAnnotation: managedChat ? undefined : (...items) => {
@@ -638,7 +640,7 @@ export function App() {
   const screenName=storage?(locale==='ru'?'Память чатов':'Chat storage'):text.sidebar.screens[screen]
   const idleTitle=screen==='chats'||screen==='runs'||screen==='workflows'?project?.title??screenName:screenName
   return (
-    <WorkspaceLayout
+    <WorkspaceLayout onAbout={()=>setAboutOpen(true)}
       screenName={screenName}
       settingsOpen={inSettings(screen)} editingAgent={screen==='agents'}
       onBack={connected&&!navigationBusy?visits.back:undefined}
@@ -699,6 +701,7 @@ export function App() {
           onOpenProject={id => openCreatedWorktree(id, worktreeSource.epoch)}
         />
       </Suspense>}
+      <About opened={aboutOpen} onClose={()=>setAboutOpen(false)}/>
       {agentPickerOpen && <AgentChatPicker
         initialRevisionId={agentPicker.revisionId}
         projectTitle={project?.title}

@@ -20,6 +20,7 @@ interface WorkspaceLayoutProps {
   settingsOpen: boolean
   editingAgent: boolean
   onBack?: () => void
+  onAbout: () => void
   onForward?: () => void
   session?: ReactNode
   warning?: ReactNode
@@ -53,7 +54,7 @@ function readLayout(): Layout {
   }
 }
 
-export function WorkspaceLayout({ navigation, context, contextHost, contextOpenRequest, contextTitle, screenName, settingsOpen, editingAgent, onBack, onForward, session, warning, children }: WorkspaceLayoutProps) {
+export function WorkspaceLayout({ navigation, context, contextHost, contextOpenRequest, contextTitle, screenName, settingsOpen, editingAgent, onBack, onForward, onAbout, session, warning, children }: WorkspaceLayoutProps) {
   const { locale, text: { layout: labels } } = useInterfaceLocale()
   const [layout, setLayout] = useState(readLayout)
   const [width, setWidth] = useState(() => window.innerWidth)
@@ -207,7 +208,12 @@ export function WorkspaceLayout({ navigation, context, contextHost, contextOpenR
       }}>
       <header className="titlebar" data-platform={window.piPa?.platform}>
         <div className="pp-title-row">
-          <div className="workbench-brand"><BrandLogo size={19}/></div>
+          <div className="workbench-brand">
+            <button type="button" className="pp-option" onClick={onAbout} aria-haspopup="dialog"
+              aria-label={locale==='ru'?'О программе':'About Pi Pa'} title={locale==='ru'?'О программе':'About Pi Pa'}>
+              <BrandLogo size={19}/>
+            </button>
+          </div>
           <div className="pp-island">
             <div className="pp-history" role="group" aria-label={locale==='ru'?'История переходов':'Workspace history'}>
               <button type="button" disabled={!onBack} onClick={()=>onBack&&visit(onBack)}

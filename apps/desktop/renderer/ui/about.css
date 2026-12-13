@@ -1,0 +1,19 @@
+.pp-about.mantine-Modal-content,.pp-about .mantine-Modal-header {background:var(--pipa-popover);color:var(--text)}
+.pp-about.mantine-Modal-content {border-radius:16px;box-shadow:var(--pp-shadow);font-size:.875rem;overflow-wrap:anywhere}
+.pp-about .mantine-Modal-title,.pp-about h2 {font-size:.94rem;font-weight:700}
+.pp-about .mantine-Modal-close {color:var(--muted);border-radius:8px}
+.pp-about .mantine-Modal-close:hover {background:var(--pipa-row-hover);color:var(--text)}
+.pp-about-brand {display:flex;align-items:center;gap:14px;padding:16px;background:var(--pp-fill);border-radius:12px}
+.pp-about-brand strong {font-size:1.26rem;letter-spacing:-.04em}
+.pp-about-brand span,.pp-release-title time {display:block;font-weight:500;color:var(--muted);font-size:.8rem}
+.pp-about-brand bdi {margin-left:auto;background:var(--pipa-popover);border-radius:8px;padding:5px 10px;font-weight:650;font-variant-numeric:tabular-nums}
+.pp-about h2 {margin:20px 0 8px}
+.pp-releases {max-height:46vh;overflow:auto;overscroll-behavior:contain}
+.pp-releases summary {background:var(--pp-fill)}
+.pp-release-title {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.pp-releases details+details {margin-top:6px}
+.pp-releases section {padding:8px 12px 4px;line-height:1.5}
+.pp-releases h3 {margin:0 0 4px;font-size:.84rem;font-weight:700}
+.pp-releases ul {padding-inline-start:18px;margin:0;font-size:.84rem}
+.pp-releases li+li {margin-top:5px}
+.pp-releases li::marker {color:var(--pipa-unread)}

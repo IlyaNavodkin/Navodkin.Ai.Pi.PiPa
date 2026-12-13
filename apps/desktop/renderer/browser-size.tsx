@@ -5,8 +5,13 @@ import './browser-size.css'
 
 type Props={size:BrowserSize;ru:boolean;change:(size:BrowserSize)=>void}
 export function SizeFields({size,ru,change}:Props){
+  const width = useRef<HTMLInputElement>(null)
+  const height = useRef<HTMLInputElement>(null)
+  function dimension(input:HTMLInputElement|null, fallback:number){
+    return input && Number.isFinite(input.valueAsNumber) ? viewportDimension(input.valueAsNumber) : fallback
+  }
   function field(axis:keyof BrowserSize,label:string){
-    return <input aria-label={label} type="number" min={viewportMin} max={viewportMax}
+    return <input ref={axis==='width'?width:height} aria-label={label} type="number" min={viewportMin} max={viewportMax}
       key={axis+size[axis]} defaultValue={size[axis]} onFocus={event=>event.currentTarget.select()}
       onKeyDown={event=>{
         if(event.key==='Enter'||event.key==='Escape'){
@@ -16,10 +21,10 @@ export function SizeFields({size,ru,change}:Props){
         }
       }}
       onBlur={event=>{
-        const field=event.currentTarget
-        const value=Number.isFinite(field.valueAsNumber)?viewportDimension(field.valueAsNumber):size[axis]
-        field.value=String(value)
-        if(value!==size[axis])change({...size,[axis]:value})
+        // The previous field's resize can still be in flight across Electron IPC.
+        const next={width:dimension(width.current,size.width),height:dimension(height.current,size.height)}
+        event.currentTarget.value=String(next[axis])
+        if(next[axis]!==size[axis])change(next)
       }}/>
   }
   return <div className="browser-strip pp-size-fields">

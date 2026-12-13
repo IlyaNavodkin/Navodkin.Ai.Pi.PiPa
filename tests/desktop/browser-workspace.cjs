@@ -304,8 +304,17 @@ async function main(){
   const widthInput=region.getByRole('spinbutton',{name:'Ширина экрана'})
   await widthInput.fill('260')
   await widthInput.press('Enter')
-  await until(dimensions,'260x540')
   const heightInput=region.getByRole('spinbutton',{name:'Высота экрана'})
+  await heightInput.fill('300')
+  await heightInput.press('Enter')
+  await until(dimensions,'260x300')
+  // Commit both fields before the first resize acknowledgement can reach React.
+  await region.locator('.pp-size-fields').evaluate(container=>{
+    const [width,height]=container.querySelectorAll('input')
+    height.focus();height.value='310';width.focus();width.value='280';width.blur()
+  })
+  await until(dimensions,'280x310')
+  await widthInput.fill('260')
   await heightInput.fill('300')
   await heightInput.press('Enter')
   await until(dimensions,'260x300')

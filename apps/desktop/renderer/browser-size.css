@@ -19,3 +19,12 @@
 .pp-resize-height::after {height:3px;width:min(36px,80%)}
 .pp-resize-both {right:-15px;bottom:-15px;width:15px;height:15px;cursor:nwse-resize}
 .pp-size-frame .pp-resize-both::after {width:9px;height:9px;border:solid currentColor;border-width:0 2px 2px 0;background:none}
+
+.pp-browser-empty {
+  height:100%; overflow:auto; display:flex; flex-direction:column; align-items:center;
+  justify-content:safe center; gap:10px; padding:16px; text-align:center; color:var(--muted);
+}
+.pp-browser-empty > svg {flex:none;margin-bottom:4px}
+.pp-browser-empty strong {color:var(--text);font-size:16px}
+.pp-browser-empty p {max-width:35ch;margin:0;line-height:1.55}
+.pp-browser-empty .pp-button {display:inline-flex;align-items:center;gap:7px;margin-top:6px;max-width:100%;white-space:normal;height:auto;padding:8px 12px}

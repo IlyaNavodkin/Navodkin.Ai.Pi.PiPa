@@ -257,6 +257,15 @@ export function ProjectBrowser({ projectId, conversationId, canBrowse, canContro
       {annotationsFull && <p className="browser-error">{labels.annotationsFull}</p>}
       {errorMessage && <div className="browser-error error-text" role="alert">{errorMessage}</div>}
       <div className="browser-host" ref={host} aria-label={labels.host} data-custom={typeof tab?.device==='object'}>
+        {(!tab || !tab.url || tab.url === 'about:blank') && !tab?.loading && !errorMessage && !picker &&
+          <div className="pp-browser-empty">
+            <Icon name="globe" size={30}/>
+            <strong>{labels.newTab}</strong>
+            <p>{labels.emptyHint}</p>
+            <button type="button" className="pp-button" onClick={()=>tools.shortcut('address')}>
+              <Icon name="search" size={15}/>{labels.focusAddress}
+            </button>
+          </div>}
         {tools.handles}
         {picker&&onAnnotation&&<BrowserSelection key={picker.id} frame={picker} remaining={remaining} full={!!annotationsFull} initialNote={note} onNote={setNote}
           onCancel={()=>resetPick()} onCommitting={busy=>{committing.current=busy}} onAttach={items=>{

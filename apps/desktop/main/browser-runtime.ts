@@ -950,6 +950,7 @@ export class BrowserRuntime {
     this.#endFind(tab)
     this.#invalidate(tab, this.#preservesNavigation(tab, url))
     tab.url = url
+    if (this.#attached === tab.view && url && !tab.view.getVisible()) tab.view.setVisible(true)
     tab.error = null
     tab.loading = true
     tab.ready = false
@@ -1138,7 +1139,7 @@ export class BrowserRuntime {
       this.#screenshotRef = null
       // Size the child view before exposing it over the shell.
       tab.view.setBounds(clipped)
-      this.#attach(tab.view)
+      this.#attach(tab)
       this.#actualBounds = clipped
     }
     if(size&&!tab.viewport){
@@ -1153,7 +1154,8 @@ export class BrowserRuntime {
     this.#reportVisibleScope()
   }
 
-  #attach(view: WebContentsView | null): void {
+  #attach(tab: Tab | null): void {
+    const view = tab?.view ?? null
     if (this.#attached === view) return
     if (!this.window.isDestroyed()) {
       if (this.#attached !== null) {
@@ -1162,7 +1164,7 @@ export class BrowserRuntime {
       }
       if (view !== null) {
         this.window.contentView.addChildView(view)
-        view.setVisible(true)
+        view.setVisible(Boolean(tab?.url))
       }
     }
     this.#attached = view
@@ -1626,7 +1628,9 @@ export class BrowserRuntime {
     if (this.#closed || this.window.isDestroyed() || !this.window.isVisible() || this.window.isMinimized() ||
         this.#actualBounds === null) return null
     const tab = this.#activeTab(layout.project)
-    return tab !== null && this.#attached === tab.view && !tab.view.webContents.isDestroyed() && tab.view.getVisible()
+    // A new tab has a visible shell placeholder and no native document to paint yet.
+    return tab !== null && this.#attached === tab.view && !tab.view.webContents.isDestroyed() &&
+      (tab.view.getVisible() || (!tab.url && !tab.ready && !tab.loading))
       ? tab
       : null
   }

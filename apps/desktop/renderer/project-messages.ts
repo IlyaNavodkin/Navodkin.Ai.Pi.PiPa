@@ -50,6 +50,8 @@ const ru = {
   },
   browser: {
     region: 'Общий браузер', tabs: 'Вкладки браузера', tab: 'Вкладка', closeTab: (title: string) => `Закрыть вкладку «${title}»`,
+    emptyHint: 'Введите адрес сайта или поисковый запрос в строке сверху и нажмите Enter.',
+    focusAddress: 'Перейти к адресной строке',
     newTab: 'Новая вкладка', back: 'Назад', forward: 'Вперёд', stop: 'Остановить загрузку', reload: 'Обновить страницу',
     address: 'Адрес браузера', open: 'Открыть',
     shared: 'Общая вкладка с Pi', navigationStatus: 'Pi может читать и открывать страницы',
@@ -109,6 +111,8 @@ const en: typeof ru = {
   },
   browser: {
     region: 'Shared browser', tabs: 'Browser tabs', tab: 'Tab', closeTab: title => `Close tab “${title}”`,
+    emptyHint: 'Type a website address or search term in the bar above and press Enter.',
+    focusAddress: 'Focus address bar',
     newTab: 'New tab', back: 'Back', forward: 'Forward', stop: 'Stop loading', reload: 'Reload page',
     address: 'Browser address', open: 'Open',
     shared: 'Shared tab with Pi', navigationStatus: 'Pi can read and open pages',

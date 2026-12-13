@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {fileURLToPath} from 'node:url'
 import {registerHooks} from 'node:module'
 import {randomUUID as uuid} from 'node:crypto'
 import {FakeWindow,Notification} from './fixtures/r9-native-double.mjs'
@@ -53,7 +54,8 @@ test('R9 main with Electron double: native click restores the target, burst soun
   const item={eventId:'SECRET',kind:'questions',scope:'chat',targetId:uuid(),projectId:uuid()}
   queue.configure(defaultNotices);queue.receive(item);queue.receive(item)
   assert.equal(Notification.instances.length,1)
-  assert.deepEqual(Notification.instances[0].options,{title:'Pi Pa',body:'Агент ждёт ответа',silent:true})
+  const icon=fileURLToPath(new URL('../../apps/desktop/renderer/pi-pa.png',import.meta.url))
+  assert.deepEqual(Notification.instances[0].options,{title:'Pi Pa',icon,body:'Агент ждёт ответа',silent:true})
   win.minimized=true
   Notification.instances[0].emit('click')
   assert.ok(win.focused&&win.shown&&!win.minimized)

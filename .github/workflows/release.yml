@@ -62,6 +62,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          node scripts/release.mjs --notes > notes.md
-          printf '\n[AGPL-3.0-only](%s/%s/blob/%s/LICENSE) · [Исходный код версии](%s/%s/archive/refs/tags/%s.zip)\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" >> notes.md
-          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Pi Pa $GITHUB_REF_NAME" --notes-file notes.md packages-out/*
+          repo="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          printf '[Changelog](%s/blob/%s/CHANGELOG.md) · [AGPL-3.0-only](%s/blob/%s/LICENSE) · [Source code](%s/archive/refs/tags/%s.zip)\n' "$repo" "$GITHUB_REF_NAME" "$repo" "$GITHUB_REF_NAME" "$repo" "$GITHUB_REF_NAME" > notes.md
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --generate-notes --notes-file notes.md packages-out/*

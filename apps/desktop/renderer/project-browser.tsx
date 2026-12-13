@@ -110,6 +110,7 @@ export function ProjectBrowser({ projectId, conversationId, canBrowse, canContro
   useLayoutEffect(() => {
     let active = true
     let frame = 0
+    let hydrated = false
     let published: string | undefined
     const bridge = window.piPa
     function withoutActivity(current: BrowserState | null): BrowserState | null {
@@ -117,38 +118,43 @@ export function ProjectBrowser({ projectId, conversationId, canBrowse, canContro
       return { ...current, agentActivity: undefined }
     }
     function receive(next: BrowserState | null) {
-      if(active&&next?.projectId===projectId&&next.conversationId===conversationId)setState(published === 'null' ? withoutActivity(next) : next)
+      if (!active || next?.projectId !== projectId || next.conversationId !== conversationId) return
+      hydrated = published !== 'null'
+      setState(hydrated ? next : withoutActivity(next))
     }
     function sync() {
       cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(() => {
-        const element = host.current
-        let bounds: BrowserBounds | null = null
-        if (element && !suspended && document.visibilityState === 'visible' && !element.closest('[data-dock-moving]')) {
-          const box = element.getBoundingClientRect()
-          const x = Math.max(0, Math.ceil(box.left))
-          const y = Math.max(0, Math.ceil(box.top))
-          const width = Math.min(window.innerWidth, Math.floor(box.right)) - x
-          const height = Math.min(window.innerHeight, Math.floor(box.bottom)) - y
-          if (width > 0 && height > 0) bounds = { x, y, width, height }
-        }
-        const key = JSON.stringify(bounds)
-        if (!active || key === published) return
-        published = key
-        if (bounds === null) {
-          setState(withoutActivity)
-          if(selecting.current)resetPick(false)
-        }
-        void bridge.browser({ type: 'layout', projectId, conversationId, bounds,
-          ...(bounds ? { canNavigate: canBrowse, canControl: canBrowse && canControl } : {}) }).then(next => {
-          if (published === key) receive(next)
-        }, () => {
-          if (active && published === key) setError({ kind: 'layout' })
-        })
+      frame = requestAnimationFrame(publish)
+    }
+    function publish() {
+      const element = host.current
+      let bounds: BrowserBounds | null = null
+      if (element && !suspended && document.visibilityState === 'visible' && !element.closest('[data-dock-moving]')) {
+        const box = element.getBoundingClientRect()
+        const x = Math.max(0, Math.ceil(box.left))
+        const y = Math.max(0, Math.ceil(box.top))
+        const width = Math.min(window.innerWidth, Math.floor(box.right)) - x
+        const height = Math.min(window.innerHeight, Math.floor(box.bottom)) - y
+        if (width > 0 && height > 0) bounds = { x, y, width, height }
+      }
+      const key = JSON.stringify(bounds)
+      if (!active || key === published) return
+      published = key
+      if (bounds === null) {
+        hydrated = false
+        setState(withoutActivity)
+        if(selecting.current)resetPick(false)
+      }
+      void bridge.browser({ type: 'layout', projectId, conversationId, bounds,
+        ...(bounds ? { boundsOnly: hydrated, canNavigate: canBrowse, canControl: canBrowse && canControl } : {}) }).then(next => {
+        if (published === key) receive(next)
+      }, () => {
+        if (active && published === key) setError({ kind: 'layout' })
       })
     }
     const unsubscribe = bridge.onBrowserState(receive)
-    const resize = new ResizeObserver(sync)
+    // ResizeObserver runs after layout, before paint. Waiting another frame leaves the native view behind.
+    const resize = new ResizeObserver(publish)
     const changes = new MutationObserver(sync)
     if (host.current) {
       resize.observe(host.current)
@@ -250,7 +256,8 @@ export function ProjectBrowser({ projectId, conversationId, canBrowse, canContro
       </div>
       {annotationsFull && <p className="browser-error">{labels.annotationsFull}</p>}
       {errorMessage && <div className="browser-error error-text" role="alert">{errorMessage}</div>}
-      <div className="browser-host" ref={host} aria-label={labels.host}>
+      <div className="browser-host" ref={host} aria-label={labels.host} data-custom={typeof tab?.device==='object'}>
+        {tools.handles}
         {picker&&onAnnotation&&<BrowserSelection key={picker.id} frame={picker} remaining={remaining} full={!!annotationsFull} initialNote={note} onNote={setNote}
           onCancel={()=>resetPick()} onCommitting={busy=>{committing.current=busy}} onAttach={items=>{
             const a=items[0]

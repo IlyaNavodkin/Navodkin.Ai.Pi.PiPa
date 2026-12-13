@@ -33,7 +33,7 @@ import type {
   BrowserTabState,
 } from '../../../packages/contracts/browser'
 import {BrowserSessionTabs} from './browser-session-tabs'
-import {browserShortcut,deviceSizes,projectPage,resolveBrowserAddress,type BrowserDevice,type BrowserVisit} from '../../../packages/contracts/browser-workspace'
+import {browserShortcut,deviceDimensions,projectPage,resolveBrowserAddress,type BrowserDevice,type BrowserVisit} from '../../../packages/contracts/browser-workspace'
 import {savedTab,type SavedTab,type TabStore} from './browser-history'
 import type {BrowserDesktop} from './browser-desktop'
 import {readPageFiles,type PageFile} from './browser-files'
@@ -327,6 +327,7 @@ export class BrowserRuntime {
       case 'zoom': case 'device': {
         const tab=this.#activeTab(project)
         if(!tab)break
+        if(command.type==='device' && command.tabId && tab.id!==command.tabId)return null
         if(command.type==='device')tab.device=command.device
         else tab.view.webContents.setZoomFactor(command.percent/100)
         this.#invalidateInputSnapshot()
@@ -715,10 +716,12 @@ export class BrowserRuntime {
     })
     const canControl = command.canControl === true
     const canNavigate = command.canNavigate ?? canControl
-    if (this.#layout?.project !== project || this.#layout.conversationId !== command.conversationId ||
-        this.#layout.canControl !== canControl || this.#layout.canNavigate !== canNavigate) this.#revoke()
+    const changed = this.#layout?.project !== project || this.#layout.conversationId !== command.conversationId ||
+      this.#layout.canControl !== canControl || this.#layout.canNavigate !== canNavigate
+    if (changed) this.#revoke()
     this.#layout = { project, conversationId: command.conversationId, bounds: command.bounds, canControl, canNavigate }
     this.#updateBounds()
+    if (!changed && command.boundsOnly) return null
     this.#restore(this.#activeTab(project))
     return this.#state(project)
   }
@@ -1119,7 +1122,7 @@ export class BrowserRuntime {
 
     if(this.picker.frozen)return
     const device=tab.device??'auto'
-    const size=device==='auto'?undefined:deviceSizes[device]
+    const size=deviceDimensions(device)
     tab.scale=size?Math.min(1,clipped.width/size[0],clipped.height/size[1]):1
     if(size){
       const w=Math.round(size[0]*tab.scale),h=Math.round(size[1]*tab.scale)

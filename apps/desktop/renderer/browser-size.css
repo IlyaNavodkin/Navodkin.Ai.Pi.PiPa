@@ -1,0 +1,21 @@
+.browser-strip .pp-menu-select {flex:1;min-width:100px;justify-content:space-between;gap:6px;max-width:100%;padding-inline:10px}
+.pp-menu-select span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pp-menu-select svg {flex:none;color:var(--muted)}
+.pp-select-options.pipa-menu-surface.mantine-Menu-dropdown {padding:5px;max-height:180px}
+.pp-select-options .mantine-Menu-item {min-height:31px;padding-block:5px}
+.pp-select-options .mantine-Menu-item[aria-checked=true] {background:var(--pp-tint);color:var(--pp-blue)}
+.pp-size-fields {color:var(--muted);justify-content:center;gap:7px}
+.pp-size-fields input {width:5.25em;border-radius:7px;background:var(--pp-fill);color:var(--text);border:1px solid transparent;text-align:center;padding:5px;font:inherit;font-variant-numeric:tabular-nums}
+.pp-size-fields input:focus {border-color:var(--focus-border);outline:none}
+.pp-size-fields input::-webkit-inner-spin-button {appearance:none}
+.browser-host[data-custom=true] {position:relative;margin:15px;overflow:visible}
+.pp-size-frame {position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none;box-shadow:0 0 0 1px var(--border)}
+.pp-size-frame button {position:absolute;touch-action:none;pointer-events:auto;background:transparent;color:var(--muted);border:0;padding:0;display:grid;place-items:center}
+.pp-size-frame button:is(:hover,:active,:focus-visible) {color:var(--pp-blue);background:var(--pp-tint);border-radius:5px}
+.pp-size-frame button::after {content:"";border-radius:3px;background:currentColor}
+.pp-resize-width {right:-15px;top:25%;width:14px;height:50%;cursor:ew-resize}
+.pp-resize-width::after {width:3px;height:min(36px,80%)}
+.pp-resize-height {bottom:-15px;left:25%;width:50%;height:14px;cursor:ns-resize}
+.pp-resize-height::after {height:3px;width:min(36px,80%)}
+.pp-resize-both {right:-15px;bottom:-15px;width:15px;height:15px;cursor:nwse-resize}
+.pp-size-frame .pp-resize-both::after {width:9px;height:9px;border:solid currentColor;border-width:0 2px 2px 0;background:none}

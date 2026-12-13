@@ -38,6 +38,7 @@ const paths={
   flow:<><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/><path d="M6 10v5q0 3 3 3h5m4-4V9q0-3-3-3h-5"/></>,
   controls:<><path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></>,
   refresh:<path d="M20 5v6h-6M4 19v-6h6m10-2a8 8 0 0 0-15-3m-1 5a8 8 0 0 0 15 3"/>,
+  minus:<path d="M5 12h14"/>,
   plus:<path d="M5 12h14m-7-7v14"/>,
   folder:<path d="M3 6q0-2 2-2h5l3 3h6q2 0 2 2v9q0 2-2 2H5q-2 0-2-2Z"/>,
   file:<path d="M5 3h9l5 5v13H5ZM14 3v6h5M8 13h8m-8 4h5"/>,

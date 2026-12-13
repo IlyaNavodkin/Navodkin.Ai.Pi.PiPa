@@ -3,7 +3,19 @@
 export type BrowserShortcut = 'address'|'find'|'history'|'new'|'close'|'restore'|'next'|'previous'|
   'back'|'forward'|'reload'|'zoomIn'|'zoomOut'|'zoomReset'|'mobile'
 export type BrowserVisit = {url:string; title:string}
-export type BrowserDevice = 'auto'|'phone'|'tablet'|'desktop'
+export type BrowserSize = {width:number;height:number}
+export type BrowserDevice = 'auto'|'phone'|'tablet'|'desktop'|BrowserSize
+export const viewportMin = 160, viewportMax = 4096
+export const viewportDimension = (n:number) => Math.min(viewportMax, Math.max(viewportMin, Math.round(n)))
+export function isBrowserDevice(value:unknown):value is BrowserDevice {
+  if(typeof value==='string')return ['auto','phone','tablet','desktop'].includes(value)
+  if(!value||typeof value!=='object'||Object.keys(value).length!==2)return false
+  const {width,height}=value as BrowserSize
+  return Number.isInteger(width)&&width===viewportDimension(width)&&Number.isInteger(height)&&height===viewportDimension(height)
+}
+export function deviceDimensions(device:BrowserDevice) {
+  return typeof device==='object' ? [device.width,device.height] as const : device==='auto'?undefined:deviceSizes[device]
+}
 export const deviceSizes = {phone:[390,844],tablet:[768,1024],desktop:[1280,800]} as const
 export const zoomSteps = [50,67,75,80,90,100,110,125,150,175,200,250,300]
 

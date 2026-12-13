@@ -2,6 +2,8 @@ import {useLayoutEffect,useRef,useState,type KeyboardEvent} from 'react'
 import {TextInput} from '@mantine/core'
 import type {BrowserCommand,BrowserState,BrowserTabState} from '../../../packages/contracts/browser'
 import {browserShortcut,deviceSizes,zoomSteps,type BrowserShortcut,type BrowserDevice} from '../../../packages/contracts/browser-workspace'
+import {MenuSelect} from './ui/menu-select'
+import {SizeFields,SizeHandles} from './browser-size'
 import {Icon} from './ui/lucide'
 
 type Panel='find'|'history'|'tools'|null
@@ -25,8 +27,15 @@ export function useBrowserTools({projectId,conversationId,tab,current,command,re
   const zoom=tab?.zoom??100
   const origin=tab?.url&&/^https?:/.test(tab.url)?new URL(tab.url).origin:undefined
   const device=tab?.device??'auto'
-  const sizes:Record<BrowserDevice,string>={auto:ru?'По панели':'Fit panel',phone:ru?'Телефон':'Phone',
-    tablet:ru?'Планшет':'Tablet',desktop:ru?'Компьютер':'Desktop'}
+  const resize=(device:BrowserDevice)=>{if(tab)void command({type:'device',projectId,tabId:tab.id,device})}
+  const sizes=[
+    {value:'auto',label:ru?'По панели':'Fit panel'},
+    {value:'phone',label:(ru?'Телефон':'Phone')+' · '+deviceSizes.phone.join(' × ')},
+    {value:'tablet',label:(ru?'Планшет':'Tablet')+' · '+deviceSizes.tablet.join(' × ')},
+    {value:'desktop',label:(ru?'Компьютер':'Desktop')+' · '+deviceSizes.desktop.join(' × ')},
+    {value:'custom',label:ru?'Свой размер':'Custom size'},
+  ] as const
+  const handles=typeof device==='object'&&!disabled&&<SizeHandles key={tab?.id} size={device} ru={ru} change={resize}/>
   const download= current?.download
   const result=tab?.matches?.query===query?tab.matches:undefined
   const zoomOut=zoomSteps.filter(n=>n<zoom).at(-1)
@@ -68,7 +77,7 @@ export function useBrowserTools({projectId,conversationId,tab,current,command,re
     }else void command({type:action,projectId})
   }
   function onKeyDown(event:KeyboardEvent){
-    if(disabled||event.nativeEvent.isComposing)return
+    if(event.defaultPrevented||disabled||event.nativeEvent.isComposing)return
     const key=browserShortcut(event.key,event.code,event.ctrlKey||event.metaKey,event.shiftKey,event.altKey)
     if(event.key==='Escape'&&panel){show(null);focusAddress()}
     else if(event.key==='Escape'&&event.target===location.current)resetAddress()
@@ -95,30 +104,27 @@ export function useBrowserTools({projectId,conversationId,tab,current,command,re
     <button type="button" className="dock-icon" aria-label={menuLabel} title={menuLabel} aria-haspopup="menu" disabled={disabled||!tab}
       onClick={()=>{if(tab)void command({type:'page.menu',projectId,tabId:tab.id})}}><Icon name="more" size={16}/></button>
   </>
-  const close=<button type="button" className="dock-icon" aria-label={closeLabel} onClick={()=>show(null)}>×</button>
+  const close=<button type="button" className="dock-icon" aria-label={closeLabel} onClick={()=>show(null)}><Icon name="close"/></button>
   const controls=<div className="browser-controls" inert={disabled}>
     {panel==='find'&&<div className="browser-strip">
       <TextInput className="browser-location" size="xs" ref={search} aria-label={findLabel} placeholder={findLabel}
         value={query} maxLength={512} onChange={event=>find(event.currentTarget.value)}
         onKeyDown={event=>{if(event.key==='Enter'){event.preventDefault();find(query,event.shiftKey?'previous':'next')}}}/>
       <output>{result?result.active+' / '+result.total:''}</output>
-      <button className="dock-icon" disabled={!result?.total} aria-label={ru?'Предыдущее совпадение':'Previous match'} onClick={()=>find(query,'previous')}>↑</button>
-      <button className="dock-icon" disabled={!result?.total} aria-label={ru?'Следующее совпадение':'Next match'} onClick={()=>find(query,'next')}>↓</button>
+      <button className="dock-icon" disabled={!result?.total} aria-label={ru?'Предыдущее совпадение':'Previous match'} onClick={()=>find(query,'previous')}><Icon name="arrow-up"/></button>
+      <button className="dock-icon" disabled={!result?.total} aria-label={ru?'Следующее совпадение':'Next match'} onClick={()=>find(query,'next')}><Icon name="arrow-down"/></button>
       {close}
     </div>}
     {panel==='tools'&&<>
       <div className="browser-strip">
-        <button className="dock-icon" disabled={!zoomOut} aria-label={ru?'Уменьшить':'Zoom out'} onClick={()=>shortcut('zoomOut')}>−</button>
+        <button className="dock-icon" disabled={!zoomOut} aria-label={ru?'Уменьшить':'Zoom out'} onClick={()=>shortcut('zoomOut')}><Icon name="minus"/></button>
         <button className="pp-button" title="Ctrl+0" onClick={()=>shortcut('zoomReset')}>{zoom}%</button>
-        <button className="dock-icon" disabled={!zoomIn} aria-label={ru?'Увеличить':'Zoom in'} onClick={()=>shortcut('zoomIn')}>+</button>
-        <select aria-label={ru?'Размер экрана':'Viewport'} value={device}
-          onChange={event=>void command({type:'device',device:event.currentTarget.value as BrowserDevice,projectId})}>
-          {(Object.keys(sizes) as BrowserDevice[]).map(d=><option key={d} value={d}>
-            {sizes[d]}{d==='auto'?'':' · '+deviceSizes[d].join(' × ')}
-          </option>)}
-        </select>
+        <button className="dock-icon" disabled={!zoomIn} aria-label={ru?'Увеличить':'Zoom in'} onClick={()=>shortcut('zoomIn')}><Icon name="plus"/></button>
+        <MenuSelect label={ru?'Размер экрана':'Viewport'} value={typeof device==='object'?'custom':device}
+          options={sizes} onChange={next=>resize(next==='custom'?(typeof device==='object'?device:{width:360,height:540}):next)}/>
         {close}
       </div>
+      {typeof device==='object'&&<SizeFields key={tab?.id} size={device} ru={ru} change={resize}/>}
       <div className="browser-strip">
         <button className="pp-button" title={historyLabel+' (Ctrl+H)'} onClick={()=>show('history')}>{ru?'История':'History'}</button>
         <button className="pp-button" onClick={()=>{resetAddress();void command({type:'open.html',projectId})}}>{ru?'HTML проекта':'Project HTML'}</button>
@@ -153,5 +159,5 @@ export function useBrowserTools({projectId,conversationId,tab,current,command,re
       {running:'Загрузка',completed:'Сохранено',interrupted:'Загрузка прервана',cancelled:'Загрузка отменена'}:
       {running:'Downloading',completed:'Saved',interrupted:'Download interrupted',cancelled:'Download cancelled'})[download.status]} · {download.name}</div>}
   </div>
-  return {settings,buttons,controls,location,onKeyDown,shortcut}
+  return {settings,buttons,controls,handles,location,onKeyDown,shortcut}
 }

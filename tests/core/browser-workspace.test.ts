@@ -160,3 +160,13 @@ test('native keyboard commands use physical codes for Russian layouts and valida
   assert.equal(isBrowserCommand({type:'device',projectId,device:'any'}),false)
   assert.equal(isBrowserCommand({type:'zoom',projectId,percent:-1}),false)
 })
+
+test('only bounded integer custom viewport sizes cross the desktop bridge',()=>{
+  const projectId=randomUUID(),tabId=randomUUID()
+  const valid=(width:unknown,height:unknown)=>isBrowserCommand({type:'device',projectId,tabId,device:{width,height}})
+  assert.ok(valid(160,4096))
+  for(const n of [0,159,4097,420.3,NaN,'320',undefined]){
+    assert.equal(valid(n,800),false)
+    assert.equal(valid(600,n),false)
+  }
+})

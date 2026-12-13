@@ -1,6 +1,6 @@
 import {isBrowserMark,type BrowserMark} from './browser-picker'
 import {isProjectPathShape,isProjectFileSegment} from './files'
-import {projectPage, zoomSteps, type BrowserDevice, type BrowserVisit} from './browser-workspace'
+import {isBrowserDevice, projectPage, zoomSteps, type BrowserDevice, type BrowserVisit} from './browser-workspace'
 export interface BrowserBounds { x: number; y: number; width: number; height: number }
 
 export interface BrowserTabState {
@@ -32,12 +32,12 @@ export interface BrowserState {
 
 export type BrowserCommand =
   | { type: 'layout'; projectId: string | null; conversationId: string | null; bounds: BrowserBounds | null;
-      canNavigate?: boolean; canControl?: boolean }
+      canNavigate?: boolean; canControl?: boolean; boundsOnly?: boolean }
   | { type: 'navigate'; projectId: string; url: string }
   | ({type:'annotation.open';url:string}&BrowserInputScope&BrowserTabTarget)
   | { type:'find';projectId:string;tabId:string;query:string;direction?:'next'|'previous' }
   | { type:'zoom';projectId:string;percent:number }
-  | { type:'device';projectId:string;device:BrowserDevice }
+  | { type:'device';projectId:string;tabId?:string;device:BrowserDevice }
   | { type:'tab.restore'|'history.clear';projectId:string }
   | { type:'open.html';projectId:string }
   | { type:'site.clear';projectId:string;origin:string }
@@ -429,6 +429,7 @@ export function isBrowserCommand(value: unknown): value is BrowserCommand {
   if (command.type === 'layout') {
     return (command.projectId === null || identity(command.projectId)) &&
       (command.conversationId === null || identity(command.conversationId)) &&
+      (command.boundsOnly === undefined || typeof command.boundsOnly === 'boolean') &&
       (command.canNavigate === undefined || typeof command.canNavigate === 'boolean') &&
       (command.canControl === undefined || typeof command.canControl === 'boolean') &&
       (command.bounds === null || (identity(command.projectId) && validBounds(command.bounds)));
@@ -446,7 +447,7 @@ export function isBrowserCommand(value: unknown): value is BrowserCommand {
     case 'find': return identity(command.tabId)&&typeof command.query==='string'&&command.query.length<=512&&
       (command.direction===undefined||command.direction==='previous'||command.direction==='next');
     case 'zoom': return typeof command.percent==='number'&&zoomSteps.includes(command.percent);
-    case 'device': return command.device==='auto'||command.device==='phone'||command.device==='tablet'||command.device==='desktop';
+    case 'device': return (command.tabId===undefined||identity(command.tabId)) && isBrowserDevice(command.device);
     case 'navigate':
       return typeof command.url === 'string' && command.url.length > 0 && command.url.length <= MAX_BROWSER_URL_LENGTH;
     case 'back': case 'forward': case 'reload': case 'stop': case 'tab.new': return true;

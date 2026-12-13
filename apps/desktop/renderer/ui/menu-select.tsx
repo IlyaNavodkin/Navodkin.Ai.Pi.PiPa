@@ -1,0 +1,24 @@
+import {Menu} from '@mantine/core'
+import {Icon} from './lucide'
+
+export function MenuSelect<T extends string>({label,value,options,onChange}:{
+  label:string
+  value:T
+  options:readonly {value:T;label:string}[]
+  onChange:(value:T)=>void
+}){
+  // Keep the popup above the native page, which is painted over the DOM.
+  return <Menu position="top-end" width={236} returnFocus middlewares={{flip:false,shift:{padding:8}}}>
+    <Menu.Target>
+      <button type="button" className="pp-button pp-menu-select" aria-label={label}>
+        <span>{options.find(item=>item.value===value)?.label}</span><Icon name="chevron-down" size={14}/>
+      </button>
+    </Menu.Target>
+    <Menu.Dropdown className="pipa-menu-surface pp-select-options" onKeyDown={event=>event.stopPropagation()}>
+      {options.map(item=><Menu.Item key={item.value} role="menuitemradio" aria-checked={value===item.value}
+        rightSection={value===item.value && <Icon name="check" size={15}/>} onClick={()=>onChange(item.value)}>
+        {item.label}
+      </Menu.Item>)}
+    </Menu.Dropdown>
+  </Menu>
+}

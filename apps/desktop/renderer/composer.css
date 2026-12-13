@@ -53,6 +53,7 @@
 .pipa-copy-code{font-size:.74rem}
 .pipa-lucide{flex:none}
 .pipa-older-row{text-align:center;min-height:32px;color:var(--muted)}
+.pipa-virtual-feed > .turn {contain:layout style}
 .pipa-virtual-feed{gap:8px!important;overflow-anchor:none}
 .pipa-feed-spacer{min-height:0;border:0;list-style:none;pointer-events:none}
 .skill-pages{display:flex;gap:.45rem;align-items:center;justify-content:flex-end}

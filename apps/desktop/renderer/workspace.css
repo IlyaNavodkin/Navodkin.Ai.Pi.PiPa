@@ -91,6 +91,9 @@
   .pp-island-rule {margin:0 1px}
   .pp-history {gap:0}
 }
+/* Track sizes belong to the grid. Inheriting them invalidates every chat and file row per pixel. */
+@property --dock-left { syntax: "<length-percentage>"; inherits: false; initial-value: 0px; }
+@property --dock-right { syntax: "<length-percentage>"; inherits: false; initial-value: 0px; }
 .workspace-grid { isolation: isolate; position: relative; display: grid; grid-template-columns: var(--dock-left) minmax(0, 1fr) var(--dock-right); min-block-size: 0; }
 .workspace-stage { grid-area: 1 / 2; display: grid; min-width: 0; min-height: 0; overflow: hidden; }
 .workspace-stage > * { min-width: 0; min-height: 0; }
@@ -196,7 +199,8 @@
 .project-files-actions { display: flex; gap: .2rem; flex: none; }
 .project-files-actions .button { padding-inline: .4rem; }
 .project-files-path bdi, .project-files-entry bdi, .project-files-entry-blocked bdi { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.project-files-directory { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.project-files-entries > li:not(:has(ul)) { content-visibility:auto; contain-intrinsic-block-size:auto 1.65rem; }
+.project-files-directory { contain:layout style; flex: 1 1 auto; min-height: 0; overflow: auto; }
 .project-files-directory:has(+ .project-file-preview) { flex:0 1 auto; max-height:46%; }
 .project-files-entries { padding: .35rem 0 0; margin: 0; list-style: none; }
 .project-files-entry.button { width: 100%; justify-content: flex-start; padding-inline: .4rem; border-color: transparent; }
@@ -261,7 +265,7 @@
 .browser-host { flex: 1; min-height: 0; background: var(--background); }
 .browser-controls { max-height: min(32%, 14rem); overflow: auto; font-size: .79rem; color: var(--text); background: var(--surface); }
 .browser-strip { display: flex; align-items: center; flex-wrap: wrap; gap: .3rem; padding: .3rem .4rem; overflow-wrap: anywhere; }
-.browser-strip select { flex: 1; min-width: 6rem; padding: .3rem; border: 1px solid var(--border); border-radius: .35rem; background: var(--background); color: var(--text); }
+
 .browser-strip output { font-variant-numeric: tabular-nums; }
 .browser-download, .browser-visit, .browser-visit small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .browser-download, .browser-visit { width: 100%; padding: .35rem .55rem; background: transparent; text-align: left; color: inherit; border: 0; }

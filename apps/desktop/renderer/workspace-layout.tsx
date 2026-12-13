@@ -5,6 +5,7 @@ import { Icon } from './ui/lucide'
 import { ThemeSwitch } from './theme'
 import { useInterfaceLocale } from './locale-provider'
 
+export const ResizingDock = createContext(false)
 export const CollapsedDock = createContext<null|(()=>void)>(null)
 type Dock = 'navigation' | 'context'
 type Side = 'left' | 'right'
@@ -61,6 +62,7 @@ export function WorkspaceLayout({ navigation, context, contextHost, contextOpenR
   const [drawer, setDrawer] = useState<Dock | null>(null)
   const [expanded,setExpanded]=useState<Dock|null>(null)
   const [resize, setResize] = useState<Dock | null>(null)
+  const drag = useRef<{ id: number; width: number } | null>(null)
   const [storageFailed, setStorageFailed] = useState(false)
   const [agentContext,setAgentContext]=useState(false)
   const openedContextRequest = useRef<number | undefined>(undefined)
@@ -123,14 +125,32 @@ export function WorkspaceLayout({ navigation, context, contextHost, contextOpenR
   }
 
   function startResize(event: PointerEvent<HTMLDivElement>, dock: Dock) {
-    if (event.button !== 0 || !event.isPrimary) return
+    if (event.button !== 0 || !event.isPrimary || drag.current) return
+    drag.current = { id: event.pointerId, width: dockWidth(dock) }
     event.currentTarget.setPointerCapture(event.pointerId)
     setResize(dock)
   }
 
   function resizeTo(event: PointerEvent<HTMLDivElement>, dock: Dock, side: Side) {
-    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return
-    changeWidth(dock, side === 'left' ? event.clientX : width - event.clientX)
+    const active = drag.current
+    if (!active || active.id !== event.pointerId) return
+    const next = clamp(side === 'left' ? event.clientX : width - event.clientX, maxWidth(dock))
+    if (next === active.width) return
+    active.width = next
+    // Preview only the track. React commits the final layout once capture ends.
+    const handle = event.currentTarget
+    const slot = handle.parentElement!
+    if (compact) slot.style.width = next + 'px'
+    else slot.parentElement!.style.setProperty('--dock-' + side, next + 'px')
+    handle.setAttribute('aria-valuenow', String(next))
+  }
+
+  function finishResize(event: PointerEvent<HTMLDivElement>, dock: Dock) {
+    if (drag.current?.id !== event.pointerId) return
+    const finalWidth = drag.current.width
+    drag.current = null
+    if (finalWidth !== dockWidth(dock)) changeWidth(dock, finalWidth)
+    setResize(null)
   }
 
   function panel(side: Side) {
@@ -176,7 +196,8 @@ export function WorkspaceLayout({ navigation, context, contextHost, contextOpenR
             onPointerMove={event => resizeTo(event, dock, side)}
             onPointerUp={event => resizeTo(event, dock, side)}
             onDoubleClick={() => changeWidth(dock, defaults[dock])}
-            onLostPointerCapture={() => setResize(null)}
+            onLostPointerCapture={event => finishResize(event, dock)}
+            onPointerCancel={event => finishResize(event, dock)}
             onKeyDown={event => {
               const { key } = event
               if (key === 'Enter' || key === ' ') {
@@ -236,7 +257,9 @@ export function WorkspaceLayout({ navigation, context, contextHost, contextOpenR
       </header>
       <div className="workspace-grid" style={sizing}>
         {[panel('left'), panel('right')]}
-        <div className="workspace-stage" inert={!!expanded} style={expanded?{visibility:'hidden'}:undefined}>{children}</div>
+        <div className="workspace-stage" inert={!!expanded} style={expanded?{visibility:'hidden'}:undefined}>
+          <ResizingDock.Provider value={resize !== null}>{children}</ResizingDock.Provider>
+        </div>
       </div>
     </div>
   )

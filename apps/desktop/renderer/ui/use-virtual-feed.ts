@@ -1,6 +1,8 @@
-import {useCallback,useLayoutEffect,useMemo,useRef,useState,type RefObject} from 'react'
+import {ResizingDock} from '../workspace-layout'
+import {useCallback,useContext,useLayoutEffect,useMemo,useRef,useState,type RefObject} from 'react'
 import {anchoredOffset,offsets,virtualRange} from './virtual-range'
 export function useVirtualFeed(scope:string|undefined,keys:readonly string[],viewport:RefObject<HTMLDivElement|null>,follow:RefObject<boolean>){
+  const resizing=useContext(ResizingDock)
   const list=useRef<HTMLOListElement>(null)
   const dimensions=useMemo(()=>new Map<string,number>(),[scope])
   const last=useRef<{scope:string|undefined;keys:readonly string[];positions:number[];measured:boolean}|undefined>(undefined)
@@ -12,10 +14,11 @@ export function useVirtualFeed(scope:string|undefined,keys:readonly string[],vie
     return host&&body?body.getBoundingClientRect().top-host.getBoundingClientRect().top+host.scrollTop:0
   },[viewport])
   const onScroll=useCallback(()=>{
+    if(resizing)return
     const element=viewport.current
     if(element)setPosition(h=>{const top=Math.max(0,element.scrollTop-origin()),height=element.clientHeight||740
       return h.top===top&&h.height===height?h:{top,height}})
-  },[origin,viewport])
+  },[origin,viewport,resizing])
   const range=virtualRange(positions,position.top,position.height)
   function seek(key:string){
     const node=viewport.current,index=keys.indexOf(key)
@@ -40,6 +43,32 @@ export function useVirtualFeed(scope:string|undefined,keys:readonly string[],vie
   useLayoutEffect(()=>{
     const body=list.current
     if(!body)return
+    // During a drag, text wraps on every frame. Keep the viewport pinned without
+    // invalidating React's virtual range for each intermediate set of row heights.
+    if(resizing){
+      const pin=()=>{
+        const host=viewport.current
+        if(host && follow.current)host.scrollTop=host.scrollHeight
+      }
+      // Allow Chromium to skip offscreen Markdown while preserving measured heights.
+      const rows=body.querySelectorAll<HTMLElement>('.turn[data-virtual-key]')
+      for(const row of rows){
+        const measured=dimensions.get(row.dataset.virtualKey!)
+        if(!measured)continue
+        row.style.containIntrinsicBlockSize=(measured-8)+'px'
+        row.style.contentVisibility='auto'
+      }
+      const observer=new ResizeObserver(pin)
+      observer.observe(body)
+      return()=>{
+        observer.disconnect()
+        for(const row of rows){
+          row.style.removeProperty('content-visibility')
+          row.style.removeProperty('contain-intrinsic-block-size')
+        }
+        pin()
+      }
+    }
     if(dimensions.size>keys.length+96){
       const active=new Set(keys)
       for(const key of dimensions.keys())if(!active.has(key))dimensions.delete(key)
@@ -54,6 +83,6 @@ export function useVirtualFeed(scope:string|undefined,keys:readonly string[],vie
     })
     for(const row of body.querySelectorAll('[data-virtual-key]'))observer.observe(row)
     return()=>observer.disconnect()
-  },[range.start,range.end,keys,scope])
-  return {list,range,onScroll,seek}
+  },[range.start,range.end,keys,scope,resizing,follow,viewport,dimensions])
+  return {list,range,onScroll,seek,resizing}
 }

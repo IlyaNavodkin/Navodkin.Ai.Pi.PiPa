@@ -427,6 +427,7 @@ export function Chat(props: ChatProps) {
         ref={viewport}
         tabIndex={-1}
         onScroll={(event) => {
+          if(virtual.resizing)return
           virtual.onScroll()
           const element = event.currentTarget
           const atEnd = nearEnd(element.scrollHeight,element.scrollTop,element.clientHeight)

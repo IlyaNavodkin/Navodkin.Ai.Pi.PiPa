@@ -13,7 +13,7 @@ export type WorkspaceVisit = {
 }
 
 export function inSettings(screen:WorkspaceScreen) {
-  return screen==='settings'||screen==='usage'||screen==='logs'
+  return screen==='settings'||screen==='examples'||screen==='usage'||screen==='logs'
 }
 
 function samePage(a:WorkspaceVisit,b:WorkspaceVisit) {

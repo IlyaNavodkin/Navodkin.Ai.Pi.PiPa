@@ -77,6 +77,28 @@ function reviewChain(agentRevisionId: string): WorkflowGraph {
   };
 }
 
+test('workflow examples are idempotent and preserve edited drafts without starting Pi',async t=>{
+  assert.equal(isDesktopRequest({type:'workflow.example.install',id:'../project',locale:'ru'}),false);
+  const core=new Core(fixture(t),async()=>{throw Error('No prompts')},()=>{});
+  try{
+    for(const id of ['release','approval','parallel'] as const){
+      const result=await core.handle({type:'workflow.example.install',id,locale:'en'});
+      assert.ok('examples' in result);
+      const {workflowId}=result.examples[0];
+      const list=await core.handle({type:'workflow.list'});
+      assert.ok('workflows' in list);
+      const example=list.workflows.find(w=>w.id===workflowId)!;
+      assert.equal(example.revisions.length,1);
+      await core.handle({type:'workflow.save',id:workflowId,graph:{...example.draft,name:'Edited '+id},expectedVersion:1});
+      assert.deepEqual(await core.handle({type:'workflow.example.install',id,locale:'ru'}),result);
+    }
+    const list=await core.handle({type:'workflow.list'});
+    assert.ok('workflows' in list&&list.workflows.length===3&&list.workflows.every(w=>w.draft.name.startsWith('Edited ')));
+    const agents=await core.handle({type:'agent.list'});
+    assert.ok('agents' in agents&&agents.agents.length===5&&agents.agents.every(a=>a.draft.piTools.length===0));
+  }finally{await core.close()}
+});
+
 test('Core saves and publishes immutable workflow revisions with versioned retries', async (t) => {
   const profile = fixture(t);
   const openPi = async () => { throw new Error('Workflow storage must not start Pi'); };

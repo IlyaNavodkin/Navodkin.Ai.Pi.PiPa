@@ -3,6 +3,7 @@ import type {FeedEntry} from './chat-feed';
 import {isShelfRequest,type ShelfRequest,type ShelfSnapshot} from './workspace-shelf';
 import { isChatRewindRequest, type ChatRewindEvent, type ChatRewindRequest, type ChatRewindPreview, type ChatRewindResult } from './chat-rewind';
 import { isBrowserAnnotation, type BrowserAnnotation, type BrowserInputOutcome, type BrowserInputRequest, type BrowserObserveCall } from './browser';
+import { exampleIds, type ExampleId, type ExampleLocale, type InstalledExample } from './workflow-examples'
 import { isWorkflowGraph, type WorkflowDefinition, type WorkflowGraph, type WorkflowRevision } from './workflow';
 import { isWorkflowRunRequest, type WorkflowRunRequest, type WorkflowRunValue } from './workflow-run';
 import { isWorkflowCommentRequest, type WorkflowCommentRequest, type WorkflowCommentResult, type WorkflowCommentsPage } from './workflow-comments';
@@ -248,6 +249,8 @@ export type DesktopRequest =
   | { type: 'agent.save'; id: string; expectedVersion: number; settings: AgentSettings }
   | { type: 'agent.publish'; id: string; expectedVersion: number }
   | { type: 'workflow.list' }
+  | { type: 'workflow.example.list' }
+  | { type: 'workflow.example.install'; id: ExampleId; locale: ExampleLocale }
   | { type: 'workflow.save'; id: string; expectedVersion: number; graph: WorkflowGraph }
   | { type: 'workflow.publish'; id: string; expectedVersion: number }
   | { type: 'workflow.revision.get'; revisionId: string }
@@ -260,7 +263,7 @@ export type DesktopRequest =
   | WorkflowRunRequest | WorkflowCommentRequest | RecoveryInboxRequest;
 
 export type DesktopValue = MemoryValue | {kind:'chat_image';image:ChatImage} | import('./files').FileSuggestions | UsageReport | LogPage | Snapshot | Project | Conversation | ConversationForkResult | Turn | AgentDefinition | { agents: AgentDefinition[] } | { models: PiModel[] } |
-  WorkflowDefinition | WorkflowRevision | { workflows: WorkflowDefinition[] } | ProjectFilesResult | WorkflowRunValue | ProjectDiffResult | WorkspaceDiagnostics |
+  WorkflowDefinition | WorkflowRevision | { workflows: WorkflowDefinition[] } | {examples:InstalledExample[]} | ProjectFilesResult | WorkflowRunValue | ProjectDiffResult | WorkspaceDiagnostics |
   ProjectRevertPreview | ProjectRevertResult | WorkflowCommentsPage | WorkflowCommentResult | RecoveryInbox | HumanQuestionsResult | McpValue | ArtifactValue |
   ChatGroupValue | ProjectWorktreeValue | SkillValue | ChatRewindPreview | ChatRewindResult | ShelfSnapshot | ChatHistoryPage | ChatHistoryHits;
 
@@ -385,6 +388,10 @@ export function isDesktopRequest(value: unknown): value is DesktopRequest {
     case 'conversation.compact':
     case 'conversation.fork':
       return 'conversationId' in value && nonempty(value.conversationId, 128) && 'requestId' in value && nonempty(value.requestId, 128);
+    case 'workflow.example.install':
+      return 'id' in value && exampleIds.some(id=>id===value.id) &&
+        'locale' in value && (value.locale==='ru'||value.locale==='en');
+    case 'workflow.example.list':
     case 'agent.list':
     case 'workflow.list':
     case 'pi.models.list':

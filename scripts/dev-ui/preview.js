@@ -1,4 +1,6 @@
 // Browser-only fixture for the actual desktop renderer. No server API or desktop profile.
+const examples=[]
+const exampleWorkflows=[]
 const project = { id: 'demo', title: 'Studio Atlas · Демо', root: '/demo/Studio Atlas' }
 const chats = ['Поиск по задачам', 'Обновление навигации', 'План релиза'].map((title, index) => ({
   id: 'demo-' + index, projectId: project.id, title, mode: 'work', modeVersion: 0,
@@ -82,10 +84,10 @@ function previewQueue({conversationId,action,turnId,targetId,message,type}){
 }
 const noop = async () => {}
 
-async function request({type, selection, token, conversationId, questionId, decision, segments, mode, id, settings, model, thinking, expectedVersion, agentRevisionId}) {
+async function request({type, locale, selection, token, conversationId, questionId, decision, segments, mode, id, settings, model, thinking, expectedVersion, agentRevisionId}) {
   switch (type) {
     case 'turn.abort': case 'chat.queue': case 'turn.send':return previewQueue(arguments[0])
-    case 'snapshot': return {projects:[project], conversations:chats.slice(), turns:structuredClone(turns), watermark:seq}
+    case 'snapshot': return {projects:[project,...examples.map(item=>item.project)], conversations:chats.slice(), turns:structuredClone(turns), watermark:seq}
     case 'chat.history.page': return {kind:'chat_history_page', conversationId,
       turns:structuredClone(turns.filter(t => t.conversationId === conversationId)), modeChanges:[]}
     case 'conversation.config': {
@@ -162,7 +164,26 @@ async function request({type, selection, token, conversationId, questionId, deci
     }
     case 'workspace.shelf.list': return {kind:'workspace_shelf', entries:[]}
     case 'workflow.run.list': return {runs}
-    case 'workflow.list': return {workflows:[]}
+    case 'workflow.example.list':return {examples:examples.slice()}
+    case 'workflow.example.install':{
+      const current=examples.find(item=>item.id===id)
+      if(current)return {examples:[current]}
+      const {workflowExample}=await import('../../packages/contracts/workflow-examples')
+      const spec=workflowExample(id,locale)
+      const workflowId='demo-workflow-'+id
+      const item={id,workflowId,project:{id:'demo-example-'+id,title:spec.title,root:'/demo/'+id}}
+      const revisions=await Promise.all(spec.agents.map(async(settings,i)=>{
+        const key=workflowId+'-'+i
+        await request({type:'agent.save',id:key,expectedVersion:0,settings})
+        const result=await request({type:'agent.publish',id:key,expectedVersion:1})
+        return result.revisions[0].id
+      }))
+      const draft=spec.graph(revisions)
+      examples.push(item)
+      exampleWorkflows.push({id:workflowId,draft,draftVersion:1,revisions:[{id:workflowId+'-1',name:draft.name,number:1,draftVersion:1}]})
+      return {examples:[item]}
+    }
+    case 'workflow.list': return {workflows:exampleWorkflows.slice()}
     case 'workflow.approval.list': return {approvals:[]}
     case 'human.questions.list': return {kind:'human_questions', questions:questions.filter(q=>!conversationId||q.conversationId===conversationId)}
     case 'human.question.decide': {

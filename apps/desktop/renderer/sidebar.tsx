@@ -59,7 +59,7 @@ interface SidebarProps {
   onRefresh():void
 }
 
-const icons = {chats:'chat',runs:'play',requests:'inbox',agents:'agent',workflows:'flow',usage:'chart',logs:'log',settings:'controls'} as const
+const icons = {chats:'chat',runs:'play',requests:'inbox',agents:'agent',workflows:'flow',examples:'flow',usage:'chart',logs:'log',settings:'controls'} as const
 export type WorkspaceScreen = keyof typeof icons
 export const screens=(Object.keys(icons) as WorkspaceScreen[]).map(id=>({id,icon:icons[id],label:interfaceMessages.ru.sidebar.screens[id]}))
 
@@ -283,7 +283,7 @@ export function Sidebar(props:SidebarProps){
       {props.onManageStorage&&<button type="button" aria-current={props.memoryOpen?'page':undefined} className="pipa-quiet-action" onClick={props.onManageStorage}>
         <Icon name="inbox" size={15}/>{locale==='ru'?'Память чатов':'Chat storage'}
       </button>}
-      {(['usage','logs'] as const).map(screen=><button type="button" key={screen} className="pipa-quiet-action"
+      {(['examples','usage','logs'] as const).map(screen=><button type="button" key={screen} className="pipa-quiet-action"
         aria-current={props.screen===screen?'page':undefined} onClick={()=>props.onSelectScreen(screen)}>
         <Icon name={icons[screen]} size={15}/>{labels.screens[screen]}
       </button>)}

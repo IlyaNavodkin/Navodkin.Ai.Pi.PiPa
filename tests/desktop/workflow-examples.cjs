@@ -1,0 +1,74 @@
+const assert=require('node:assert/strict')
+const {mkdtemp,rm}=require('node:fs/promises')
+const {tmpdir}=require('node:os')
+const {join,resolve,dirname}=require('node:path')
+const {_electron}=require('playwright-core')
+const {createPiFixture}=require('../../spikes/pi/r04.cjs')
+const packaged=process.argv[2]==='--app'?resolve(process.argv[3]):undefined
+const root=resolve(__dirname,'../..')
+
+async function main(){
+  const dir=await mkdtemp(join(tmpdir(),'pi-pa-examples-'))
+  const fixture=await createPiFixture(dir)
+  let app,page
+  const request=command=>page.evaluate(input=>window.piPa.request(input),command)
+  const button=name=>page.getByRole('button',{name,exact:true})
+  async function launch(){
+    app=await _electron.launch({executablePath:packaged??require('electron'),args:packaged?[]:[root],
+      cwd:packaged?dirname(packaged):root,env:{...fixture.environment,PIPA_PROFILE_DIR:join(dir,'profile')}})
+    page=await app.firstWindow()
+    page.setDefaultTimeout(10000)
+    await page.setViewportSize({width:1280,height:840})
+    await button('Настройки').click()
+    await button('Примеры').click()
+    await page.getByRole('heading',{name:'Примеры'}).waitFor()
+    assert.equal(await page.locator('.workspace-context:visible').count(),0)
+  }
+  try{
+    await launch()
+    await page.getByRole('checkbox',{name:'Заметка о релизе'}).check()
+    await page.getByRole('checkbox',{name:'Два взгляда на идею'}).check()
+    if(process.env.PIPA_EXAMPLE_SHOTS){
+      for (const [theme,width,height] of [['light',1280,840],['dark',920,740]]){
+        await require('./shell-actions.cjs').theme(page,theme)
+        await page.setViewportSize({width,height})
+        await page.screenshot({path:join(root,'.npm-cache','examples-'+theme+'.png'),animations:'disabled'})
+        assert.ok(await page.locator('.pp-canvas').evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+      }
+    }
+    await button('Создать выбранные · 2').click()
+    await button('Открыть схему').nth(1).waitFor()
+    const first=await request({type:'workflow.example.list'})
+    assert.equal(first.examples.length,2)
+    assert.equal((await request({type:'workflow.list'})).workflows.length,2)
+    await page.getByRole('checkbox',{name:'Согласование письма'}).check()
+    await button('Создать выбранные · 1').click()
+    await button('Открыть схему').nth(2).waitFor()
+    const {examples}=await request({type:'workflow.example.list'})
+    assert.equal(new Set(examples.map(x=>x.project.root)).size,3)
+    const {workflows}=await request({type:'workflow.list'})
+    assert.equal(workflows.length,3)
+    assert.ok(workflows.every(w=>w.revisions.length===1))
+    assert.equal((await request({type:'agent.list'})).agents.length,5)
+    assert.equal(fixture.count,0)
+    await button('Открыть схему').nth(1).click()
+    await page.waitForFunction(()=>[...document.querySelectorAll('input')].some(x=>x.value==='Пример · Согласование письма'))
+    await app.close()
+    await launch()
+    await button('Открыть схему').nth(2).waitFor()
+    const again=await request({type:'workflow.example.install',id:'release',locale:'en'})
+    assert.equal(again.examples[0].workflowId,first.examples[0].workflowId)
+    assert.deepEqual((await request({type:'workflow.list'})).workflows,workflows)
+    assert.equal((await request({type:'agent.list'})).agents.length,5)
+    assert.equal(fixture.count,0)
+    console.log('Examples: multi-select, 3 projects, 5 agents, 3 published workflows, editor, restart, no automatic prompts.')
+  }catch(error){
+    if(page&&!page.isClosed())console.error((await page.locator('body').innerText()).slice(0,800))
+    throw error
+  }finally{
+    await app?.close()
+    await fixture.close()
+    await rm(dir,{recursive:true,force:true,maxRetries:3})
+  }
+}
+main().catch(error=>{console.error(error);process.exitCode=1})

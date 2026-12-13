@@ -7,7 +7,8 @@ import { findSessionFile } from '../pi-adapter/src';
 import {sessionReceipt,requireReceipt,type PrefixReceipt} from './rewind-receipt';
 import type { ChatRewindMode, ChatRewindPreview, ChatRewindResult } from '../contracts/chat-rewind';
 import type { RewindJob, RewindTail } from './chat-rewinds';
-import { mkdirSync, realpathSync, statSync } from 'node:fs';
+import { lstatSync, mkdirSync, realpathSync, statSync } from 'node:fs';
+import {exampleIds} from '../contracts/workflow-examples';
 import { lstat, mkdir, realpath } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { basename, isAbsolute, join, relative, sep, win32 } from 'node:path';
@@ -447,6 +448,21 @@ export class Core {
         return this.publishAgentRevision(request.id, request.expectedVersion);
       case 'workflow.list':
         return { workflows: this.store.listWorkflows() };
+      case 'workflow.example.list': {
+        const base=join(realpathSync.native(this.profile),'examples');
+        return {examples:exampleIds.flatMap(id=>this.store.example(id,join(base,id))??[])};
+      }
+      case 'workflow.example.install': {
+        if(!exampleIds.includes(request.id))throw new RequestError('Неизвестный пример.');
+        const base=join(realpathSync.native(this.profile),'examples');
+        const root=join(base,request.id);
+        for(const folder of [base,root]){
+          mkdirSync(folder,{recursive:true});
+          if(!lstatSync(folder).isDirectory()||relative(folder,realpathSync.native(folder))!=='')
+            throw new RequestError('Папка примера недоступна.');
+        }
+        return {examples:[this.store.installExample(request.id,root,request.locale)]};
+      }
       case 'workflow.save':
         return this.store.saveWorkflow(request.id, request.expectedVersion, request.graph);
       case 'workflow.publish':

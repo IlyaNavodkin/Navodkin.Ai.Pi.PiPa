@@ -29,6 +29,7 @@ import { chatAttention, chatExecution, firstUnread, markViewed, readMarks, READ_
 import { WorkspaceLayout } from './workspace-layout'
 import { ContextPreview } from './workspace-preview'
 import { NoticeCenter } from './notifications'
+import { WorkflowExamples } from './workflow-examples'
 import { WorkspaceSettings } from './workspace-settings'
 import { useComponentCheck } from './components-check'
 import {ChatMemory} from './chat-memory'
@@ -751,6 +752,15 @@ export function App() {
       {(screen==='usage'||screen==='logs')&&<Suspense fallback={<p role="status">{locale==='ru'?'Загрузка…':'Loading…'}</p>}>
         <Insights key={screen} screen={screen} projects={projects} connected={connected}/>
       </Suspense>}
+      {screen==='examples'&&<WorkflowExamples connected={connected} onInstalled={({project})=>{
+        update({type:'project',project})
+        void catalog.refreshAgents()
+      }} onOpen={({project,workflowId})=>{
+        update({type:'project',project})
+        projectList.select(project.id)
+        workflowWorkspace[1](state=>({...state,selectedId:workflowId}))
+        selectScreen('workflows')
+      }}/>}
       {screen==='settings'&&(storage?<ChatMemory key={storage.id??'all'} initialId={storage.id}
         onClose={storage.id?exitSettings:()=>selectScreen('settings')}
         onChanged={()=>{setHistoryTarget(undefined);setReload(n=>n+1);sessions.refresh()}}/>:

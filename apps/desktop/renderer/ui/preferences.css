@@ -68,3 +68,8 @@
 :is(.pp-panel,.cm-stats > div,.cm-limits,.simple-screen.pp-surface .pp-canvas > :is(article,.workspace-diagnostics,.workflow-recovery)) {
   background:light-dark(#f7f7f8,var(--surface));
 }
+.pp-example-heading, .pp-example-steps { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.pp-example-heading { justify-content:space-between; }
+.pp-example-steps span { display:inline-flex; align-items:center; gap:6px; padding:5px 9px; font-size:.8rem; border-radius:8px; background:var(--pipa-row-hover); }
+.pp-example:has(input:checked) { box-shadow:inset 3px 0 var(--accent); }
+.pp-example :is(label,.mantine-Checkbox-input) { cursor:pointer; }

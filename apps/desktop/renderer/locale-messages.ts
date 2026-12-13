@@ -5,7 +5,7 @@ type Side = 'left' | 'right'
 
 const ru = {
   sidebar: {
-    screens: { chats: 'Чаты', runs: 'Запуски', requests: 'Запросы', agents: 'Агенты', workflows: 'Схемы', usage:'Расход токенов', logs:'Журнал', settings: 'Настройки' },
+    screens: { chats: 'Чаты', runs: 'Запуски', requests: 'Запросы', agents: 'Агенты', workflows: 'Схемы', examples:'Примеры', usage:'Расход токенов', logs:'Журнал', settings: 'Настройки' },
     searchKinds: { project: 'Проект', conversation: 'Название чата', message: 'Сообщение', reply: 'Ответ Pi' },
     projectsAndChats: 'Проекты и чаты', projects: 'Проекты', newChat: 'Новый чат', agentChat: 'Чат с агентом',
     openFolder: 'Открыть папку', searchProjectsAndChats: 'Поиск по проектам и чатам', searchHistory: 'Поиск по истории',
@@ -55,7 +55,7 @@ export type InterfaceMessages = typeof ru
 
 const en: InterfaceMessages = {
   sidebar: {
-    screens: { chats: 'Chats', runs: 'Runs', requests: 'Requests', agents: 'Agents', workflows: 'Workflows', usage:'Usage', logs:'Logs', settings: 'Settings' },
+    screens: { chats: 'Chats', runs: 'Runs', requests: 'Requests', agents: 'Agents', workflows: 'Workflows', examples:'Examples', usage:'Usage', logs:'Logs', settings: 'Settings' },
     searchKinds: { project: 'Project', conversation: 'Chat title', message: 'Message', reply: 'Pi response' },
     projectsAndChats: 'Projects and chats', projects: 'Projects', newChat: 'New chat', agentChat: 'Chat with an agent',
     openFolder: 'Open folder', searchProjectsAndChats: 'Search projects and chats', searchHistory: 'Search history',

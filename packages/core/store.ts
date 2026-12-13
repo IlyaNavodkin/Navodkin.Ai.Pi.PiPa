@@ -2,6 +2,7 @@ import {validMarkImage,type MarkImage} from '../contracts/browser-picker';
 import {CHAT_PAGE_SIZE,type ChatHistoryPage,type ChatHistoryRequest,type ChatHistoryHits} from '../contracts/chat-history-page';
 import {safeToolInput,safeToolOutput,safeInputUsage,safeEpoch,safeDuration,safeToolFailure} from '../contracts/activity-display';
 import {BrowserCaptures,migrateBrowserCaptures,type IncomingBrowserCapture} from './browser-captures';
+import {workflowExample, type ExampleId, type ExampleLocale, type InstalledExample} from '../contracts/workflow-examples';
 import {appendFeed,migrateChatFeed} from './chat-feed';
 import {MAX_THINKING_BLOCK, MAX_THINKING_TURN, type FeedData, type FeedEntry} from '../contracts/chat-feed';
 import { WorkspaceShelf,migrateWorkspaceShelf } from './workspace-shelf';
@@ -682,6 +683,31 @@ export class Store {
         ON CONFLICT (agent_id, draft_version) DO NOTHING
       `).run(randomUUID(), id, expectedVersion, frozen, id);
       return this.agentDefinition(id);
+    });
+  }
+
+  example(id:ExampleId,root:string):InstalledExample|undefined {
+    const row=this.db.prepare('SELECT id FROM projects WHERE root=?').get(root);
+    if(!row)return;
+    const project={...this.getProject(String(row.id))};
+    const workflowId='example-'+project.id;
+    if(this.workflowDraft(workflowId))return {id,project,workflowId};
+  }
+
+  installExample(id:ExampleId,root:string,locale:ExampleLocale):InstalledExample {
+    return this.transaction(()=>{
+      const installed=this.example(id,root);
+      if(installed)return installed;
+      const spec=workflowExample(id,locale);
+      const project=this.project(root,spec.title);
+      const workflowId='example-'+project.id;
+      const revisions=spec.agents.map(settings=>{
+        const agent=this.saveAgent(randomUUID(),0,settings);
+        return this.publishAgent(agent.id,agent.draftVersion).revisions[0].id;
+      });
+      const workflow=this.saveWorkflow(workflowId,0,spec.graph(revisions));
+      this.publishWorkflow(workflowId,workflow.draftVersion);
+      return {id,project,workflowId};
     });
   }
 
@@ -1442,6 +1468,8 @@ export class Store {
   }
 
   private transaction<T>(operation: () => T): T {
+    // Installing an example publishes its agents and graph inside one outer transaction.
+    if(this.db.isTransaction)return operation();
     this.db.exec('BEGIN IMMEDIATE');
     try {
       const value = operation();

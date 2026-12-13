@@ -107,7 +107,6 @@ interface ChatProps {
   fork?: ChatForkState
   onFork?: () => void
   onReload?: () => void
-  canAskHuman?: boolean
   onOpenWorkflowBrowser?: () => void
   onReturnToRun?: () => void
 }
@@ -171,7 +170,7 @@ export function Chat(props: ChatProps) {
   const rewindRecovery=props.conversation?.rewindRecovery
   const interrupted = Boolean(rewindRecovery) || runtimeBlocked || props.turns.some((turn) => turn.status === 'interrupted')
   const running = currentTurn?.status === 'running' && !currentTurn.operation && props.connected && !interrupted && !managed
-  const questions = useHumanQuestions(Boolean(props.canAskHuman && running && conversationId), conversationId)
+  const questions = useHumanQuestions(Boolean(props.connected && conversationId && currentTurn?.status === 'running' && !currentTurn.operation), conversationId)
   const waitingForAnswer = questions.questions?.find(question => question.conversationId === conversationId && question.turnId === currentTurn?.id && question.status === 'pending')
   const pendingSupplement = props.turns.some((turn) => turn.inputMode && (
     turn.status === 'queued' || turn.status === 'running' || turn.status === 'cancelling'
@@ -487,7 +486,7 @@ export function Chat(props: ChatProps) {
           </div>
         )}
       </div>
-      {away && history.length > 0 && <div className="pipa-jump-frame"><button className="pipa-jump-latest" type="button" onClick={jumpToLatest}>↓ {words.latest}</button></div>}
+      {away && history.length > 0 && <div className="pipa-jump-frame"><button className="pipa-jump-latest" type="button" onClick={jumpToLatest} title={words.latest}><Icon name="arrow-down" size={16}/>{words.latest}</button></div>}
       </div>
       {props.conversation?.managedWorkflowRunId && <WorkflowSteer key={props.conversation.id}
         runId={props.conversation.managedWorkflowRunId} conversationId={props.conversation.id}

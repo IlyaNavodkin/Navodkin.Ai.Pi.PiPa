@@ -16,8 +16,11 @@ export function migrateChatFeed(db:DatabaseSync){
 
 /** The SQLite event sequence is the only order. Display text updates the original phase in Store. */
 export function appendFeed(db:DatabaseSync,turnId:string,seq:number,data:FeedData):void{
-  const last=db.prepare('SELECT seq,turn_id AS owner,data FROM chat_feed ORDER BY seq DESC LIMIT 1').get();
-  const previous=last?.owner===turnId ? JSON.parse(String(last.data)) as FeedData : undefined;
+  // Parallel chats share a database, but only events in this conversation split its stream.
+  const last=db.prepare('SELECT seq,data FROM chat_feed WHERE turn_id=? ORDER BY seq DESC LIMIT 1').get(turnId);
+  const previous=last && !db.prepare(`SELECT 1 FROM chat_feed f JOIN turns t ON t.id=f.turn_id
+    WHERE f.seq>? AND t.conversation_id=(SELECT conversation_id FROM turns WHERE id=?) LIMIT 1`).get(last.seq,turnId)
+    ? JSON.parse(String(last.data)) as FeedData : undefined;
   if(previous?.kind==='text'&&data.kind==='text'&&previous.end===data.start){
     db.prepare('UPDATE chat_feed SET data=? WHERE seq=?').run(JSON.stringify({...previous,end:data.end}),last!.seq);
     return;

@@ -29,6 +29,14 @@ export function presentChatFeed(turns:readonly Turn[],changes:readonly Conversat
     if(!turn)continue
     if(entry){if(observed.has(entry.seq))continue;observed.add(entry.seq)}
     const current=result.at(-1)
+    // Older databases may have one range per token when sibling agents streamed concurrently.
+    if(current && 'turn' in current && current.turn.id===turn.id && current.feed && entry?.kind==='text'){
+      const last=current.feed.at(-1)
+      if(last?.kind==='text' && last.end===entry.start){
+        current.feed[current.feed.length-1]={...last,end:entry.end}
+        continue
+      }
+    }
     if(current&&'turn' in current&&current.turn.id===turn.id&&current.feed&&current.feed.length<12&&entry){
       current.feed.push(entry)
       if(entry.kind==='prompt')current.showPrompt=true

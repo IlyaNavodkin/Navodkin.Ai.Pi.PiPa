@@ -239,10 +239,9 @@ async function main() {
     assert.deepEqual(answered.users, [initialPrompt]);
     assert.deepEqual(JSON.parse(answeredContext[2].text), { outcome: 'answered', answer });
     answered.reply(originReply);
-    await first.getByText('Ответ получен Pi', { exact: true }).waitFor();
-    await first.getByText(answer, { exact: true }).waitFor();
+    await first.waitFor({state:'detached'});
     await page.waitForFunction(()=>window.testCues.some(([hz,state])=>hz===784&&state==='running'));
-    await first.getByRole('button', { name: 'Открыть исходный чат', exact: true }).click();
+    await openChat(page, origin);
     await page.getByRole('heading', { name: origin, exact: true }).waitFor();
     const originalTurn = await verifyCompleted(page, initialPrompt, originReply);
     const questionTool = originalTurn.locator('[data-feed=tool-result] summary').filter({ has: page.getByText('ask_human', { exact: true }) });
@@ -283,7 +282,7 @@ async function main() {
     assert.deepEqual(cancelledContext.slice(-2).map(message => message.role), ['assistant', 'tool']);
     assert.deepEqual(JSON.parse(cancelledContext.at(-1).text), { outcome: 'dismissed' });
     cancelled.reply(cancelReply);
-    await second.getByText('Вопрос отменён', { exact: true }).waitFor();
+    await second.waitFor({state:'detached'});
 
     const saved = await audit(page, projectId);
     assert.equal(saved.length, 2);
@@ -304,10 +303,8 @@ async function main() {
     app = undefined;
     const reopened = await launch();
     const restored = await openInbox(reopened);
-    const restoredAnswer = questionCard(reopened, restored, firstQuestion);
-    await restoredAnswer.getByText('Ответ получен Pi', { exact: true }).waitFor();
-    await restoredAnswer.getByText(answer, { exact: true }).waitFor();
-    await questionCard(reopened, restored, secondQuestion).getByText('Вопрос отменён', { exact: true }).waitFor();
+    await restored.getByText('Вопросов пока нет.').waitFor();
+    assert.equal(await restored.getByRole('article').count(),0);
     assert.deepEqual(await audit(reopened, projectId), saved);
     await openChat(reopened, origin);
     await verifyCompleted(reopened, initialPrompt, originReply);
@@ -332,6 +329,7 @@ async function main() {
 
     const continued = await launch();
     const continuedInbox = await openInbox(continued);
+    await continuedInbox.getByText('Продолжить прерванный разговор').click();
     const recovered = questionCard(continued, continuedInbox, interruptedQuestion);
     await recovered.getByText('Срок ответа истёк', { exact: true }).waitFor();
     assert.equal(fixture.count, 7, 'Restart cannot replay the question or prompt.');
@@ -361,6 +359,9 @@ async function main() {
     assert.equal(recorded.status, 'expired');
     assert.equal(fixture.count, 8);
     await openChat(continued, parallel);
+    await continued.locator('.pipa-mode-chooser summary').click();
+    await continued.getByRole('button',{name:'Ask',exact:true}).click();
+    await continued.locator('.pipa-mode-chooser summary').filter({hasText:'Ask'}).waitFor();
     await submit(continued,'Варианты в обычном чате');
     const plainQuestion='Как продолжить?';
     (await fixture.waitFor(9)).toolCall('call_human_plain','ask_human',{question:plainQuestion,choices});
@@ -374,7 +375,9 @@ async function main() {
     assert.deepEqual(JSON.parse(context(responseChoice).at(-1).text),{outcome:'answered',answer:choices[1]});
     responseChoice.reply('Готово');
     await card.waitFor({state:'detached'});
-    await questionCard(continued,await openInbox(continued),plainQuestion).getByText('Ответ получен Pi',{exact:true}).waitFor();
+    const inboxAfter = await openInbox(continued);
+    await inboxAfter.getByText('Вопросов пока нет.').waitFor();
+    assert.equal(await questionCard(continued,inboxAfter,plainQuestion).count(),0);
     console.log('Electron verified question and completion melodies, three choices and custom text, scoped Pi questions, exact answer, dismissal, concurrent chats, durable audit and explicit restart continuation.');
   } finally {
     try { await closeApp(app); }

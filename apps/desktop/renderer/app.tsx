@@ -6,7 +6,7 @@ import {inSettings,useWorkspaceHistory} from './workspace-history'
 import {useProjectList} from './use-project-list'
 import type {ChatImage} from '../../../packages/contracts/chat-image'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
-import { AGENT_PROJECT_TOOLS, ASK_HUMAN_CAPABILITY, BROWSER_INPUT_CAPABILITY, BROWSER_TOOL_CAPABILITY } from '../../../packages/contracts'
+import { AGENT_PROJECT_TOOLS, BROWSER_INPUT_CAPABILITY, BROWSER_TOOL_CAPABILITY } from '../../../packages/contracts'
 import type { BrowserAnnotation } from '../../../packages/contracts/browser'
 import { MAX_ATTACHED_FILES } from '../../../packages/contracts/files'
 import type { AgentDefinition, AgentSettings, Conversation, ConversationForkResult, ConversationMode, DesktopValue, PiModel, Project, Snapshot, Turn } from '../../../packages/contracts'
@@ -780,7 +780,6 @@ export function App() {
           viewportRef={visits.viewport} readingPosition={readingPosition}
           highlightTurnId={historyTarget?.turnId}
           agentLabel={pinnedRevision ? `${pinnedRevision.name} · v${pinnedRevision.number}` : conversation?.agentRevisionId ? chatMessages[locale].pinnedRevision : undefined}
-          canAskHuman={genericWork||pinnedRevision?.settings.piTools.includes(ASK_HUMAN_CAPABILITY)}
           onOpenWorkflowBrowser={connected && workflowBrowser && conversationId
             ? () => setBrowserRequest({ conversationId, sequence: ++browserRequestSequence.current }) : undefined}
           turns={chatTurns}

@@ -6,6 +6,16 @@ import {ageLabel,sessionOrder,shelfKey} from '../../apps/desktop/renderer/ui/ses
 import type {ShelfEntry} from '../../packages/contracts/workspace-shelf';
 import type {Turn} from '../../packages/contracts';
 
+test('parallel subagent fragments restore one Markdown block across virtual page boundaries',()=>{
+  const text='**Решение:**\n9x + 4 = 4x − 11\n\nx = −3';
+  const turn:Turn={id:'a',conversationId:'child',status:'succeeded',message:'Solve',text,error:null,
+    feed:[{seq:1,kind:'prompt'},...text.split('').map((_,i)=>({seq:2+i*3,kind:'text' as const,start:i,end:i+1}))]};
+  const rows=presentChatFeed([turn]);
+  assert.equal(rows.length,1);
+  assert.deepEqual('turn' in rows[0]&&rows[0].feed?.[1],{seq:2,kind:'text',start:0,end:text.length});
+  assert.equal(turn.feed?.length,text.length+1);
+});
+
 test('pins are ranked ahead of newer rows only within the chosen project and session kind',()=>{
   const rows=[{id:'older',projectId:'a',time:'2025-01-01'},{id:'newer',projectId:'a',time:'2025-01-02'},
     {id:'hidden',projectId:'a',time:'2025-01-03'},{id:'external',projectId:'b',time:'2025-01-04'}];

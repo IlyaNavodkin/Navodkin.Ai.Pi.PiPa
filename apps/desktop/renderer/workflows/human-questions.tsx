@@ -179,13 +179,19 @@ export function HumanQuestionsPane({ projects, onOpenChat }: {
   const { locale } = useInterfaceLocale()
   const labels = workflowRunMessages[locale].questions
   const inbox = useHumanQuestions(true)
+  const pending = inbox.questions?.filter(question => question.status === 'pending')
+  const recoverable = inbox.questions?.filter(question => question.status === 'expired' && question.canContinue)
   return <section className="workflow-recovery" aria-label={labels.region}>
     <h2>{labels.region}</h2>
     {inbox.loading && <p role="status">{labels.loading}</p>}
     {inbox.error && <p role="alert" className="error-text">{inbox.error === 'load' ? labels.loadError : labels.refreshError}</p>}
-    {!inbox.error && inbox.questions?.length === 0 && <p>{labels.empty}</p>}
-    {inbox.truncated && <p>{labels.recent}</p>}
-    {inbox.questions?.map(question => <HumanQuestionCard key={question.id} question={question}
+    {!inbox.error && pending?.length === 0 && <p>{labels.empty}</p>}
+    {pending?.map(question => <HumanQuestionCard key={question.id} question={question}
       project={projects.find(project => project.id === question.projectId)} onOpenChat={onOpenChat} onChanged={inbox.refresh} />)}
+    {!!recoverable?.length && <details className="pipa-feed-detail">
+      <summary>{locale==='ru'?'Продолжить прерванный разговор':'Continue interrupted conversation'}</summary>
+      {recoverable.map(question => <HumanQuestionCard key={question.id} question={question}
+        project={projects.find(project => project.id === question.projectId)} onOpenChat={onOpenChat} onChanged={inbox.refresh} />)}
+    </details>}
   </section>
 }

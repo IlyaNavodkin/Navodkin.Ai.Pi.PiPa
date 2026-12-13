@@ -161,7 +161,7 @@ export function ProjectChatList({ project, conversations, attention, currentChat
       {names.length>0&&<Button className="button button-small button-quiet chat-group-icon" variant="default" disabled={disabled||readFailed}
         aria-label={labels.moveNamed(chat.title)} title={labels.moveNamed(chat.title)}
         onClick={()=>start({kind:'move',chat,groupId:placement?.groupId??null,version:placement?.version??0})}>
-        <span aria-hidden="true">↳</span>
+        <Icon name="folder-input" size={15}/>
       </Button>}
     </SessionRow>
   }
@@ -192,7 +192,7 @@ export function ProjectChatList({ project, conversations, attention, currentChat
             </button>
             <Button className="button button-small button-quiet chat-group-icon" variant="default" disabled={disabled || readFailed}
               aria-label={labels.renameNamed(group.name)} title={labels.renameNamed(group.name)} onClick={() => start({ kind: 'rename', group })}>
-              <span aria-hidden="true">✎</span>
+              <Icon name="write" size={14}/>
             </Button>
           </div>
           <ul className="chat-list chat-group-members" id={`chat-group-${group.id}`} aria-label={group.name} hidden={!expanded}>

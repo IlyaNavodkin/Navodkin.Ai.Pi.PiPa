@@ -1,8 +1,5 @@
 import { BROWSER_TOOL_CAPABILITY, type AgentSettings } from '../../../../packages/contracts'
 
-export type AvatarKind = AgentSettings['avatar']
-export type AvatarTone = AgentSettings['avatarTone']
-
 export interface AgentDraft {
   readonly id: string
   readonly draft: AgentSettings

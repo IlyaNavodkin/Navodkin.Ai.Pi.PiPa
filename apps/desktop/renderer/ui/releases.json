@@ -1,5 +1,33 @@
 [
   {
+    "version": "0.2.0",
+    "date": "2026-12-13",
+    "groups": {
+      "feat": [
+        {
+          "text": "Создавайте схемы из чата Work. Pi подберёт агентов и настроит этапы проверки с общим лимитом попыток. Схему можно проверить и изменить в правой панели.",
+          "en": "Design workflows in Work chat. Pi can suggest agents and set up review steps with a shared attempt limit. Inspect and edit the workflow in the right panel."
+        },
+        {
+          "text": "Обсуждайте роли и права нескольких агентов в чате. Проверьте JSON и отправьте «Сохрани агентов». Готовых агентов можно добавить или заменить в предпросмотре схемы.",
+          "en": "Discuss roles and permissions for a team in chat. Review the JSON and send “Save agents”. Add or replace existing agents in the workflow preview."
+        },
+        {
+          "text": "Попросите Pi запустить опубликованную схему. Проверьте версию и входные данные в диалоге перед запуском.",
+          "en": "Ask Pi to run a published workflow. Confirm the revision and input in the launch dialog before execution."
+        },
+        {
+          "text": "Pi может проверить состояние запусков, прочитать артефакты, найти навыки и объяснить недавние ошибки проекта. Встроенные инструкции загружаются по запросу.",
+          "en": "Pi can check run status, read artifacts, find skills and explain recent project errors. Built-in guides load on demand."
+        },
+        {
+          "text": "Если язык ещё не выбран, интерфейс откроется на английском. Сохранённый выбор языка остаётся в силе.",
+          "en": "The interface now defaults to English when no language is selected. Saved language preferences are preserved."
+        }
+      ]
+    }
+  },
+  {
     "version": "0.1.0",
     "date": "2026-12-13",
     "groups": {

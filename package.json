@@ -1,6 +1,6 @@
 {
   "name": "pi-pa",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "license": "AGPL-3.0-only",
   "description": "Local desktop workspace for Pi",

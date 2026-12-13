@@ -19,8 +19,8 @@ export function workflowExample(id: ExampleId, locale: ExampleLocale) {
       'A writer drafts a feature announcement. An editor receives the draft and shortens it.'),
     approval:t('Агент пишет приглашение. Вы решаете, одобрить его или вернуть на доработку. Письмо никуда не отправляется.',
       'An agent drafts an invitation. You approve or decline it. No email is sent.'),
-    parallel:t('Два агента одновременно оценивают идею с точки зрения пользователя и разработчика.',
-      'Two agents evaluate the same idea in parallel from the user and developer perspectives.'),
+    parallel:t('Сначала исследователь оценит пользу идеи, затем разработчик проверит риски.',
+      'A researcher explores the benefits, then a developer reviews the risks.'),
   }[id]
   const nodes:WorkflowNode[]=[]
   const edges:WorkflowGraph['edges']=[]
@@ -61,14 +61,11 @@ export function workflowExample(id: ExampleId, locale: ExampleLocale) {
     step('declined','end',t('Нужны правки','Needs changes'),3,2)
     link('start','author');link('author','review');link('review','approved','approve');link('review','declined','reject')
   }else{
-    step('split','fanout',t('Разделить','Split'),1)
     const idea=t('Идея — напоминать о заметках за день до срока. ','Idea: remind users about notes one day before they are due. ')
-    agent('user',t('Исследователь','Researcher'),2,0,idea+t('Назови две ситуации, когда это полезно.','Describe two useful scenarios.'))
-    agent('dev',t('Разработчик','Developer'),2,2,idea+t('Назови два риска реализации и способы их проверить.','Identify two implementation risks and how to test them.'))
-    step('join','join',t('Собрать ответы','Collect results'),3)
-    step('end','end',t('Обе оценки готовы','Both reviews ready'),4)
-    link('start','split');link('split','user','lane_1');link('split','dev','lane_2')
-    link('user','join');link('dev','join');link('join','end')
+    agent('user',t('Исследователь','Researcher'),1,1,idea+t('Назови две ситуации, когда это полезно.','Describe two useful scenarios.'))
+    agent('dev',t('Разработчик','Developer'),2,1,idea+t('Назови два риска реализации и способы их проверить.','Identify two implementation risks and how to test them.'))
+    step('end','end',t('Обе оценки готовы','Both reviews ready'),3)
+    link('start','user');link('user','dev');link('dev','end')
   }
   function graph(revisions:string[]):WorkflowGraph {
     let index=0

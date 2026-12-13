@@ -69,9 +69,44 @@ function fixture(t: TestContext) {
   return { store, runs, pair, serial, targets, worktree, control };
 }
 
+test('a saved pair without worktrees runs both steps in the current project in order', t => {
+  const { runs, store, pair } = fixture(t);
+  const request = { ...pair, worktreeProjectIds: undefined };
+  const id = runs.start(request);
+  assert.equal(runs.start(request), id);
+  const chats = new Set<string>();
+  for (const step of ['first', 'second']) {
+    const event = runs.advance(id, () => false)?.event;
+    assert.ok(event);
+    assert.equal(event.conversation?.projectId, pair.projectId);
+    chats.add(event.turn.conversationId);
+    assert.equal(runs.get(id).activations.at(-1)?.nodeId, step);
+    assert.equal(runs.advance(id, () => true)?.event, undefined);
+    store.append(event.turn.id, step);
+    store.state(event.turn.id, 'succeeded');
+    runs.advance(id, () => false);
+  }
+  runs.advance(id, () => false);
+  assert.equal(chats.size, 2);
+  assert.equal(runs.get(id).status, 'succeeded');
+  assert.equal(runs.get(id).parallel, undefined);
+  assert.deepEqual(runs.get(id).activations.map(a => a.nodeId), ['start', 'first', 'second', 'end']);
+});
+
+test('a failed first task prevents the second project task from starting', t => {
+  const { runs, store, pair } = fixture(t);
+  const id = runs.start({ ...pair, worktreeProjectIds: undefined });
+  const first = runs.advance(id, () => false)?.event;
+  assert.ok(first);
+  store.state(first.turn.id, 'failed');
+  runs.advance(id, () => false);
+  assert.equal(runs.get(id).status, 'failed');
+  assert.equal(runs.advance(id, () => false), undefined);
+  assert.equal(runs.get(id).activations.length, 2);
+});
+
 test('parallel worktree assignments and leases are scoped and exact on replay', t => {
   const { runs, pair, serial, targets, worktree, control } = fixture(t);
-  assert.throws(() => runs.start({ ...pair, worktreeProjectIds: undefined }), /рабочие копии/i);
   assert.throws(() => runs.start({ ...pair, worktreeProjectIds: [targets[0], targets[0]] }), /рабочие копии/i);
   assert.throws(() => runs.start({ ...pair, worktreeProjectIds: [targets[0], worktree('other-cwd', 'b'.repeat(40))] }), /коммит/i);
   assert.throws(() => runs.start({ ...serial, worktreeProjectIds: targets }), /рабочие копии/i);

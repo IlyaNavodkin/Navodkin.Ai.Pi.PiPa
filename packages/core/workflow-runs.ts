@@ -395,7 +395,6 @@ export class WorkflowRuns {
       if (issue) throw new RequestError(describeWorkflowIssue(issue, graph));
       const parallel = findWorkflowParallelBlock(graph);
       if (parallel && mcpSelections.length) throw new RequestError('Инструменты MCP доступны в последовательных схемах.');
-      if (parallel && !worktreeProjectIds) throw new RequestError('Выберите рабочие копии для обеих веток.');
       if (!parallel && worktreeProjectIds) throw new RequestError('Рабочие копии относятся к параллельной схеме.');
       for (const selection of mcpSelections) requireMcpTools(selection, validateMcpTools);
       const executable = graph.nodes.filter(node => node.executableCheck);
@@ -936,7 +935,11 @@ export class WorkflowRuns {
         if (node.kind === 'fanout') {
           const block = findWorkflowParallelBlock(graph);
           if (!block) throw new Error('Published workflow omitted the parallel block');
-          return this.advanceParallel(id, run, block, count, isActive);
+          // Previously assigned worktrees keep their leases and restart semantics.
+          if (this.parallel.read(id)) return this.advanceParallel(id, run, block, count, isActive);
+          nodeId = block.agents[0].id;
+          this.runState(id, 'queued', nodeId);
+          continue;
         }
         if (node.kind === 'join') throw new Error('The workflow join is reached through its parallel block');
         if (node.kind === 'agent') {
@@ -1158,6 +1161,13 @@ export class WorkflowRuns {
 
   private acceptAgentResult(runId: string, graph: WorkflowGraph, node: WorkflowNode, activationId: string, text: string): void {
     let target = branchTarget(graph, node.id, 'next');
+    // Only ordinary single-project steps reach this path. A legacy pair runs in
+    // declaration order, with the original input and a separate chat per step.
+    if (graph.nodes.some(step => step.id === target && step.kind === 'join')) {
+      const pair = findWorkflowParallelBlock(graph);
+      if (!pair) throw new Error('Invalid published workflow pair');
+      target = node.id === pair.agents[0].id ? pair.agents[1].id : pair.end.id;
+    }
     if (node.reviewRetry) {
       const validation = validateWorkflowAgentResult('verdict', text);
       if (validation.ok && validation.result?.format === 'verdict' && validation.result.value.verdict === 'FAIL') {

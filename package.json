@@ -69,6 +69,7 @@
     "test:workflows": "node tests/desktop/workflows.cjs",
     "test:workflow-question": "node tests/desktop/workflow-question.cjs",
     "test:workflow-proposal": "node tests/desktop/workflow-proposal.cjs",
+    "test:agent-proposal": "node tests/desktop/agent-proposal.cjs",
     "test:workflow-examples": "node tests/desktop/workflow-examples.cjs",
     "test:workflow-studio": "node tests/desktop/workflow-studio.cjs",
     "test:workflow-run": "node tests/desktop/workflow-run.cjs",

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { Store } from '../../packages/core/store';
-import type { WorkflowPlan } from '../../packages/contracts/workflow-proposal';
+import {insertAgentAfter, proposalGraph, type WorkflowPlan} from '../../packages/contracts/workflow-proposal';
 
 function fixture(t:TestContext){
   const root=mkdtempSync(join(tmpdir(),'pa-proposal-'));
@@ -39,7 +39,7 @@ test('proposals are isolated, versioned and only materialized after operator app
   assert.ok('error' in propose({...plan,steps:[{...plan.steps[2],reviewOf:1,maxAttempts:5}]}));
   plan.steps[2].tools=['read'];
   const result=propose(plan,'first');
-  assert.ok(result.validated && result.id,JSON.stringify(result));
+  assert.ok('validated' in result && result.validated && result.id,JSON.stringify(result));
   assert.ok('id' in propose(plan,'first'));
   const {id,expectedVersion}=result;
   assert.ok('error' in propose({...plan,id,expectedVersion:99}));
@@ -65,7 +65,7 @@ test('proposals are isolated, versioned and only materialized after operator app
 test('three reviewers share five author visits across reload, receiving the same current article',t=>{
   const f=fixture(t);
   const proposal=f.propose(f.plan);
-  assert.ok(proposal.validated && proposal.id,JSON.stringify(proposal));
+  assert.ok('validated' in proposal && proposal.validated && proposal.id,JSON.stringify(proposal));
   const {conversationId,projectId}=f.scope;
   const p=f.store.proposals.apply({type:'workflow.proposal.save',conversationId,id:proposal.id,expectedVersion:1,
     publish:true,grants:[],requestId:randomUUID()});
@@ -102,4 +102,86 @@ test('three reviewers share five author visits across reload, receiving the same
   assert.equal(result.status,'failed');
   assert.match(result.error!,/Лимит попыток исчерпан/);
   assert.equal(result.activations.filter(a=>a.nodeId==='step2').length,5);
+});
+
+test('standalone agents are edited in place, permission checked, isolated, durable and published once',t=>{
+  const f=fixture(t);
+  const {scope}=f;
+  const agents=['Writer','Reviewer'].map(name=>({name,description:'Article '+name,instructions:'Internal '+name,tools:['read']}));
+  const propose=(args:unknown,key='create')=>f.store.proposals.invoke(scope,'agent_propose',key,args);
+  assert.ok('error' in propose({agents:[agents[0],agents[0]]}));
+  assert.ok('error' in propose({agents,grants:['0:read']}));
+  assert.ok('error' in propose({agents:[{...agents[0],tools:['agent_design']}]}));
+  assert.ok('error' in f.store.proposals.invoke(scope,'agent_propose','x',{agents},{workflows:true,agents:false}));
+  assert.ok('error' in f.store.proposals.invoke(scope,'workflow_propose','x',f.plan,{workflows:false,agents:true}));
+  const created=propose({agents});
+  assert.ok('validated' in created);
+  assert.deepEqual(propose({agents}),created);
+  const {id,expectedVersion}=created;
+  assert.ok('error' in f.propose({...f.plan,id,expectedVersion}));
+  assert.ok('error' in f.store.proposals.invoke({...scope,conversationId:'x'},'workflow_catalog','lookup',{proposalId:id}));
+  const change={id,expectedVersion,agents:[{...agents[0],name:'Author'},agents[1]]};
+  assert.ok('validated' in propose(change,'edit'));
+  assert.ok('error' in propose(change,'late'));
+  f.reopen();
+  const catalog=f.store.proposals.invoke(scope,'workflow_catalog','lookup',{proposalId:id});
+  assert.ok('editableAgents' in catalog);
+  assert.deepEqual(catalog.editableAgents,{...change,expectedVersion:2});
+  const approve=(message:string,version:number,key=randomUUID() as string)=>f.store.enqueue(scope.conversationId,key,message,
+    [],undefined,[],[],undefined,{id,expectedVersion:version});
+  assert.throws(()=>approve('Сохрани агентов',1));
+  assert.throws(()=>approve('да',2));
+  assert.throws(()=>approve('Сохрани агента',2));
+  assert.throws(()=>approve('Сохрани агентов?',2));
+  assert.equal(f.store.listAgents().length,0);
+  const key=randomUUID();
+  const published=approve('Сохрани агентов',2,key);
+  assert.equal(approve('Сохрани агентов',2,key).turn.id,published.turn.id);
+  assert.throws(()=>approve('Сохрани агентов',3));
+  assert.throws(()=>approve('Сохрани агентов',1,key));
+  assert.equal(f.store.listAgents().length,2);
+  assert.equal(f.store.listWorkflows().length,0);
+  const found=f.store.proposals.invoke(scope,'workflow_catalog','lookup',{search:'article author'});
+  assert.ok('agents' in found);
+  assert.equal(found.agents?.length,1);
+  assert.doesNotMatch(JSON.stringify(found),/Internal/);
+});
+
+test('insertion preserves writer identity and saved workflows can supply a reusable route',t=>{
+  const {scope,store,plan,propose}=fixture(t);
+  const draft=store.saveAgent(randomUUID(),0,{name:'Helper',description:'Look up facts',avatar:'initials',avatarTone:'iris',
+    model:'default',thinking:'default',instructions:'private prompt',piTools:['workflow_design','read'],mcpTools:[]});
+  const before=store.proposals.invoke(scope,'workflow_catalog','list',{});
+  assert.ok('draftAgents' in before && before.draftAgents?.length===1 && !before.agents?.length);
+  const revisionId=store.publishAgent(draft.id,1).revisions[0].id;
+  const ready={revisionId,name:'Helper',task:'Find references'};
+  const inserted=insertAgentAfter(plan,0,ready);
+  assert.equal(inserted.steps[4].reviewOf,3);
+  assert.equal(proposalGraph(inserted).nodes[5].reviewRetry?.reworkNodeId,'step3');
+  assert.equal(insertAgentAfter(plan,4,ready).steps[5].reviewOf,2);
+  const p=propose(inserted);
+  assert.ok('validated' in p);
+  const saved=store.proposals.apply({type:'workflow.proposal.save',conversationId:scope.conversationId,id:p.id,
+    expectedVersion:1,requestId:randomUUID(),publish:false,grants:['1:read']});
+  assert.equal(store.listAgents().length,7);
+  const catalog=store.proposals.invoke(scope,'workflow_catalog','list',{workflowId:saved.saved!.workflowId});
+  assert.ok('workflow' in catalog && catalog.workflow && 'steps' in catalog.workflow);
+  assert.deepEqual(catalog.workflow.steps?.[1],ready);
+  assert.equal(catalog.workflow.steps?.[4].reviewOf,3);
+  assert.doesNotMatch(JSON.stringify(catalog),/private prompt/);
+});
+
+test('only an explicit single-agent confirmation in Work can publish the current version',t=>{
+  const {store,scope}=fixture(t);
+  const agents=[{name:'Frontend',description:'UI',instructions:'Design screens'}];
+  const result=store.proposals.invoke(scope,'agent_propose','create',{agents});
+  assert.ok('validated' in result);
+  const approve=(chat:string)=>store.enqueue(chat,randomUUID(),'Сохрани агента',[],undefined,[],[],undefined,
+    {id:result.id,expectedVersion:result.expectedVersion});
+  assert.throws(()=>approve(store.newConversation(scope.projectId,undefined,'ask').id));
+  assert.throws(()=>approve(store.newConversation(scope.projectId).id));
+  assert.equal(store.listAgents().length,0);
+  approve(scope.conversationId);
+  assert.equal(store.listAgents().length,1);
+  assert.deepEqual(store.listAgents()[0].revisions[0].settings.piTools,[]);
 });

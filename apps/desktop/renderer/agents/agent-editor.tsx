@@ -251,6 +251,14 @@ export function AgentToolsEditor({
           onChange={event => onChange({...settings, piTools: updateOption(settings.piTools, 'workflow_design', event.currentTarget.checked)})} />
         <Checkbox
           classNames={checkboxClasses}
+          label={locale === 'ru' ? 'Предлагать новых агентов в чате' : 'Propose new agents in chat'}
+          description={locale === 'ru' ? 'В Work можно подготовить одного или нескольких агентов без схемы. Публикацию подтверждаете вы.' : 'Design individual agents in Work. Only you can publish them.'}
+          disabled={disabled}
+          checked={settings.piTools.includes('agent_design')}
+          onChange={event => onChange({...settings, piTools: updateOption(settings.piTools, 'agent_design', event.currentTarget.checked)})}
+        />
+        <Checkbox
+          classNames={checkboxClasses}
           label={text.subagent}
           description={text.subagentHint}
           disabled={disabled}

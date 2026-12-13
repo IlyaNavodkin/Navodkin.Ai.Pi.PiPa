@@ -9,7 +9,7 @@ export function workflowProjectTools(settings: Pick<AgentSettings, 'piTools'>) {
   return AGENT_PROJECT_TOOLS.filter(tool => settings.piTools.includes(tool));
 }
 const interactiveTools: ReadonlySet<string> = new Set([
-  BROWSER_TOOL_CAPABILITY, BROWSER_INPUT_CAPABILITY, BROWSER_NAVIGATION_CAPABILITY, SUBAGENT_CAPABILITY, "workflow_design",
+  BROWSER_TOOL_CAPABILITY, BROWSER_INPUT_CAPABILITY, BROWSER_NAVIGATION_CAPABILITY, SUBAGENT_CAPABILITY, "workflow_design", "agent_design",
 ]);
 
 export function workflowPiTools(settings: Pick<AgentSettings, 'piTools'>, browser = false): AgentSettings['piTools'] {
@@ -19,4 +19,12 @@ export function workflowPiTools(settings: Pick<AgentSettings, 'piTools'>, browse
 
 export function incompatibleWorkflowTools(settings: Pick<AgentSettings, 'piTools'>): string[] {
   return workflowPiTools(settings).filter(tool => !supportedTools.has(tool));
+}
+
+/** Chat proposals only use permissions that can be reviewed and granted in the chat dialog. */
+export function proposalRestriction(settings:AgentSettings, windows:boolean) {
+  if(settings.mcpTools.length) return 'MCP';
+  if(settings.skillSnapshotIds?.length) return 'skills';
+  if(!windows && settings.piTools.includes('powershell')) return 'PowerShell';
+  return incompatibleWorkflowTools(settings)[0];
 }

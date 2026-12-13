@@ -1,7 +1,8 @@
 import { createContext, lazy, Suspense, useContext, useEffect, useRef, useState } from 'react'
+import { CodeBlock } from '../ui/code-block'
 import { Button, Checkbox, Textarea } from '@mantine/core'
-import type { Project } from '../../../../packages/contracts'
-import type { WorkflowProposal as Proposal, WorkflowPlan, ProposalRequest } from '../../../../packages/contracts/workflow-proposal'
+import type { Project, AgentRevision } from '../../../../packages/contracts'
+import type { WorkflowProposal as Proposal, ChatProposal, WorkflowPlan, ProposalRequest } from '../../../../packages/contracts/workflow-proposal'
 import { MAX_WORKFLOW_INPUT_LENGTH } from '../../../../packages/contracts/workflow-run'
 import { useInterfaceLocale } from '../locale-provider'
 import { Dialog, DialogActions } from '../ui/dialog'
@@ -13,7 +14,7 @@ import './chat-proposals.css'
 const Preview = lazy(()=>import('./proposal-preview.js').then(m=>({default:m.ProposalPreview})))
 const Start = lazy(()=>import('./workflow-run-screens.js').then(m=>({default:m.StartWorkflow})))
 type Action = 'view'|'edit'|'save'|'run'
-const Context = createContext<{items:Proposal[]; open:(item:Proposal,action:Action)=>void}>({items:[],open:()=>{}})
+const Context = createContext<{items:ChatProposal[]; open:(item:Proposal,action:Action)=>void}>({items:[],open:()=>{}})
 export const ProposalProvider = Context.Provider
 
 async function request(command:ProposalRequest) {
@@ -23,13 +24,14 @@ async function request(command:ProposalRequest) {
 }
 
 export function useProposals(chat:string|undefined, project:Project|undefined, sequence:{current:number},
-  otherRequest:number, refresh:()=>void, editSaved:(id:string)=>void, started:(project:string,run:string)=>void, failure:(message:string)=>void) {
-  const [records,setRecords]=useState<Proposal[]>([])
+  otherRequest:number, refresh:()=>void, editSaved:(id:string)=>void, started:(project:string,run:string)=>void, failure:(message:string)=>void,
+  agents:AgentRevision[], compose:(text:string)=>void) {
+  const [records,setRecords]=useState<ChatProposal[]>([])
   const [panel,setPanel]=useState<{id:string;edit:boolean;sequence:number}>()
   const [dialog,setDialog]=useState<{item:Proposal;run:boolean}>()
   const generation=useRef(0)
   const items=records.filter(p=>p.conversationId===chat && p.projectId===project?.id)
-  const selected=panel && panel.sequence>=otherRequest ? items.find(p=>p.id===panel.id) : undefined
+  const selected=panel && panel.sequence>=otherRequest ? items.find((p):p is Proposal=>p.kind!=='agents'&&p.id===panel.id) : undefined
   function open(item:Proposal,action:Action) {
     if(action==='edit' && item.saved){editSaved(item.saved.workflowId);return}
     if(action==='view'||action==='edit')setPanel({id:item.id,edit:action==='edit',sequence:++sequence.current})
@@ -42,7 +44,7 @@ export function useProposals(chat:string|undefined, project:Project|undefined, s
     if(!chat)return
     let disposed=false
     const seen=new Set<string>()
-    let known:Proposal[]=[]
+    let known:ChatProposal[]=[]
     async function read(auto:boolean){
       const epoch=++generation.current
       try{
@@ -50,32 +52,40 @@ export function useProposals(chat:string|undefined, project:Project|undefined, s
         if(disposed||generation.current!==epoch)return
         setRecords(list)
         const latest=list.at(-1)
-        if(auto && latest && !known.some(p=>p.id===latest.id&&p.version===latest.version))open(latest,'view')
+        if(auto && latest && latest.kind!=='agents' && !known.some(p=>p.id===latest.id&&p.version===latest.version))open(latest,'view')
         known=list
       }catch(e){if(!disposed)failure(String(e))}
     }
     const off=window.piPa.onEvent(event=>{
       if(event.type!=='turn'||event.turn.conversationId!==chat)return
       const t=event.turn
-      const action=t.activity?.tools.findLast(tool=>tool.name==='workflow_propose' && tool.status==='succeeded')
+      const action=t.activity?.tools.findLast(tool=>(tool.name==='workflow_propose'||tool.name==='agent_propose') && tool.status==='succeeded')
       const key=t.id+':'+action?.id+':'+action?.occurredAt
       if(action && !seen.has(key)){seen.add(key);void read(true)}
     })
     void read(false)
     return ()=>{disposed=true;off()}
   },[chat])
+  const latestAgents=items.findLast(p=>p.kind==='agents')
+  async function published(id:string){
+    refresh()
+    const list=await request({type:'workflow.proposal.list',conversationId:id})
+    setRecords(old=>old.some(p=>p.conversationId===id)?list:old)
+  }
   async function change(p:Proposal,action:{type:'workflow.proposal.edit';plan:WorkflowPlan}|{type:'workflow.proposal.save';publish:boolean;grants:string[]}) {
     const [item]=await request({...action,conversationId:p.conversationId,id:p.id,expectedVersion:p.version,requestId:crypto.randomUUID()})
     setRecords(rows=>rows.map(r=>r.id===item.id?item:r))
+    if(item.kind==='agents')throw Error('Unexpected agent proposal')
     if(item.saved)refresh()
     return item
   }
   const done=(run:{projectId:string;id:string})=>{setDialog(undefined);started(run.projectId,run.id)}
   return {
-    value:{items,open},
+    value:{items,open}, published,
+    approval:latestAgents&&!latestAgents.published?{id:latestAgents.id,expectedVersion:latestAgents.version}:undefined,
     sequence:selected?panel?.sequence:undefined,
     panel:selected&&<Suspense fallback={null}><Preview key={selected.id+':'+selected.version+':'+panel?.edit} item={selected}
-      edit={!!panel?.edit} close={()=>setPanel(undefined)} apply={async plan=>{
+      agents={agents} compose={compose} initialEdit={!!panel?.edit} close={()=>setPanel(undefined)} apply={async plan=>{
         await change(selected,{type:'workflow.proposal.edit',plan})
         setPanel(current=>current && {...current,edit:false})
       }}/></Suspense>,
@@ -93,6 +103,15 @@ export function ProposalCard({turnId}:{turnId:string}){
   const ru=locale==='ru'
   const p=items.find(r=>r.turnId===turnId)
   if(!p)return null
+  if(p.kind==='agents'){
+    const latest=items.findLast(a=>a.kind==='agents')
+    return <div className="message-body pipa-markdown">
+      <CodeBlock language="json" closed text={JSON.stringify({agents:p.agents},null,2)}/>
+      {p.published?<p>{ru?'Сохранено в каталоге агентов.':'Saved to the agent catalog.'}</p>:
+        p===latest&&<p>{ru?'Обсудите изменения или напишите «Сохрани агентов», чтобы добавить их в каталог с указанными правами.':
+          'Ask for changes or type “Save agents” to add them to the catalog with the listed permissions.'}</p>}
+    </div>
+  }
   const created=p.plan.steps.filter(s=>!s.revisionId).length
   const rights=p.roles.some(r=>r.tools.length)
   return <section className="pp-proposal" aria-label={ru?'Предложенная схема':'Proposed workflow'}>

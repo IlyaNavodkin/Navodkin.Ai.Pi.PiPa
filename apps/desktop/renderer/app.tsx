@@ -1,3 +1,4 @@
+import {confirmsAgents} from '../../../packages/contracts/workflow-proposal'
 import {useProposals,ProposalProvider} from './workflows/chat-proposals'
 import {About} from './ui/about'
 import {withPaths,type DraftFile} from './attachment-chip'
@@ -423,8 +424,11 @@ export function App() {
     try {
       const target = conversationId ?? await newChat()
       if (!target) return
+      const approval=conversationId&&conversation?.mode!=='ask'&&!chatAnnotations.length&&!chatFiles.length&&!chatImage&&
+        confirmsAgents(message)?proposals.approval:undefined
       const request = {
         type: 'turn.send' as const,
+        ...(approval?{agentApproval:approval}:{}),
         conversationId: target,
         requestId: crypto.randomUUID(),
         message,
@@ -433,6 +437,7 @@ export function App() {
         ...(chatImage ? { image:chatImage } : {}),
       }
       await window.piPa.request(request)
+      if(approval)void proposals.published(target).catch(e=>setError(ipcError(e)))
       setDrafts((existing) => existing[target] === draft ? { ...existing, [target]: '' } : existing)
       setAttachments(existing => ({ ...existing, [target]: (existing[target] ?? []).filter(item => !chatFiles.includes(item)) }))
       if(chatImage)setImages(existing=>existing[target]===chatImage?{...existing,[target]:undefined}:existing)
@@ -619,7 +624,11 @@ export function App() {
     browserRequestSequence,Math.max(browserOpenRequest??0,fileRequest??0),catalog.refreshAgents,id=>{
       workflowWorkspace[1](state=>({...state,selectedId:id}))
       selectScreen('workflows')
-    },openWorkflowRun,setError)
+    },openWorkflowRun,setError,actualRevisions,message=>{
+      if(!draftKey)return
+      setDrafts(old=>({...old,[draftKey]:[old[draftKey],message].filter(Boolean).join('\n')}))
+      requestAnimationFrame(()=>document.querySelector<HTMLTextAreaElement>('.composer textarea')?.focus())
+    })
   const lastChange = projectChats.reduce((latest, chat) => Math.max(latest, fileChanges[chat.id] ?? 0), 0)
   const capture=fileRequest?fileOpenRequest?.capture:undefined
   const context = <ContextPreview capture={capture?.conversationId===conversationId?capture:undefined} closeCapture={()=>setFileOpenRequest(undefined)} project={project} lastChange={lastChange} fileOpenRequest={fileRequest}

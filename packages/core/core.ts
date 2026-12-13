@@ -577,7 +577,7 @@ export class Core {
         };
         this.requireInteractiveChat(request.conversationId);
         if(this.fileRewindBusy)throw new RequestError('Дождитесь файлового возврата.');
-        const { turn, event } = this.store.enqueue(request.conversationId, request.requestId, request.message, annotations, input, fileAttachments, images, request.image);
+        const { turn, event } = this.store.enqueue(request.conversationId, request.requestId, request.message, annotations, input, fileAttachments, images, request.image, request.agentApproval);
         if (event) {
           this.publish(event);
           if (run && input) {
@@ -742,7 +742,7 @@ export class Core {
       throw new RequestError('Неподдерживаемый уровень мышления Pi.');
     }
     const supportedTools = [...AGENT_PI_TOOLS, ...AGENT_PROJECT_TOOLS, BROWSER_TOOL_CAPABILITY, BROWSER_INPUT_CAPABILITY,
-      ASK_HUMAN_CAPABILITY, SUBAGENT_CAPABILITY, 'workflow_design'];
+      ASK_HUMAN_CAPABILITY, SUBAGENT_CAPABILITY, 'workflow_design', 'agent_design'];
     if (piTools.some(tool => tool !== BROWSER_NAVIGATION_CAPABILITY && !supportedTools.some(supported => supported === tool))) {
       throw new RequestError('Доступные инструменты перечислены в рабочем каталоге агента.');
     }
@@ -1720,12 +1720,14 @@ export class Core {
           !run.turn.operation && !run.settled && !run.abortRequested && boundSession && run.session === boundSession &&
           this.store.conversation(conversationId).mode === 'work') return run;
     };
-    if (mode === 'work' && !managedChild && !conversation.managedWorkflowRunId &&
-      (!storedAgent || storedAgent.piTools.includes('workflow_design'))) {
+    const design = { workflows: !storedAgent || storedAgent.piTools.includes('workflow_design'),
+      agents: !storedAgent || storedAgent.piTools.includes('agent_design') };
+    if (mode === 'work' && !managedChild && !conversation.managedWorkflowRunId && (design.workflows || design.agents)) {
+      options.design = design;
       options.onWorkflow = (name, callId, args) => {
         const run = activeTurn();
         if (!run) throw new RequestError('Нет активного хода Work.');
-        return this.store.proposals.invoke({projectId:project.id,conversationId,turnId:run.turn.id},name,callId,args);
+        return this.store.proposals.invoke({projectId:project.id,conversationId,turnId:run.turn.id},name,callId,args,design);
       };
     }
     let releasing: Promise<void> | undefined;

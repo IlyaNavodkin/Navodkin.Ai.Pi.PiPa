@@ -1,4 +1,4 @@
-import {isProposalRequest,type ProposalRequest,type WorkflowProposal} from './workflow-proposal';
+import {confirmsAgents,isAgentApproval,type AgentApproval,isProposalRequest,type ProposalRequest,type ChatProposal} from './workflow-proposal';
 import { isAppearance, type AssistantAppearance } from './mascot';
 import type {FeedEntry} from './chat-feed';
 import {isShelfRequest,type ShelfRequest,type ShelfSnapshot} from './workspace-shelf';
@@ -259,13 +259,13 @@ export type DesktopRequest =
   | { type: 'pi.models.list' }
   | { type: 'chat.image.read'; conversationId: string; turnId: string }
   | { type: 'workflow.step.steer'; runId: string; conversationId: string; requestId: string; targetTurnId: string; message: string }
-  | ({ type: 'turn.send'; conversationId: string; requestId: string; message: string; annotations?: BrowserAnnotation[]; fileAttachments?: ProjectFileAttachment[]; image?: ChatImage } & TurnInput)
+  | ({ type: 'turn.send'; agentApproval?:AgentApproval; conversationId: string; requestId: string; message: string; annotations?: BrowserAnnotation[]; fileAttachments?: ProjectFileAttachment[]; image?: ChatImage } & TurnInput)
   | ({type:'chat.queue'; conversationId:string} & QueueAction)
   | { type: 'turn.abort'; conversationId: string; turnId: string; onlyQueued?: true }
   | WorkflowRunRequest | WorkflowCommentRequest | RecoveryInboxRequest;
 
 export type DesktopValue = MemoryValue | {kind:'chat_image';image:ChatImage} | import('./files').FileSuggestions | UsageReport | LogPage | Snapshot | Project | Conversation | ConversationForkResult | Turn | AgentDefinition | { agents: AgentDefinition[] } | { models: PiModel[] } |
-  { proposals: WorkflowProposal[] } | WorkflowDefinition | WorkflowRevision | { workflows: WorkflowDefinition[] } | {examples:InstalledExample[]} | ProjectFilesResult | WorkflowRunValue | ProjectDiffResult | WorkspaceDiagnostics |
+  { proposals: ChatProposal[] } | WorkflowDefinition | WorkflowRevision | { workflows: WorkflowDefinition[] } | {examples:InstalledExample[]} | ProjectFilesResult | WorkflowRunValue | ProjectDiffResult | WorkspaceDiagnostics |
   ProjectRevertPreview | ProjectRevertResult | WorkflowCommentsPage | WorkflowCommentResult | RecoveryInbox | HumanQuestionsResult | McpValue | ArtifactValue |
   ChatGroupValue | ProjectWorktreeValue | SkillValue | ChatRewindPreview | ChatRewindResult | ShelfSnapshot | ChatHistoryPage | ChatHistoryHits;
 
@@ -422,6 +422,9 @@ export function isDesktopRequest(value: unknown): value is DesktopRequest {
         'requestId' in value && nonempty(value.requestId, 128) && 'message' in value && nonempty(value.message, 4096) &&
         !value.message.trimStart().startsWith('/') && !value.message.includes('\0');
     case 'turn.send':
+      if('agentApproval' in value && (!isAgentApproval(value.agentApproval)||!('message' in value)||
+        typeof value.message!=='string'||!confirmsAgents(value.message)||'inputMode' in value||
+        'annotations' in value||'fileAttachments' in value||'image' in value))return false;
       return 'conversationId' in value && nonempty(value.conversationId, 128) &&
         (!('image' in value) || value.image === undefined || isChatImage(value.image) && !('inputMode' in value && value.inputMode)) &&
         'requestId' in value && nonempty(value.requestId, 128) && 'message' in value && nonempty(value.message, 32_768) &&

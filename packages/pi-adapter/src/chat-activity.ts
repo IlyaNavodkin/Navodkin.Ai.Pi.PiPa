@@ -11,7 +11,7 @@ import { browserInputToolNames, browserNavigationToolNames, browserTabToolName, 
 const browserOutcomes = new Set<string>([...Object.values(browserInputToolNames), ...Object.values(browserNavigationToolNames),
   ...Object.values(browserFileToolNames),...diagnosticOps.map(diagnosticTool)]);
 const displayedTools = new Set<string>([
-  'workflow_catalog','workflow_propose',
+  'workflow_catalog','workflow_propose','agent_propose',
   ...AGENT_PI_TOOLS,
   ...AGENT_PROJECT_TOOLS,
   ...Object.values(browserToolNames),

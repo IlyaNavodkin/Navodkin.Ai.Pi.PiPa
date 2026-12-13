@@ -36,3 +36,12 @@
 .dock-slot[data-open=false] .pp-proposal-preview { display: none; }
 .dock-slot[data-open=false] .pp-proposal-context { display: contents; }
 .dock-slot[data-open=true] .pp-proposal-context { display: none; }
+.pp-agent-picker {
+  display: grid;
+  gap: .55rem;
+  padding: .75rem;
+  background: var(--surface);
+  border-radius: .75rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+.pp-proposal-form > *, .pp-agent-picker > * { min-width: 0; }

@@ -1,3 +1,4 @@
+import type {AgentApproval} from '../contracts/workflow-proposal';
 import { WorkflowProposals } from './workflow-proposals';
 import {validMarkImage,type MarkImage} from '../contracts/browser-picker';
 import {CHAT_PAGE_SIZE,type ChatHistoryPage,type ChatHistoryRequest,type ChatHistoryHits} from '../contracts/chat-history-page';
@@ -1039,10 +1040,18 @@ export class Store {
   }
 
   enqueue(conversationId: string, requestId: string, message: string, annotations: BrowserAnnotation[] = [], option?: SendOption,
-    attachments: ProjectFileAttachment[] = [], images:MarkImage[]=[], image?: ChatImage): { turn: Turn; event?: TurnEvent } {
+    attachments: ProjectFileAttachment[] = [], images:MarkImage[]=[], image?: ChatImage, approval?:AgentApproval): { turn: Turn; event?: TurnEvent } {
     return this.transaction(() => {
-      const queued=this.enqueueTurn(conversationId,requestId,message,annotations,option,attachments,image);
+      const queued=this.enqueueTurn(conversationId,requestId,message,annotations,option,attachments,image,approval);
       if(!queued.event)return queued;
+      if(approval){
+        const chat=this.conversation(conversationId);
+        if(chat.mode!=='work'||chat.managedWorkflowRunId||chat.managedSubagentId||
+          (chat.agentRevisionId&&!this.agentRevisionSettings(chat.agentRevisionId)?.piTools.includes('agent_design'))||
+          option||annotations.length||attachments.length||image)
+          throw new RequestError('Подтвердите создание агентов отдельным сообщением в Work.');
+        this.proposals.publishAgents(conversationId,approval,requestId,message);
+      }
       if (!option) {
         const chars = Array.from(message.replace(/[\s\x00-\x1f\x7f]+/g, ' ').trim());
         const title = chars.length > 60 ? chars.slice(0, 59).join('').trimEnd() + '…' : chars.join('');
@@ -1094,7 +1103,7 @@ export class Store {
   }
 
   private enqueueTurn(conversationId: string, requestId: string, message: string, annotations: BrowserAnnotation[], option?: SendOption,
-    attachments: ProjectFileAttachment[] = [], image?: ChatImage): { turn: Turn; event?: TurnEvent } {
+    attachments: ProjectFileAttachment[] = [], image?: ChatImage, approval?:AgentApproval): { turn: Turn; event?: TurnEvent } {
       const input = option && 'mode' in option ? option : undefined;
       const operation = option && 'operation' in option ? option.operation : undefined;
       if(annotations.some(a=>a.sendImage&&(!a.mark||option)))throw new RequestError('Отправьте фрагменты отдельным сообщением или добавьте в очередь.');
@@ -1106,10 +1115,10 @@ export class Store {
       const files = attachments.map(({ projectId, segments, text, local }) => ({ projectId, segments, text, ...(local ? { local } : {}) }));
       const png = image && isChatImage(image) && decodeCapturePng(image.base64,image.width,image.height);
       if (image && (!png || option)) throw new RequestError('Для изображения нужен отдельный запрос и корректный PNG.');
-      const metadata = { message, annotations: canonical, ...(files.length ? { fileAttachments: files } : {}),
+      const metadata = { message, annotations: canonical, ...(approval ? {agentApproval:{id:approval.id,expectedVersion:approval.expectedVersion}} : {}), ...(files.length ? { fileAttachments: files } : {}),
         ...(png ? {imageSha256:createHash('sha256').update(png).digest('hex')} : {}) };
       const payload = input ? JSON.stringify({ ...metadata, mode: input.mode, targetTurnId: input.targetTurnId })
-        : operation ? JSON.stringify({ operation }) : canonical.length || files.length || png ? JSON.stringify(metadata) : message;
+        : operation ? JSON.stringify({ operation }) : canonical.length || files.length || png || approval ? JSON.stringify(metadata) : message;
       const hash = createHash('sha256').update(payload).digest('hex');
       const existing = this.db.prepare('SELECT payload_hash, turn_id FROM commands WHERE conversation_id = ? AND request_id = ?')
         .get(conversationId, requestId);

@@ -106,7 +106,7 @@ async function send(page,fixture,index,text,mode){
         'cpu_start','cpu_stop','cpu_analyze','heap_snapshot','heap_summary','heap_query','heap_object','heap_compare',
         'close_tab', 'back', 'forward', 'reload', 'stop', 'click', 'fill', 'press', 'scroll', 'click_at', 'drag'].map(name => 'browser_' + name);
       assert.deepEqual(plain.tools.map(tool => tool.name).sort(),
-        [...readTools, ...writeTools, ...browserTools, 'subagent','workflow_catalog','workflow_propose'].sort());
+        [...readTools, ...writeTools, ...browserTools, 'subagent','workflow_catalog','workflow_propose','agent_propose'].sort());
       await switchMode(page, 'Ask');
       await waitMode(page, 'Ask');
       const restricted = await send(page, fixture, 6, 'Ordinary Ask', 'ask');

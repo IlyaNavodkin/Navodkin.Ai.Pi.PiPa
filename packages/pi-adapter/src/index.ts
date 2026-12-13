@@ -39,6 +39,7 @@ export type PiSessionOptions = ConnectionOptions & {
   mcp?: McpConnectionOptions;
   subagent?: SubagentConnectionOptions;
   configuration?: PiSessionConfiguration;
+  design?: {workflows:boolean;agents:boolean};
   onWorkflow?: (name:string,callId:string,args:unknown)=>unknown;
   onHumanQuestion?: (pending: PiHumanQuestion) => void;
 };
@@ -143,7 +144,7 @@ export async function preparePiSession(options: PiSessionOptions) {
     }),
   } : undefined;
   const tools = capabilities.filter(tool => tool !== BROWSER_TOOL_CAPABILITY && tool !== BROWSER_INPUT_CAPABILITY && tool !== BROWSER_NAVIGATION_CAPABILITY &&
-    tool !== ASK_HUMAN_CAPABILITY && tool !== SUBAGENT_CAPABILITY && tool !== "workflow_design");
+    tool !== ASK_HUMAN_CAPABILITY && tool !== SUBAGENT_CAPABILITY && tool !== "workflow_design" && tool !== "agent_design");
   if (tools.some((tool) => !permittedTools.has(tool))) {
     throw new PiConfigurationError("Ревизия агента содержит неподдерживаемые инструменты Pi.");
   }
@@ -184,7 +185,11 @@ export async function preparePiSession(options: PiSessionOptions) {
     throw new PiConfigurationError("Для ревизии агента не настроены вопросы пользователю в этом чате.");
   }
   const onWorkflow = !ask && (options.scope ?? "chat") === "chat" ? options.onWorkflow : undefined;
-  if (onWorkflow) tools.push("workflow_catalog", "workflow_propose");
+  if (onWorkflow) {
+    tools.push("workflow_catalog");
+    if (options.design?.workflows ?? true) tools.push("workflow_propose");
+    if (options.design?.agents) tools.push("agent_propose");
+  }
   if (onHumanQuestion) tools.push(ASK_HUMAN_CAPABILITY);
   if (thinking !== undefined && !permittedThinking.has(thinking)) {
     throw new PiConfigurationError("Указанный уровень thinking не поддерживается.");

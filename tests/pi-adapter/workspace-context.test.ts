@@ -23,6 +23,17 @@ test('minimal Pi envelope is byte bounded, ordered by canonical capability and i
   assert.match(ask,/project file inspection \(ls\)/);assert.doesNotMatch(ask,/file changes \(|project PowerShell|shared browser controls/);
 });
 
+test('workflow explains missing file permissions without advertising additional tools', () => {
+  for (const tools of [[], ['edit'], ['write'], onlyLocal]) {
+    const body = buildPiPaContext({mode:'work', scope:'workflow', tools, diagnostics:['BRW-303','PI-102']})
+    assert.match(body, /Report missing file permissions/)
+    assert.match(body, /Reply text is not a saved artifact/)
+    assert.equal(body.includes('project file changes'), tools.length > 0)
+    if (tools.length === 1) assert.ok(body.includes('project file changes (' + tools[0] + ')'))
+    assert.ok(bytes(body) <= 1024)
+  }
+})
+
 test('workspace context serialization carries only typed grant facts and rejects invalid envelopes',()=>{
   const grant:WorkspaceContext={mode:'ask',scope:'chat',tools:['read','read',alias(7),'token=fixture-only','/fixture/private']};
   const encoded=encodeWorkspaceContext(Object.assign(grant,{path:'/tmp/secret-fixture',token:'not-a-key',skillContents:'never include'}));

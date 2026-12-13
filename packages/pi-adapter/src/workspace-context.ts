@@ -67,6 +67,9 @@ export function buildPiPaContext({ mode, scope, tools,diagnostics }: WorkspaceCo
     : "Mode: Work. Use only the capabilities enabled for this scope.";
   const codes=scope!=='subagent'&&grant.has('read')?summary(diagnostics):[];
   const rules = "Report unknown action outcomes; do not retry them without inspecting or asking the operator."+
+    (scope === "workflow"
+      ? " Report missing file permissions if needed. Never bypass them. Reply text is not a saved artifact."
+      : "")+
     (BROWSER_VIEW.some(tool => grant.has(tool))
       ? " The user can browse alongside you. A changed userRevision signals manual input or navigation. If the page differs, check browser_tabs and inspect it again before acting."
       : "")+

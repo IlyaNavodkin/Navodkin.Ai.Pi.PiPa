@@ -16,6 +16,7 @@ import { plannedAgents, workflowToolProblems, type AgentRevision } from './workf
 import { workflowDateLocale, workflowRunMessages } from './workflow-run-messages'
 import { WorkflowInspection, WorkflowMetrics } from './workflow-inspection'
 import { WorkflowLiveGraph } from './workflow-live-graph'
+import { workflowProjectTools } from '../../../../packages/contracts/workflow-tools'
 import { WorkflowRights } from './workflow-rights'
 import { WorkflowRunExport } from './workflow-run-export'
 import { WorkflowDiscussion } from './workflow-discussion'
@@ -105,6 +106,12 @@ export function StartWorkflow({ project, revisions, pinnedRevisionId, unpublishe
   const availableAgents = catalog.value?.agents.flatMap(agent => agent.revisions) ?? revisions
   const rightsReady = !missingRights || graph?.nodes.every(node => node.kind !== 'agent' ||
     availableAgents.some(item => item.id === node.agentRevisionId && item.settings))
+  const noAgentFileTools = rightsReady && graph?.nodes.some(node => node.kind === 'agent') &&
+    graph.nodes.every(node => {
+      if (node.kind !== 'agent') return true
+      const settings = availableAgents.find(item => item.id === node.agentRevisionId)?.settings
+      return settings && !workflowProjectTools(settings).length
+    })
   const assignments = agentAssignments(revision.value, availableAgents)
   const toolProblems = graph && workflowToolProblems(graph, availableAgents, locale)
   const ru = locale === 'ru'
@@ -163,11 +170,14 @@ export function StartWorkflow({ project, revisions, pinnedRevisionId, unpublishe
         {assignments.size > 0 && <ul>{plannedAgents(graph).map(node =>
           <li key={node.id}><bdi><Icon name="agent" size={15} />{assignments.get(node.id)}</bdi>
             {!assignments.get(node.id)?.split(' · ').includes(node.label) && <span>{node.label}</span>}
-            <WorkflowRights revision={availableAgents.find(item => item.id === node.agentRevisionId)} />
+            {!noAgentFileTools && node.kind === 'agent' && <WorkflowRights compact revision={availableAgents.find(item => item.id === node.agentRevisionId)} />}
             {node.previousAgentOutput && <small>{ru ? 'Получит результат предыдущего агента' : 'Receives previous agent output'}</small>}
             {node.browser && <small>{ru ? 'Потребуется открыть браузер шага' : 'Open the step browser when prompted'}</small>}
             {toolProblems?.has(node.id) && <p className="error-text" role="alert">{toolProblems.get(node.id)}</p>}
           </li>)}</ul>}
+        {noAgentFileTools && <small>{ru
+          ? 'Агенты не могут записывать файлы. Для создания файла включите write у нужного агента и обновите его ревизию в схеме.'
+          : 'Agents cannot write files. To create a file, enable write for the appropriate agent and update its revision in the workflow.'}</small>}
       </section>}
       <Textarea spellCheck={true} label={labels.input} placeholder={ru ? 'Что нужно сделать?' : 'What should the workflow do?'} value={input} onChange={event => setInput(event.currentTarget.value)}
         maxLength={MAX_WORKFLOW_INPUT_LENGTH} rows={4} disabled={busy || Boolean(preview)} />
@@ -306,6 +316,7 @@ export function WorkflowRuns({ project, projects = [], revisions, initialRunId, 
           recipient={publication.value?.graph.nodes.find(node => node.id === selectedRun.nextNodeId)?.label} onChanged={() => reload(value => value + 1)} />
         <WorkflowRunExport key={`export:${selectedRun.id}`} run={selectedRun} />
         {selectedRun.status === 'waiting_approval' && <Button className="button" variant="default" onClick={onRequests}>{labels.requests}</Button>}
+        <WorkflowArtifacts key={`artifacts:${selectedRun.id}`} run={selectedRun} />
         {selectedRun.input && <Disclosure label={<>{labels.input}</>}><pre>{selectedRun.input}</pre></Disclosure>}
         {selectedRun.rework && <Disclosure label={<>{labels.feedback}</>}><pre>{selectedRun.rework.feedback}</pre></Disclosure>}
         {publication.value?.id === selectedRun.revisionId && <WorkflowLiveGraph key={selectedRun.id}
@@ -330,7 +341,6 @@ export function WorkflowRuns({ project, projects = [], revisions, initialRunId, 
           </ol>
         </Disclosure>}
         <WorkflowDiscussion key={`discussion:${selectedRun.id}`} runId={selectedRun.id} />
-        <WorkflowArtifacts key={`artifacts:${selectedRun.id}`} run={selectedRun} />
       </section> : !runs.loading && !activeId && !visibleRuns.length && project && !runs.error && <div className="wf-empty-runs">
         <Icon name="flow" size={28}/>
         <strong>{labels.empty}</strong>

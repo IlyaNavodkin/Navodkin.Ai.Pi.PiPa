@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { Button, Modal } from '@mantine/core'
+import { Button } from '@mantine/core'
+import { Dialog } from './ui/dialog'
+import { Icon } from './ui/lucide'
 import type {
   ArtifactCaptureResult, ArtifactExportResult, ArtifactFile, ArtifactMetadata, ArtifactPage, ArtifactPreview, ArtifactReadResult, ArtifactScope,
 } from '../../../packages/contracts/artifacts'
@@ -96,8 +98,8 @@ export function ProjectArtifactCapture({ projectId, segments, scope, onSaved }: 
       <Button type="button" className="button button-small" variant="default" onClick={() => { void prepare() }}>{labels.capture}</Button>
       {saved && <span className="artifact-notice" role="status">{labels.saved}</span>}
     </div>
-    {dialog && <Modal opened centered title={labels.captureTitle} onClose={close} size="lg" lockScroll={false}
-      closeOnEscape={!saving} closeOnClickOutside={false} withCloseButton={!saving} closeButtonProps={{ 'aria-label': labels.close }}>
+    {dialog && <Dialog opened wide busy={saving} icon="folder" title={labels.captureTitle} onClose={close}
+      lockScroll={false} closeOnClickOutside={false}>
       <div className="artifact-dialog">
         {dialog.kind !== 'ready' && <p><bdi>{segments.join('/')}</bdi></p>}
         {dialog.kind === 'loading' && <p className="artifact-notice" role="status">{labels.reading}</p>}
@@ -122,14 +124,14 @@ export function ProjectArtifactCapture({ projectId, segments, scope, onSaved }: 
             onClick={() => { void prepare() }}>{labels.refreshPreview}</Button>}
         </div>
       </div>
-    </Modal>}
+    </Dialog>}
   </div>
 }
 
 type PageState = { key: string; page?: ArtifactPage; failed?: true; loadingMore?: true }
 
-export function ArtifactHistoryPane({ projectId, runId, refresh = 0, className }: {
-  projectId: string; runId?: string; refresh?: number; className?: string
+export function ArtifactHistoryPane({ projectId, runId, refresh = 0, className, onCount }: {
+  projectId: string; runId?: string; refresh?: number; className?: string; onCount?: (count: string | undefined) => void
 }) {
   const { locale } = useInterfaceLocale()
   const labels = artifactMessages[locale]
@@ -148,6 +150,11 @@ export function ArtifactHistoryPane({ projectId, runId, refresh = 0, className }
     }, () => { if (active) setState({ key, failed: true }) })
     return () => { active = false }
   }, [key, projectId, runId])
+
+  useEffect(() => {
+    const page = current?.page
+    onCount?.(page ? String(page.artifacts.length) + (page.nextBefore ? '+' : '') : undefined)
+  }, [current?.page, onCount])
 
   async function more(before: string) {
     if (loadingMore.current === key) return
@@ -168,7 +175,7 @@ export function ArtifactHistoryPane({ projectId, runId, refresh = 0, className }
     <header className="artifact-history-heading">
       <h2>{labels.title}</h2>
       <Button type="button" className="button button-small button-quiet" variant="default" aria-label={labels.refresh}
-        title={labels.refresh} onClick={() => setReload(count => count + 1)}>↻</Button>
+        title={labels.refresh} onClick={() => setReload(count => count + 1)}><Icon name="refresh" size={15} /></Button>
     </header>
     {!current && <p className="artifact-notice" role="status">{labels.requesting}</p>}
     {current?.failed && <p role="alert">{labels.listFailed}</p>}

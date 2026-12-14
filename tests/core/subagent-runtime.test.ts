@@ -17,6 +17,7 @@ import type { PiTurnResult } from '../../packages/pi-adapter/src';
 import { exchangeSubagentTool } from '../../packages/pi-adapter/src/subagent-channel';
 
 const windowsOnly = { skip: process.platform !== 'win32', timeout: 15_000 };
+const delegation = { skip: !['win32', 'darwin'].includes(process.platform), timeout: 15_000 };
 const settings: AgentSettings = { name: 'Delegate', description: '', avatar: 'grid', avatarTone: 'iris',
   model: 'fixture/base', thinking: 'low', instructions: 'PRIVATE_PARENT_INSTRUCTIONS',
   piTools: [SUBAGENT_CAPABILITY], mcpTools: [] };
@@ -184,12 +185,12 @@ test('Core grants delegation to a pinned agent and isolates the child on the rea
   } finally { await core.close(); }
 });
 
-test('one parent can dispatch three simultaneous tasks through its private lease', windowsOnly, async t => {
+test('one parent can dispatch three simultaneous tasks through its private lease', delegation, async t => {
   const directory=profile(t);
   const app=workspace(directory);
   try {
     const project=await app.core.handle({ type:'project.create', root:directory }) as Project;
-    const chat=await createChat(app.core,project);
+    const chat=await createChat(app.core,project,process.platform === 'darwin' ? settings : undefined);
     const parent=await app.send(chat.id,'Delegate three equations');
     const tasks=['equation A','equation B','equation C'];
     const requests=tasks.map((task,i)=>exchangeSubagentTool(parent.options.subagent!, 'call-'+i,{task}));
@@ -204,7 +205,7 @@ test('one parent can dispatch three simultaneous tasks through its private lease
   } finally {await app.core.close()}
 });
 
-test('Aborting the parent cancels its actual delegated child and retires the child session', windowsOnly, async t => {
+test('Aborting the parent cancels its actual delegated child and retires the child session', delegation, async t => {
   const directory = profile(t);
   const app = workspace(directory);
   const { core } = app;
@@ -227,7 +228,7 @@ test('Aborting the parent cancels its actual delegated child and retires the chi
   } finally { await core.close(); }
 });
 
-test('A workflow step keeps the pinned read tool while ordinary chat receives delegation', windowsOnly, async t => {
+test('A workflow step keeps the pinned read tool while ordinary chat receives delegation', delegation, async t => {
   const directory = profile(t);
   const app = workspace(directory);
   const { core } = app;

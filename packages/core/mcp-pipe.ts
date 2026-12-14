@@ -1,5 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
+import { chmodSync, lstatSync, mkdtempSync, rmdirSync } from 'node:fs';
 import { createServer, type Socket } from 'node:net';
+import { SUBAGENT_TOOL_ID } from '../pi-adapter/src/subagent-channel';
 import { isMcpPipeRequest, MAX_MCP_PIPE_REPLY_BYTES, MAX_MCP_PIPE_REQUEST_BYTES, MAX_MCP_TOOL_TEXT_BYTES,
   MCP_PIPE_TIMEOUT_MS, mcpExtensionEnv, readMcpExtensionEnv, type McpBrokerOutcome, type McpBrokerReply,
   type McpConnectionOptions, type McpPipeRequest, type McpToolDefinition } from '../pi-adapter/src/mcp-channel';
@@ -63,7 +65,8 @@ function encodeResult(result: McpBrokerOutcome): string | undefined {
 }
 
 export function createMcpPipe(): McpPipe {
-  const endpoint = `\\\\.\\pipe\\pipa-mcp-${randomUUID()}`;
+  let endpoint = `\\\\.\\pipe\\pipa-mcp-${randomUUID()}`;
+  let privateDir: string | undefined;
   const leases = new Map<string, Lease>();
   const sockets = new Set<Socket>();
   const pending = new Set<Promise<void>>();
@@ -80,6 +83,13 @@ export function createMcpPipe(): McpPipe {
     return starting ??= new Promise((resolve, reject) => {
       function onListening() {
         server.off('error', onError);
+        if (privateDir) {
+          try {
+            const socket = lstatSync(endpoint);
+            if (!socket.isSocket() || socket.uid !== process.getuid?.()) throw new Error(unavailable);
+            chmodSync(endpoint, 0o600);
+          } catch { onError(); return; }
+        }
         resolve();
       }
       function onError() {
@@ -89,20 +99,32 @@ export function createMcpPipe(): McpPipe {
       }
       server.once('listening', onListening);
       server.once('error', onError);
-      try { server.listen({ path: endpoint, readableAll: false, writableAll: false }); }
+      try {
+        if (process.platform === 'darwin') {
+          // macOS TMPDIR can exceed the Unix socket path limit.
+          privateDir = mkdtempSync('/tmp/pipa-subagent-');
+          const dir = lstatSync(privateDir);
+          if (!dir.isDirectory() || dir.uid !== process.getuid?.() || (dir.mode & 0o777) !== 0o700) throw new Error(unavailable);
+          endpoint = privateDir + '/delegate.sock';
+        }
+        server.listen({ path: endpoint, readableAll: false, writableAll: false });
+      }
       catch { onError(); }
     });
   }
 
   async function authorize(scope: McpPipeScope): Promise<McpPipeLease> {
-    if (process.platform !== 'win32' || closed) throw new Error(unavailable);
+    const macDelegation = process.platform === 'darwin' && scope.delegation === true &&
+      scope.tools.length === 1 && scope.tools[0].id === SUBAGENT_TOOL_ID;
+    if (closed || (process.platform !== 'win32' && !macDelegation)) throw new Error(unavailable);
     scope.signal?.throwIfAborted();
+    try { await listen(); }
+    catch (error) { await close(); throw error; }
+    scope.signal?.throwIfAborted();
+    if (closed) throw new Error(unavailable);
     const token = randomBytes(32).toString('base64url');
     const connection = readMcpExtensionEnv(mcpExtensionEnv({ endpoint, token, tools: scope.tools }));
     if (!connection) throw new Error(unavailable);
-    await listen();
-    scope.signal?.throwIfAborted();
-    if (closed) throw new Error(unavailable);
 
     const settled = Promise.withResolvers<void>();
     const lease: Lease = {
@@ -212,6 +234,8 @@ export function createMcpPipe(): McpPipe {
       for (const socket of sockets) socket.destroy();
       await starting?.catch(() => undefined);
       if (server.listening) await new Promise<void>(resolve => server.close(() => resolve()));
+      // libuv unlinks its socket. Only remove the empty directory we created.
+      if (privateDir) { try { rmdirSync(privateDir); } catch { /* Leave unexpected entries alone. */ } }
       await Promise.all(pending);
     });
     return closing;

@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { chmodSync, existsSync, lstatSync } from 'node:fs';
 import { createConnection } from 'node:net';
+import { dirname } from 'node:path';
 import { setImmediate } from 'node:timers/promises';
 import { test } from 'node:test';
 import { createMcpPipe, type McpPipeLease, type McpInvocation } from '../../packages/core/mcp-pipe';
+import { exchangeSubagentTool, SUBAGENT_TOOL_ID, subagentExtensionEnv } from '../../packages/pi-adapter/src/subagent-channel';
 import { exchangeMcpTool, MAX_MCP_PIPE_REQUEST_BYTES, type McpBrokerOutcome, type McpBrokerReply,
   type McpToolDefinition } from '../../packages/pi-adapter/src/mcp-channel';
 
@@ -38,6 +41,49 @@ function send(lease: McpPipeLease, data: string | Buffer): Promise<McpBrokerRepl
     });
   });
 }
+
+test('macOS exposes only delegation through a private socket and removes it on close', { skip: process.platform !== 'darwin' }, async t => {
+  const pipe = createMcpPipe();
+  t.after(() => pipe.close());
+  const scope = { tools: [{ ...tool(), id: SUBAGENT_TOOL_ID }], async invoke() { return returned; } };
+  await assert.rejects(pipe.authorize(scope));
+  await assert.rejects(pipe.authorize({ ...scope, delegation: true, tools: [tool()] }));
+  const lease = await pipe.authorize({ ...scope, delegation: true });
+  const { endpoint } = lease.connection;
+  const directory = dirname(endpoint);
+  assert.equal(lstatSync(directory).mode & 0o777, 0o700);
+  assert.ok(lstatSync(endpoint).isSocket());
+  assert.equal(lstatSync(endpoint).mode & 0o777, 0o600);
+  assert.equal((await send(lease, wire(lease, { token: 'A'.repeat(43) }))).ok, false);
+  const call = () => exchangeSubagentTool(lease.connection, 'call', { task: 'test' });
+  assert.deepEqual(await call(), returned);
+  chmodSync(endpoint, 0o640);
+  assert.throws(() => subagentExtensionEnv(lease.connection));
+  assert.equal((await call()).kind, 'rejected');
+  chmodSync(endpoint, 0o600);
+  chmodSync(directory, 0o750);
+  assert.equal((await call()).kind, 'rejected');
+  chmodSync(directory, 0o700);
+  assert.deepEqual(await call(), returned);
+  lease.release();
+  await lease.settled;
+  assert.equal((await call()).kind, 'rejected');
+  await pipe.close();
+  assert.equal(existsSync(directory), false);
+});
+
+test('macOS reports a lost subagent reply as unknown without retrying', { skip: process.platform !== 'darwin' }, async t => {
+  const pipe = createMcpPipe();
+  t.after(() => pipe.close());
+  let calls = 0;
+  const lease = await pipe.authorize({
+    delegation: true, tools: [{ ...tool(), id: SUBAGENT_TOOL_ID }],
+    async invoke() { calls++; throw new Error('lost reply'); },
+  });
+  const result = await exchangeSubagentTool(lease.connection, 'lost', { task: 'test' });
+  assert.equal(result.kind, 'unknown');
+  assert.equal(calls, 1);
+});
 
 test('one Windows pipe authenticates and isolates independent lease scopes', windowsOnly, async () => {
   const firstTool = tool();

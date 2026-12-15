@@ -307,10 +307,26 @@ async function main() {
     assert.equal(restored.conversations.length, 3);
     await delay(350);
     assert.equal(fixture.count, 7, 'Restart must not send another parent or child provider request.');
-    await reopened.getByRole('button',{name:'Новый чат',exact:true}).click();
-    await reopened.getByRole('heading',{name:/Чат \d+$/}).waitFor();
+    if (process.platform === 'darwin') {
+      // On macOS delegation requires an explicit grant in a published agent revision.
+      const id = randomUUID();
+      const draft = await request(reopened, { type: 'agent.save', id, expectedVersion: 0, settings: {
+        name: 'Параллельные задачи', description: '', avatar: 'grid', avatarTone: 'dusk',
+        model: 'default', thinking: 'default', instructions: '', maxSubagents: 5,
+        piTools: ['read', 'grep', 'find', 'ls', 'edit', 'write', 'browser', 'subagent', 'workflow_design', 'agent_design'],
+        mcpTools: [],
+      } });
+      const agent = await request(reopened, { type: 'agent.publish', id, expectedVersion: draft.draftVersion });
+      const chat = await request(reopened, { type: 'conversation.create', projectId: parent.projectId, agentRevisionId: agent.revisions[0].id });
+      await reopened.reload();
+      await openChat(reopened, chat);
+    } else {
+      await reopened.getByRole('button',{name:'Новый чат',exact:true}).click();
+      await reopened.getByRole('heading',{name:/Чат \d+$/}).waitFor();
+    }
     await submit(reopened,'Реши три уравнения параллельно');
     const startThree=await fixture.waitFor(8);
+    assert.ok(exchanges[7].tools.includes('subagent'));
     const tasks=['4x + 9 = 2x - 5','7x - 3 = 5x + 11','6x + 2 = 3x + 20'];
     startThree.toolCalls(tasks.map((task,i)=>({name:'subagent',id:'call_three_'+i,args:{task}})));
     const three=await Promise.all([9,10,11].map(n=>fixture.waitFor(n)));

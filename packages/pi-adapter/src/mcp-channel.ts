@@ -1,4 +1,6 @@
+import { lstatSync } from "node:fs";
 import { createConnection } from "node:net";
+import { dirname } from "node:path";
 
 export const mcpEnvironment = { endpoint: "PIPA_MCP_ENDPOINT", token: "PIPA_MCP_TOKEN", tools: "PIPA_MCP_TOOLS" } as const;
 export const MAX_MCP_PIPE_REQUEST_BYTES = 24 * 1024;
@@ -43,7 +45,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function isEndpoint(endpoint: unknown): endpoint is string {
-  return typeof endpoint === "string" && endpointShape.test(endpoint);
+  if (typeof endpoint !== "string") return false;
+  if (endpointShape.test(endpoint)) return true;
+  if (process.platform !== "darwin" || !/^\/tmp\/pipa-subagent-[a-zA-Z0-9]{6}\/delegate\.sock$/.test(endpoint)) return false;
+  try {
+    const dir = lstatSync(dirname(endpoint));
+    const socket = lstatSync(endpoint);
+    const uid = process.getuid?.();
+    return dir.isDirectory() && dir.uid === uid && (dir.mode & 0o777) === 0o700 &&
+      socket.isSocket() && socket.uid === uid && (socket.mode & 0o777) === 0o600;
+  } catch { return false; }
 }
 
 function isToken(token: unknown): token is string {

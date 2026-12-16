@@ -202,6 +202,15 @@ async function openSession(options:WorkerOpenOptions):Promise<Session>{
   try{
     if(modelFallbackMessage&&!options.model)throw Error("Pi could not restore the transcript model.");
     await session.bindExtensions({uiContext:createUiContext()});
+    // Pi also has a stock bash tool. Require the approved project extension.
+    if (options.tools.includes("bash")) {
+      const context = readWorkspaceContext(options.privateEnv?.[WORKSPACE_CONTEXT_ENV]);
+      const extension = join(__dirname, "../../pi-adapter/src/project-tools-extension.js");
+      if (process.platform !== "darwin" || context?.mode !== "work" || context.scope !== "chat" ||
+          !session.getAllTools().some(tool => tool.name === "bash" && tool.sourceInfo.path === extension)) {
+        throw Error("SDK did not bind the approved project Bash tool.");
+      }
+    }
     if(options.model){
       const separator=options.model.indexOf("/"),provider=options.model.slice(0,separator),id=options.model.slice(separator+1);
       if(separator<1||!id)throw Error("Invalid requested model.");

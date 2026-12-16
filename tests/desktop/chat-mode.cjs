@@ -58,7 +58,7 @@ async function send(page,fixture,index,text,mode){
 }
 (async()=>{
   const root=await mkdtemp(join(tmpdir(),'pi-pa-desktop-mode-')), project=join(root,'project'), profile=join(root,'profile');
-  const writeTools=['edit','write',...(process.platform==='win32'?['powershell']:[])];let app,fixture;
+  const writeTools=['edit','write',...(process.platform==='win32'?['powershell']:process.platform==='darwin'?['bash']:[])];let app,fixture;
   async function launch(){
     app=await _electron.launch({executablePath:require('electron'),args:[repo],cwd:repo,env:{...fixture.environment,PIPA_PROFILE_DIR:profile},timeout:20000});
     const page=await require('./russian-window.cjs')(app);page.setDefaultTimeout(16000);return page;

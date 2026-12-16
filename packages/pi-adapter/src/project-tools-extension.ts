@@ -1,7 +1,7 @@
 import type { ExtensionAPI, ToolDefinition } from "@earendil-works/pi-coding-agent" with { "resolution-mode": "import" };
 import type { TSchema } from "typebox" with { "resolution-mode": "import" };
 import { createProjectWriteTools, ProjectFileMutationUnknownError } from "./project-files-tools.js";
-import { createProjectPowerShell } from "./project-powershell.js";
+import { createProjectShell } from "./project-shell.js";
 import { privateToolEnvironment, projectToolsEnv, projectToolsReadyCommand, selectedProjectTools } from "./project-tools-config.js";
 
 function registerFileMutation<T extends TSchema, D, S>(pi: ExtensionAPI, tool: ToolDefinition<T, D, S>) {
@@ -30,10 +30,11 @@ export default async function registerProjectTools(pi: ExtensionAPI): Promise<vo
     if (tools.includes("edit")) registerFileMutation(pi, definitions.edit);
     if (tools.includes("write")) registerFileMutation(pi, definitions.write);
   }
-  if (tools.includes("powershell")) {
+  const shell = tools.find(tool => tool === "powershell" || tool === "bash");
+  if (shell) {
     const privateEnvironment = new Set([...privateToolEnvironment, "ELECTRON_RUN_AS_NODE"]);
-    const powershell = await createProjectPowerShell(cwd, privateEnvironment);
-    pi.registerTool({ ...powershell, defaultActive: false, executionMode: "sequential" });
+    const command = await createProjectShell(cwd, shell, privateEnvironment);
+    pi.registerTool({ ...command, defaultActive: false, executionMode: "sequential" });
   }
   if (tools.length) {
     let unknownEffect = false;

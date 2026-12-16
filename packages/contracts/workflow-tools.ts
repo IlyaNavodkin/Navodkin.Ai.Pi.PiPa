@@ -9,7 +9,7 @@ export function workflowProjectTools(settings: Pick<AgentSettings, 'piTools'>) {
   return AGENT_PROJECT_TOOLS.filter(tool => settings.piTools.includes(tool));
 }
 const interactiveTools: ReadonlySet<string> = new Set([
-  BROWSER_TOOL_CAPABILITY, BROWSER_INPUT_CAPABILITY, BROWSER_NAVIGATION_CAPABILITY, SUBAGENT_CAPABILITY, "workflow_design", "agent_design",
+  BROWSER_TOOL_CAPABILITY, BROWSER_INPUT_CAPABILITY, BROWSER_NAVIGATION_CAPABILITY, SUBAGENT_CAPABILITY, "bash", "workflow_design", "agent_design",
 ]);
 
 export function workflowPiTools(settings: Pick<AgentSettings, 'piTools'>, browser = false): AgentSettings['piTools'] {

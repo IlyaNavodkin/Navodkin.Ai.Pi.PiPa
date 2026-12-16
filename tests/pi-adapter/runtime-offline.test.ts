@@ -68,10 +68,18 @@ test('aborted, unauthorized or malformed startup is declined before it can touch
     await assert.rejects(runtime.open({...invalidPath,agent:workerAgent,configuration:config}),PiConfigurationError);
 });
 
+test('Bash requires an explicit project chat in Work', async () => {
+  const request = { cwd:'\0', sessionDir:'\0', agent:{ ...workerAgent, piTools:['bash'] } };
+  for (const scope of ['workflow','subagent',undefined] as const) {
+    await assert.rejects(preparePiSession({ ...request, mode:'work', scope }), /Bash/);
+  }
+  await assert.rejects(preparePiSession({ ...request, scope:'chat' }), /Bash/);
+});
+
 test('Ask refuses unscoped scope, unverified skills and any direct legacy or external capability request before creating launch state',async()=>{
   const missing={cwd:'\0',sessionDir:'\0',mode:'ask' as const};
   const readOnly={...workerAgent,piTools:['read']};
-  for(const name of ['write','edit','powershell','browser','browser_input','browser_navigation','subagent','future_fixture_tool']) {
+  for(const name of ['write','edit','powershell','bash','browser','browser_input','browser_navigation','subagent','future_fixture_tool']) {
     await assert.rejects(preparePiSession({...missing,agent:{...readOnly,piTools:['read',name]}}),PiConfigurationError);
   }
   await assert.rejects(preparePiSession({...missing,agent:{...readOnly,mcpTools:['unverified-fixture']}}),PiConfigurationError);

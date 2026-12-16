@@ -50,7 +50,7 @@ const idle = (core: Core) => until(async()=> (await core.handle({type:'workspace
 function assertNoLeases(o: Options) { assert.equal(o.browser,undefined);assert.equal(o.mcp,undefined);assert.equal(o.skills,undefined);assert.equal(o.subagent,undefined); }
 
 test('closed Ask policy intersects the existing grant, preserves frozen skill context but rejects unapproved executable tools, and leaves the saved revision untouched',()=>{
-  const input:AgentSettings={...base,piTools:['read','read','browser','browser_input','browser_navigation','edit','write','powershell','subagent','ask_human','future_tool'],
+  const input:AgentSettings={...base,piTools:['read','read','browser','browser_input','browser_navigation','edit','write','powershell','bash','subagent','ask_human','future_tool'],
     mcpTools:['unavailable-tool'],skillCandidateIds:['candidate'],skillSnapshotIds:['snapshot']};
   const before=structuredClone(input), ask=agentForMode(input,'ask');assert.ok(ask);
   assert.deepEqual([...ask.piTools].sort(),['ask_human','read']);assert.deepEqual(ask.mcpTools,[]);

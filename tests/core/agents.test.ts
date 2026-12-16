@@ -19,7 +19,7 @@ const first: AgentSettings = {
 test('ordinary chats lazily start Pi with their pinned reading or opt-in project tools after restart', async () => {
   const profile = await mkdtemp(join(tmpdir(), 'pipa-agents-'));
   const opened: Array<{ agent?: AgentSettings; cwd: string }> = [];
-  const projectTools = ['read', 'edit', 'write', ...(process.platform === 'win32' ? ['powershell'] : [])];
+  const projectTools = ['read', 'edit', 'write', ...(process.platform === 'win32' ? ['powershell'] : process.platform === 'darwin' ? ['bash'] : [])];
   const newer = { ...first, model: 'default', instructions: 'Другая инструкция.', piTools: projectTools };
   const loadCore = () => new Core(profile, async options => {
     opened.push({ agent: options.agent, cwd: options.cwd });
@@ -70,7 +70,10 @@ test('the Core rejects tools outside the supported runtime and coalesces model m
   });
   try {
     const save = { type: 'agent.save', id: 'policy-test', expectedVersion: 0 } as const;
-    await assert.rejects(core.handle({ ...save, settings: { ...first, piTools: ['bash'] } }), /инструменты/i);
+    await assert.rejects(core.handle({ ...save, settings: { ...first, piTools: ['sh'] } }), /инструменты/i);
+    if (process.platform !== 'darwin') {
+      await assert.rejects(core.handle({ ...save, settings: { ...first, piTools: ['bash'] } }), /macOS/i);
+    }
     if (process.platform !== 'win32') {
       await assert.rejects(core.handle({ ...save, settings: { ...first, piTools: ['powershell'] } }), /Windows/);
     }

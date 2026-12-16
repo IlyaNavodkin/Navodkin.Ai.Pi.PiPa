@@ -108,6 +108,8 @@ export type ConversationForkResult =
 
 export const AGENT_PI_TOOLS = ['read', 'grep', 'find', 'ls'] as const;
 export const AGENT_PROJECT_TOOLS = ['edit', 'write', 'powershell'] as const;
+// Bash requires an explicit chat grant. Keep it out of Windows defaults and workflow proposals.
+export const CHAT_PROJECT_TOOLS = [...AGENT_PROJECT_TOOLS, 'bash'] as const;
 export const PI_THINKING_LEVELS = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const;
 
 export interface AgentSettings {

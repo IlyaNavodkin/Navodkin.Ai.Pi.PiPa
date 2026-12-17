@@ -86,6 +86,7 @@ export const agentToolText = {
     writeEffect: 'запись', runEffect: 'запуск',
     descriptions: { read: 'Чтение файлов', grep: 'Поиск по содержимому', find: 'Поиск файлов', ls: 'Список файлов и папок',
       edit: 'Изменение файлов в выбранном проекте.', write: 'Создание и перезапись файлов в выбранном проекте.',
+      bash: 'В чате Work команды запускаются из папки проекта с правами пользователя macOS. Они могут менять файлы вне проекта и обращаться к сети.',
       powershell: 'Запуск команд из папки проекта с правами текущего пользователя Windows. Команды могут обращаться к другим папкам и сети.' },
   },
   en: {
@@ -101,6 +102,7 @@ export const agentToolText = {
     writeEffect: 'write', runEffect: 'run',
     descriptions: { read: 'Read files', grep: 'Search file contents', find: 'Find files', ls: 'List files and folders',
       edit: 'Edit files in the selected project.', write: 'Create and overwrite files in the selected project.',
+      bash: 'In Work chat, commands start in the project folder with your macOS permissions. They can change files outside the project and access the network.',
       powershell: 'Run commands from the project folder with the current Windows user’s permissions. Commands can access other folders and the network.' },
   },
 }

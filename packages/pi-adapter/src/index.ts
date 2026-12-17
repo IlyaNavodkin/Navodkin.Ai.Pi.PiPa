@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { mkdir, readdir, realpath } from "node:fs/promises";
 import { basename, extname, isAbsolute, join, relative, resolve } from "node:path";
-import { AGENT_PI_TOOLS, AGENT_PROJECT_TOOLS, BROWSER_INPUT_CAPABILITY, BROWSER_NAVIGATION_CAPABILITY, BROWSER_TOOL_CAPABILITY,
+import { AGENT_PI_TOOLS, CHAT_PROJECT_TOOLS, BROWSER_INPUT_CAPABILITY, BROWSER_NAVIGATION_CAPABILITY, BROWSER_TOOL_CAPABILITY,
   PI_THINKING_LEVELS, type AgentSettings, type ConversationMode } from "../../contracts/index.js";
 import { isAskTool } from "../../contracts/chat-policy.js";
 import { ASK_HUMAN_CAPABILITY } from "../../contracts/human-questions.js";
@@ -46,7 +46,7 @@ export type PiSessionOptions = ConnectionOptions & {
 };
 type ModelIdentity = { provider: string; modelId: string };
 
-const permittedTools: ReadonlySet<string> = new Set([...AGENT_PI_TOOLS, ...AGENT_PROJECT_TOOLS]);
+const permittedTools: ReadonlySet<string> = new Set([...AGENT_PI_TOOLS, ...CHAT_PROJECT_TOOLS]);
 const permittedThinking: ReadonlySet<string> = new Set(PI_THINKING_LEVELS);
 export const MAX_CLONED_TRANSCRIPT_BYTES = 64 * 1024 * 1024;
 export function requestedModel(model: string | undefined): ModelIdentity | undefined {
@@ -150,6 +150,9 @@ export async function preparePiSession(options: PiSessionOptions) {
     throw new PiConfigurationError("Ревизия агента содержит неподдерживаемые инструменты Pi.");
   }
   const projectTools = selectedProjectTools(capabilities);
+  if (projectTools.includes("bash") && (process.platform !== "darwin" || options.scope !== "chat" || options.mode !== "work")) {
+    throw new PiConfigurationError("Bash доступен только агенту в режиме Work в чате на macOS.");
+  }
   if (projectTools.includes("powershell") && process.platform !== "win32") {
     throw new PiConfigurationError("Инструмент PowerShell доступен только на Windows.");
   }

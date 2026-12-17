@@ -2,7 +2,7 @@ import { Button, Checkbox, NumberInput, NativeSelect, Textarea, TextInput } from
 import { useState } from 'react'
 import type { McpToolGrant } from '../../../../packages/contracts/mcp'
 import { McpRevisionTools, McpToolSelection, type useMcpCatalog } from './mcp-catalog-editor'
-import { AGENT_PI_TOOLS, AGENT_PROJECT_TOOLS, ASK_HUMAN_CAPABILITY, BROWSER_INPUT_CAPABILITY, BROWSER_TOOL_CAPABILITY,
+import { AGENT_PI_TOOLS, CHAT_PROJECT_TOOLS, ASK_HUMAN_CAPABILITY, BROWSER_INPUT_CAPABILITY, BROWSER_TOOL_CAPABILITY,
   PI_THINKING_LEVELS, type PiModel } from '../../../../packages/contracts'
 import { SUBAGENT_CAPABILITY } from '../../../../packages/contracts/subagent'
 import { RevisionExport } from '../revision-export'
@@ -162,7 +162,9 @@ export function AgentToolsEditor({
   const { locale } = useInterfaceLocale()
   const text = agentToolText[locale]
   const checkboxClasses = { label: 'agent-tool-label', description: 'agent-tool-description' }
-  const toolIds = [...AGENT_PI_TOOLS, ...AGENT_PROJECT_TOOLS]
+  const platform = window.piPa?.platform
+  const toolIds = [...AGENT_PI_TOOLS, ...CHAT_PROJECT_TOOLS.filter(id =>
+    id === 'bash' ? platform === 'darwin' : id !== 'powershell' || platform === 'win32')]
   function setFileTools(write: boolean) {
     const selected = [...AGENT_PI_TOOLS, ...(write ? ['edit', 'write'] : [])]
     const other = settings.piTools.filter(id => !AGENT_PI_TOOLS.some(tool => tool === id) && id !== 'edit' && id !== 'write')
@@ -195,7 +197,7 @@ export function AgentToolsEditor({
       <fieldset className="agent-tool-group">
         <legend>{text.pi} <span>· {settings.piTools.length}</span></legend>
         {toolIds.map(id => {
-          const effect = id === 'powershell' ? text.runEffect : id === 'edit' || id === 'write' ? text.writeEffect : undefined
+          const effect = id === 'powershell' || id === 'bash' ? text.runEffect : id === 'edit' || id === 'write' ? text.writeEffect : undefined
           return (
             <Checkbox
               key={id}

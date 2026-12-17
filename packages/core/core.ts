@@ -13,7 +13,7 @@ import {exampleIds} from '../contracts/workflow-examples';
 import { lstat, mkdir, realpath } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { basename, isAbsolute, join, relative, sep, win32 } from 'node:path';
-import { configurationNeedsChoice, AGENT_PI_TOOLS, AGENT_PROJECT_TOOLS, ASK_HUMAN_CAPABILITY, BROWSER_INPUT_CAPABILITY, BROWSER_NAVIGATION_CAPABILITY, BROWSER_TOOL_CAPABILITY, PI_THINKING_LEVELS, type AgentSettings, type Conversation, type ConversationMode, type ConversationForkResult, type CoreRequest, type CoreValue, type DesktopEvent, type DesktopRequest, type DesktopValue, type PiActivity, type PiModel, type ProfileBackupRequest, type ProfileSnapshot, type Turn } from '../contracts';
+import { configurationNeedsChoice, AGENT_PI_TOOLS, AGENT_PROJECT_TOOLS, CHAT_PROJECT_TOOLS, ASK_HUMAN_CAPABILITY, BROWSER_INPUT_CAPABILITY, BROWSER_NAVIGATION_CAPABILITY, BROWSER_TOOL_CAPABILITY, PI_THINKING_LEVELS, type AgentSettings, type Conversation, type ConversationMode, type ConversationForkResult, type CoreRequest, type CoreValue, type DesktopEvent, type DesktopRequest, type DesktopValue, type PiActivity, type PiModel, type ProfileBackupRequest, type ProfileSnapshot, type Turn } from '../contracts';
 import type { BrowserInputOutcome, BrowserInputRequest, BrowserInputScope } from '../contracts/browser';
 import type { ArtifactExportBytesRequest, ArtifactExportContent } from '../contracts/artifacts';
 import type { RecoveryInbox } from '../contracts/recovery-inbox';
@@ -742,13 +742,16 @@ export class Core {
     if (thinking !== 'default' && !PI_THINKING_LEVELS.some(level => level === thinking)) {
       throw new RequestError('Неподдерживаемый уровень мышления Pi.');
     }
-    const supportedTools = [...AGENT_PI_TOOLS, ...AGENT_PROJECT_TOOLS, BROWSER_TOOL_CAPABILITY, BROWSER_INPUT_CAPABILITY,
+    const supportedTools = [...AGENT_PI_TOOLS, ...CHAT_PROJECT_TOOLS, BROWSER_TOOL_CAPABILITY, BROWSER_INPUT_CAPABILITY,
       ASK_HUMAN_CAPABILITY, SUBAGENT_CAPABILITY, 'workflow_design', 'agent_design'];
     if (piTools.some(tool => tool !== BROWSER_NAVIGATION_CAPABILITY && !supportedTools.some(supported => supported === tool))) {
       throw new RequestError('Доступные инструменты перечислены в рабочем каталоге агента.');
     }
     if (piTools.includes(BROWSER_INPUT_CAPABILITY) && !piTools.includes(BROWSER_TOOL_CAPABILITY)) {
       throw new RequestError('Управляемый ввод требует разрешения на просмотр вкладки.');
+    }
+    if (piTools.includes('bash') && process.platform !== 'darwin') {
+      throw new RequestError('Инструмент Bash доступен только на macOS.');
     }
     if (piTools.includes('powershell') && process.platform !== 'win32') {
       throw new RequestError('Инструмент PowerShell доступен только на Windows.');

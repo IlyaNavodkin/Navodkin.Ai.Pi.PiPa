@@ -1,6 +1,6 @@
 import {productTools} from '../../contracts/product-tools.js';
 import { createHash } from "node:crypto";
-import { AGENT_PI_TOOLS, AGENT_PROJECT_TOOLS, type PiActivity } from "../../contracts/index.js";
+import { AGENT_PI_TOOLS, CHAT_PROJECT_TOOLS, type PiActivity } from "../../contracts/index.js";
 import {safeInputUsage,safeDuration,type ThinkingStage} from '../../contracts/activity-display.js';
 import { MAX_THINKING_BLOCK, MAX_THINKING_TURN, type ThinkingDisplay } from '../../contracts/chat-feed.js';
 import type { BrowserInputOutcome } from "../../contracts/browser.js";
@@ -16,7 +16,7 @@ const displayedTools = new Set<string>([
   // Recognize historical activity in conversations recorded before ADR-070.
   'workflow_catalog','workflow_propose','agent_propose',
   ...AGENT_PI_TOOLS,
-  ...AGENT_PROJECT_TOOLS,
+  ...CHAT_PROJECT_TOOLS,
   ...Object.values(browserToolNames),
   ...browserOutcomes,
   browserTabToolName,
@@ -116,7 +116,7 @@ export class ChatActivity {
     const raw=record.toolCallId,name=record.toolName;
     if(typeof name!=='string')return;
     // A project mutation must have a terminal outcome even when the display budget is exhausted.
-    const mutation=(AGENT_PROJECT_TOOLS as readonly string[]).includes(name);
+    const mutation=(CHAT_PROJECT_TOOLS as readonly string[]).includes(name);
     if(typeof raw!=='string'||!raw.length||raw.length>MAX_TOOL_ID_LENGTH){
       if(mutation && record.type==='tool_execution_start')this.emit({kind:'tool',id:`tool-${++this.toolCount}`,
         name,status:'unknown',failure:'not_confirmed',occurredAt:Date.now()});
@@ -135,7 +135,7 @@ export class ChatActivity {
     if(!pending||pending.sourceName!==name||typeof record.isError!=='boolean')return;
     this.pendingTools.delete(raw);
     const browserOutcome=readInputOutcome(name,record.result);
-    const unknown=(AGENT_PROJECT_TOOLS as readonly string[]).includes(name)&&hasUnknownOutcome(record.result)||browserOutcome==='unknown';
+    const unknown=(CHAT_PROJECT_TOOLS as readonly string[]).includes(name)&&hasUnknownOutcome(record.result)||browserOutcome==='unknown';
     const outputSummary=auditToolOutput(name,record.result);
     const durationMs=safeDuration(Math.round(performance.now()-pending.started));
     this.emit({kind:'tool',...pending.publicTool,...(outputSummary?{outputSummary}:{}),occurredAt:Date.now(),

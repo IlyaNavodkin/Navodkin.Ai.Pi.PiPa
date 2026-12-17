@@ -1,4 +1,4 @@
-import { AGENT_PROJECT_TOOLS } from "../../contracts/index.js";
+import { CHAT_PROJECT_TOOLS } from "../../contracts/index.js";
 import { browserEnvironment } from "./browser-channel.js";
 import { mcpEnvironment } from "./mcp-channel.js";
 import { subagentEnvironment } from "./subagent-channel.js";
@@ -11,5 +11,5 @@ export const privateToolEnvironment: ReadonlySet<string> = new Set([
 ]);
 
 export function selectedProjectTools(capabilities: readonly string[]) {
-  return AGENT_PROJECT_TOOLS.filter(tool => capabilities.includes(tool));
+  return CHAT_PROJECT_TOOLS.filter(tool => capabilities.includes(tool));
 }

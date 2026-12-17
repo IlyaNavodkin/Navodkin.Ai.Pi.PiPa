@@ -1,5 +1,5 @@
 import {productTools} from '../../contracts/product-tools.js';
-import { AGENT_PI_TOOLS, AGENT_PROJECT_TOOLS, ASK_HUMAN_CAPABILITY, SUBAGENT_CAPABILITY, type ConversationMode } from "../../contracts/index.js";
+import { AGENT_PI_TOOLS, CHAT_PROJECT_TOOLS, ASK_HUMAN_CAPABILITY, SUBAGENT_CAPABILITY, type ConversationMode } from "../../contracts/index.js";
 import { browserInputToolNames, browserNavigationToolNames, browserTabToolName, browserToolNames, browserFilesListName, browserFileToolNames } from "./browser-channel.js";
 
 import { errors,isErrorCode,type ErrorCode } from '../../contracts/insights.js';
@@ -10,7 +10,7 @@ const ENCLOSURE_BYTES = Buffer.byteLength("<pi_pa>\n\n</pi_pa>", "utf8");
 const READ = AGENT_PI_TOOLS;
 const BROWSER_VIEW = [...Object.values(browserToolNames), browserTabToolName, browserFilesListName];
 const BROWSER_CONTROL = [...Object.values(browserNavigationToolNames), ...Object.values(browserInputToolNames), ...Object.values(browserFileToolNames)];
-const KNOWN_TOOLS = new Set<string>([...READ, ...AGENT_PROJECT_TOOLS, ASK_HUMAN_CAPABILITY, SUBAGENT_CAPABILITY, ...BROWSER_VIEW, ...BROWSER_CONTROL, ...productTools]);
+const KNOWN_TOOLS = new Set<string>([...READ, ...CHAT_PROJECT_TOOLS, ASK_HUMAN_CAPABILITY, SUBAGENT_CAPABILITY, ...BROWSER_VIEW, ...BROWSER_CONTROL, ...productTools]);
 const MCP_ALIAS = /^mcp_[0-9a-f]{32}$/;
 export interface WorkspaceContext {
   mode: ConversationMode;
@@ -56,6 +56,7 @@ export function buildPiPaContext({ mode, scope, tools,diagnostics }: WorkspaceCo
   const changes = (["edit", "write"] as const).filter(tool => grant.has(tool));
   if (files.length) descriptions.push(`project file inspection (${files.join(", ")})`);
   if (changes.length) descriptions.push(`project file changes (${changes.join(", ")})`);
+  if (grant.has("bash")) descriptions.push("macOS Bash (runs with the user's permissions)");
   if (grant.has("powershell")) descriptions.push("project PowerShell");
   if (BROWSER_VIEW.some(tool => grant.has(tool))) descriptions.push("shared browser observation");
   if (BROWSER_CONTROL.some(tool => grant.has(tool))) descriptions.push("shared browser controls");

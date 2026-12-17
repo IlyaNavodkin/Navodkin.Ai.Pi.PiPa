@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import type { ExtensionToolContext } from "@earendil-works/pi-coding-agent" with { "resolution-mode": "import" };
-import { createProjectPowerShell } from "../../packages/pi-adapter/src/project-powershell.js";
+import { createProjectShell } from "../../packages/pi-adapter/src/project-shell.js";
 import { isRecord } from "../../packages/pi-adapter/src/session.js";
 
 const windowsOnly = { skip: process.platform !== "win32" };
@@ -15,7 +15,7 @@ test("Pi PowerShell uses the selected project, drops private variables, and repo
   t.after(() => rm(project, { recursive: true, force: true }));
   process.env.PI_PA_TEST_MUTATION_TOKEN = "private";
   t.after(() => { delete process.env.PI_PA_TEST_MUTATION_TOKEN; });
-  const tool = await createProjectPowerShell(project, forbiddenEnv);
+  const tool = await createProjectShell(project, "powershell", forbiddenEnv);
   const context = { cwd: tmpdir() } as ExtensionToolContext;
   const run = (command: string) => tool.execute("shell", { command }, undefined, undefined, context);
   const result = await run("$PWD.Path; if (Test-Path Env:PI_PA_TEST_MUTATION_TOKEN) { exit 11 }");
@@ -36,7 +36,7 @@ test("Pi PowerShell uses the selected project, drops private variables, and repo
 
 test("PowerShell timeout is unknown and a cancelled dispatch is rejected", windowsOnly, async () => {
   const project = await realpath(tmpdir());
-  const tool = await createProjectPowerShell(project, forbiddenEnv);
+  const tool = await createProjectShell(project, "powershell", forbiddenEnv);
   const context = { cwd: project } as ExtensionToolContext;
   const cancelled = await tool.execute("cancelled", { command: "exit 0" }, AbortSignal.abort(), undefined, context);
   assert.equal(cancelled.isError, true);

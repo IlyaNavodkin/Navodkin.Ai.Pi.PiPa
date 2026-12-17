@@ -234,7 +234,7 @@ test('A workflow step keeps the pinned read tool while ordinary chat receives de
   const { core } = app;
   try {
     const project = await core.handle({ type: 'project.create', root: directory }) as Project;
-    const tools = ['read', SUBAGENT_CAPABILITY];
+    const tools = ['read', ...(process.platform === 'darwin' ? ['bash'] : []), SUBAGENT_CAPABILITY];
     const chat = await createChat(core, project, { ...settings, piTools: tools });
     assert.ok(chat.agentRevisionId);
     const ordinary = await app.send(chat.id, 'Ordinary chat with the same revision');

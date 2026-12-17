@@ -9,7 +9,7 @@ import {inSettings,useWorkspaceHistory} from './workspace-history'
 import {useProjectList} from './use-project-list'
 import type {ChatImage} from '../../../packages/contracts/chat-image'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
-import { AGENT_PROJECT_TOOLS, BROWSER_INPUT_CAPABILITY, BROWSER_TOOL_CAPABILITY } from '../../../packages/contracts'
+import { CHAT_PROJECT_TOOLS, BROWSER_INPUT_CAPABILITY, BROWSER_TOOL_CAPABILITY } from '../../../packages/contracts'
 import type { BrowserAnnotation } from '../../../packages/contracts/browser'
 import { MAX_ATTACHED_FILES } from '../../../packages/contracts/files'
 import type { AgentDefinition, AgentSettings, Conversation, ConversationForkResult, ConversationMode, DesktopValue, PiModel, Project, Snapshot, Turn } from '../../../packages/contracts'
@@ -196,7 +196,7 @@ export function App() {
       if (event.type !== 'turn') return
       const { turn } = event
       const tool = turn.activity?.tools.at(-1)
-      if (!tool || tool.status === 'running' || !(AGENT_PROJECT_TOOLS as readonly string[]).includes(tool.name)) return
+      if (!tool || tool.status === 'running' || !(CHAT_PROJECT_TOOLS as readonly string[]).includes(tool.name)) return
       const stamp = tool.occurredAt ?? turn.historySeq
       if (stamp) setFileChanges(changes => changes[turn.conversationId] === stamp ? changes : { ...changes, [turn.conversationId]: stamp })
     })

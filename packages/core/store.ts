@@ -2,7 +2,7 @@ import type {AgentApproval} from '../contracts/workflow-proposal';
 import { WorkflowProposals } from './workflow-proposals';
 import {validMarkImage,type MarkImage} from '../contracts/browser-picker';
 import {CHAT_PAGE_SIZE,type ChatHistoryPage,type ChatHistoryRequest,type ChatHistoryHits} from '../contracts/chat-history-page';
-import {safeToolInput,safeToolOutput,safeInputUsage,safeEpoch,safeDuration,safeToolFailure} from '../contracts/activity-display';
+import {safeToolInput,safeToolOutput,safeInputUsage,safeEpoch,safeDuration,safeToolFailure,safePiExecutionStatus,type PiExecutionStatus} from '../contracts/activity-display';
 import {BrowserCaptures,migrateBrowserCaptures,type IncomingBrowserCapture} from './browser-captures';
 import {workflowExample, type ExampleId, type ExampleLocale, type InstalledExample} from '../contracts/workflow-examples';
 import {appendFeed,migrateChatFeed} from './chat-feed';
@@ -111,8 +111,11 @@ function deserializeTurn(row: TurnRow): Turn {
   const queue = queueJson ? JSON.parse(queueJson) as {position:number;paused:number;next:number} : undefined;
   const parsedAnnotations = JSON.parse(annotations) as BrowserAnnotation[];
   const parsedActivity = JSON.parse(activity) as Turn['activity'] | null;
-  const safeActivity=parsedActivity?(({thinking,...remaining})=>({...remaining,
-    ...(thinking||remaining.thinkingObserved?{thinkingObserved:true as const}:{})}))(parsedActivity):undefined;
+  const safeActivity=parsedActivity?(({thinking,execution,...remaining})=>{
+    const active=turn.status==='running'||turn.status==='cancelling';
+    const observed=active?safePiExecutionStatus(execution):undefined;
+    return {...remaining,...(thinking||remaining.thinkingObserved?{thinkingObserved:true as const}:{}),...(observed?{execution:observed}:{})};
+  })(parsedActivity):undefined;
   const feedEntries=(JSON.parse(feed??'[]') as {seq:number;data:FeedData}[]).map(({seq,data})=>({seq,...data} as FeedEntry));
   const parsedFiles = JSON.parse(fileAttachments) as ProjectFileAttachment[];
   return {
@@ -1287,6 +1290,17 @@ export class Store {
 
   usageReport(request:UsageRequest){return usageReport(this.db,request);}
 
+  recordExecution(id:string,status:PiExecutionStatus):TurnEvent|undefined{
+    return this.transaction(()=>{
+      const turn=this.turn(id),observed=safePiExecutionStatus(status);
+      if(!observed||(turn.status!=='running'&&turn.status!=='cancelling'))return;
+      const current=turn.activity??{tools:[]};
+      if(JSON.stringify(current.execution)===JSON.stringify(observed))return;
+      this.db.prepare('UPDATE turns SET activity=? WHERE id=?').run(JSON.stringify({...current,execution:observed}),id);
+      return this.event(id,'turn.activity',{kind:'execution'});
+    });
+  }
+
   recordActivity(id: string, activity: PiActivity): TurnEvent | undefined {
     return this.transaction(() => {
       const turn = this.turn(id);
@@ -1463,6 +1477,8 @@ export class Store {
       this.db.prepare(`UPDATE turns SET status = ?, error = ?,
         mode = CASE WHEN ? = 'queued' AND input_mode IS NULL THEN NULL ELSE mode END WHERE id = ?`).run(status, error, status, id);
     }
+    if(status!=='running'&&status!=='cancelling')this.db.prepare(`UPDATE turns SET activity=json_remove(activity,'$.execution')
+      WHERE id=? AND json_type(activity,'$.execution') IS NOT NULL`).run(id);
     if(status==='running'||status==='succeeded'||status==='failed'||status==='cancelled'||status==='interrupted') {
       const row=this.db.prepare('SELECT conversation_id FROM turns WHERE id=?').get(id);
       if(typeof row?.conversation_id==='string')this.shelf.touchChat(row.conversation_id);

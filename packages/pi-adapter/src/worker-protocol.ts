@@ -1,6 +1,7 @@
 import type { RewindFileEvidence } from '../../contracts/chat-rewind.js';
 import type { ChatImage } from "../../contracts/chat-image.js";
 import type { PiActivity } from "../../contracts/index.js";
+import type {PiExecutionPhase,PiRetryStatus} from '../../contracts/activity-display.js';
 import type { ProjectInspectionOptions } from "./ask-project-inspection.js";
 
 // Протокол управления worker'ом: JSONL по stdio, один объект на строку.
@@ -69,6 +70,7 @@ export type WorkerConfigureOutcome = "applied" | "rejected" | "partial";
 
 export type WorkerEvent =
   | { type: "assistant_start" }
+  | { type: "execution"; progress:WorkerProgress }
   | { type: "text"; delta: string }
   | { type: "input_state"; ready: boolean }
   | { type: "input_outcome"; id: string; outcome: "delivered" | "not_delivered" | "unknown" }
@@ -78,6 +80,13 @@ export type WorkerEvent =
   | { type: "ui_closed"; requestId: string; status: WorkerUiStatus }
   | { type: "activity"; activity: PiActivity }
   | { type: "settled"; aborted: boolean };
+
+export interface WorkerProgress {
+  id:string;
+  revision:number;
+  phase:PiExecutionPhase;
+  retry?:PiRetryStatus;
+}
 
 export type WorkerResponse =
   | { type: "response"; id: string; ok: true; data?: unknown }
@@ -92,6 +101,7 @@ export interface WorkerState {
   thinkingLevel?: string;
   isStreaming: boolean;
   isCompacting: boolean;
+  execution?:WorkerProgress;
   sessionId: string;
   sessionFile?: string;
   pendingMessageCount: number;

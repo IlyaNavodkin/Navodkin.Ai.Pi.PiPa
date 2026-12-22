@@ -37,6 +37,17 @@ export interface ToolOutputSummary {
 export type ToolFailure='failed'|'stopped'|'not_confirmed'
 export type ThinkingStage='start'|'end';
 export interface LastInputUsage {modelId:string;tokens:number}
+export const piExecutionPhases=['preparing','model','thinking','writing','tool','compacting','retrying','waiting_user','finishing'] as const
+export type PiExecutionPhase=typeof piExecutionPhases[number]
+export interface PiRetryStatus {attempt:number;maxAttempts:number;delayMs:number}
+export interface PiExecutionStatus {
+  phase:PiExecutionPhase;
+  phaseStartedAt:number;
+  lastProgressAt:number;
+  retry?:PiRetryStatus;
+  slow?:true;
+  checking?:true;
+}
 
 const count=(n:unknown,max:number):n is number=>typeof n==='number'&&Number.isSafeInteger(n)&&n>=0&&n<=max;
 const record=(x:unknown):x is Record<string,unknown>=>x!==null&&typeof x==='object'&&!Array.isArray(x);
@@ -44,6 +55,20 @@ const typed=<const T extends readonly string[]>(list:T,value:unknown):T[number]|
   typeof value==='string'?list.find(member=>member===value):undefined;
 export function safeEpoch(value:unknown):number|undefined{
   return count(value,8_640_000_000_000_000)&&value>=1_500_000_000_000?value:undefined
+}
+export function safePiExecutionPhase(value:unknown):PiExecutionPhase|undefined{return typed(piExecutionPhases,value)}
+export function safePiRetry(value:unknown):PiRetryStatus|undefined{
+  if(record(value)&&count(value.attempt,1000)&&value.attempt>0&&count(value.maxAttempts,1000)&&
+    value.maxAttempts>=value.attempt&&count(value.delayMs,Number.MAX_SAFE_INTEGER))
+    return {attempt:value.attempt,maxAttempts:value.maxAttempts,delayMs:value.delayMs}
+}
+export function safePiExecutionStatus(value:unknown):PiExecutionStatus|undefined{
+  if(!record(value))return
+  const phase=safePiExecutionPhase(value.phase),phaseStartedAt=safeEpoch(value.phaseStartedAt),lastProgressAt=safeEpoch(value.lastProgressAt)
+  if(!phase||!phaseStartedAt||!lastProgressAt)return
+  const retry=safePiRetry(value.retry)
+  return {phase,phaseStartedAt,lastProgressAt,...(retry?{retry}:{}),...(value.slow===true?{slow:true}:{}),
+    ...(value.checking===true?{checking:true}:{})}
 }
 export function safeDuration(value:unknown):number|undefined{
   return count(value,3_600_000)?value:undefined

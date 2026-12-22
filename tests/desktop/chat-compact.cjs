@@ -45,7 +45,8 @@ async function verifyHistory(page) {
   const operations = history(page).locator('.turn[data-operation="compact"]');
   await operations.getByText('Контекст сжат', { exact: true }).waitFor();
   await operations.getByText('Сжимать нечего', { exact: true }).waitFor();
-  assert.equal(await operations.count(), 2);
+  await operations.getByText('Остановлено', { exact: true }).waitFor();
+  assert.equal(await operations.count(), 3);
   assert.equal(await operations.locator('.message-user, .message-agent').count(), 0);
 }
 
@@ -98,9 +99,16 @@ async function main() {
     assert.equal(await history(page).locator('[data-operation="compact"]').count(), 0);
     assert.equal(fixture.count, 2);
 
+    const stopping = await openConfirmation(page);
+    await stopping.getByRole('button', { name: 'Сжать контекст сейчас', exact: true }).click();
+    await fixture.waitFor(3);
+    await page.locator('.pp-activity-strip').getByText('Pi сжимает контекст…',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'Остановить',exact:true}).click();
+    await history(page).locator('[data-operation="compact"][data-status="cancelled"]').getByText('Остановлено',{exact:true}).waitFor();
+
     const confirmation = await openConfirmation(page);
     await confirmation.getByRole('button', { name: 'Сжать контекст сейчас', exact: true }).click();
-    const summary = await fixture.waitFor(3);
+    const summary = await fixture.waitFor(4);
     assert.ok(summary.context.some(({ text }) => text.includes(oldMarker)));
     summary.reply(summaryText);
     await history(page).locator('[data-operation="compact"][data-status="succeeded"]').getByText('Контекст сжат', { exact: true }).waitFor();
@@ -108,17 +116,17 @@ async function main() {
     const redundant = await openConfirmation(page);
     await redundant.getByRole('button', { name: 'Сжать контекст сейчас', exact: true }).click();
     await verifyHistory(page);
-    assert.equal(fixture.count, 3, 'A repeated compact on the existing boundary must not ask the model again.');
+    assert.equal(fixture.count, 4, 'A repeated compact on the existing boundary must not ask the model again.');
 
     await closeApp(app);
     app = undefined;
     const reopened = await launch();
     await reopened.getByRole('button', { name: oldText.slice(0,59).trimEnd()+'…', exact: true }).click();
     await verifyHistory(reopened);
-    assert.equal(fixture.count, 3);
-    await prompt(reopened, fixture, 4, nextText, 'PIPA_COMPACT_NEXT_REPLY', verifyProjectedContext);
     assert.equal(fixture.count, 4);
-    console.log('Electron confirmed and recorded compaction, preserved history on restart, and sent Pi’s compacted context on the next prompt.');
+    await prompt(reopened, fixture, 5, nextText, 'PIPA_COMPACT_NEXT_REPLY', verifyProjectedContext);
+    assert.equal(fixture.count, 5);
+    console.log('Electron stopped a manual compaction, confirmed and recorded the next compaction, preserved history on restart, and sent Pi’s compacted context on the next prompt.');
   } finally {
     try { await closeApp(app); }
     finally {

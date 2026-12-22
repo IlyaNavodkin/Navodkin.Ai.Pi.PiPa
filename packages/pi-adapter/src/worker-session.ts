@@ -5,20 +5,21 @@ import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { isHumanChoices, isHumanQuestionDecision, isHumanQuestionText, MAX_HUMAN_QUESTION_WAIT_MS,
   MAX_HUMAN_TOOL_CALL_ID_LENGTH } from "../../contracts/human-questions.js";
 import type { PiActivity } from "../../contracts/index.js";
+import type {PiExecutionPhase,PiExecutionStatus} from '../../contracts/activity-display.js';
 import type { PiHumanQuestion, PiHumanQuestionDecision, PiHumanQuestionOutcome } from "./human-questions.js";
-import { isRecord, PiWorkerRetirementError, type PiCompactResult, type PiInFlightKind, type PiInFlightResult, type PiSession, type PiTurnResult } from "./session.js";
+import { isRecord, PiWorkerRetirementError, PiWorkerUnresponsiveError, type PiCompactResult, type PiInFlightKind, type PiInFlightResult, type PiSession, type PiTurnResult } from "./session.js";
 import {
   MAX_WORKER_INPUT_LINE, WORKER_PROTOCOL_VERSION, type WorkerCapabilities, type WorkerCapabilitiesHandshake, type WorkerCommandBody,
   type WorkerConfigureResult, type WorkerConfiguration, type WorkerEvent, type WorkerModel, type WorkerOpenOptions,
   type WorkerResponse, type WorkerState, type WorkerTurnResult, type WorkerUiDisposition, type WorkerUiStatus,
 } from "./worker-protocol.js";
+import {DEFAULT_WORKER_WATCHDOG,readWorkerProgress,WorkerWatchdog,type WorkerWatchdogTiming} from './worker-watchdog.js';
 
 const REQUEST_TIMEOUT_MS = 30_000;
-const TURN_TIMEOUT_MS = 360_000;
 const MAX_LINE = 1024 * 1024;
 const UI_GRACE = 5_000;
 
-type Pending = { deferred: ReturnType<typeof Promise.withResolvers<WorkerResponse>>; timeout: ReturnType<typeof setTimeout> };
+type Pending = { deferred: ReturnType<typeof Promise.withResolvers<WorkerResponse>>; timeout?: ReturnType<typeof setTimeout> };
 type PendingInput = { id: string; done: ReturnType<typeof Promise.withResolvers<PiInFlightResult>> };
 type Human = {callId:string;question:string;choices?:string[];dialog?:{
   id:string;until:number;timer:ReturnType<typeof setTimeout>;decision?:PiHumanQuestionDecision["kind"];
@@ -35,6 +36,7 @@ export interface WorkerSessionOptions extends WorkerOpenOptions {
   execArgv?: string[];
   env?: NodeJS.ProcessEnv;
   signal?: AbortSignal;
+  watchdogTiming?:WorkerWatchdogTiming;
   onWorkflow?: (name:string,callId:string,args:unknown)=>unknown;
   onHumanQuestion?: (pending:PiHumanQuestion)=>void;
   onUiRequest?: (request: {
@@ -51,13 +53,15 @@ export class PiWorkerSession implements PiSession {
   private imagePrompt = false;
   private markImages = false;
   private active?: ActiveTurn;
+  private watchdog?:WorkerWatchdog;
   private closing?: Promise<void>;
   private failure?: Error;
   private onWorkflow?: WorkerSessionOptions["onWorkflow"];
   private onHumanQuestion?: WorkerSessionOptions["onHumanQuestion"];
   private onUiRequest?: WorkerSessionOptions["onUiRequest"];
 
-  private constructor(private readonly child: ChildProcessWithoutNullStreams, signal?:AbortSignal) {
+  private constructor(private readonly child: ChildProcessWithoutNullStreams, signal?:AbortSignal,
+    private readonly watchdogTiming=DEFAULT_WORKER_WATCHDOG) {
     const stop = ()=> {void this.close().catch(()=>{});};
     signal?.addEventListener("abort",stop,{once:true});
     child.stderr.resume();
@@ -69,12 +73,12 @@ export class PiWorkerSession implements PiSession {
     const exited=()=>{signal?.removeEventListener("abort",stop);this.exited.resolve();this.fail("worker process closed");};
     child.once("exit",exited); child.once("close",exited);
   }
-  private static launch({workerPath,execArgv,env,signal,cwd,agentDir}: Pick<WorkerSessionOptions,'workerPath'|'execArgv'|'env'|'signal'|'cwd'|'agentDir'>) {
+  private static launch({workerPath,execArgv,env,signal,cwd,agentDir,watchdogTiming}: Pick<WorkerSessionOptions,'workerPath'|'execArgv'|'env'|'signal'|'cwd'|'agentDir'|'watchdogTiming'>) {
     signal?.throwIfAborted();
     const child=spawn(process.execPath,[...(execArgv??[]),workerPath],{
       cwd,env:{...(env??process.env),PI_CODING_AGENT_DIR:agentDir},stdio:["pipe","pipe","pipe"],windowsHide:true,
     });
-    return new PiWorkerSession(child,signal);
+    return new PiWorkerSession(child,signal,watchdogTiming);
   }
 
   static async openCatalog(options: Pick<WorkerSessionOptions,'workerPath'|'execArgv'|'env'|'signal'|'cwd'|'agentDir'>) {
@@ -91,7 +95,7 @@ export class PiWorkerSession implements PiSession {
   }
 
   static async open(options: WorkerSessionOptions): Promise<WorkerOpened> {
-    const {workerPath,execArgv,env,signal,onUiRequest,onHumanQuestion,onWorkflow,...open}=options;
+    const {workerPath,execArgv,env,signal,onUiRequest,onHumanQuestion,onWorkflow,watchdogTiming,...open}=options;
     const session=this.launch(options);
     session.onWorkflow=onWorkflow;session.onUiRequest=onUiRequest;session.onHumanQuestion=onHumanQuestion;
     try {
@@ -128,11 +132,16 @@ export class PiWorkerSession implements PiSession {
       const pending=this.pending.get(event.id);if(!pending)return;
       this.pending.delete(event.id);clearTimeout(pending.timeout);pending.deferred.resolve(event);return;
     }
+    if(event.type==='execution'){
+      const progress=readWorkerProgress(event.progress);
+      if(progress)this.watchdog?.observe(progress);
+      return;
+    }
     const active=this.active;if(!active)return;
     switch(event.type){
       case "assistant_start": active.onAssistantStart?.();return;
-      case "text": if(typeof event.delta!=="string")throw Error();active.onText(event.delta);return;
-      case "activity": active.onActivity?.(event.activity);return;
+      case "text": if(typeof event.delta!=="string")throw Error();this.watchdog?.noteProgress();active.onText(event.delta);return;
+      case "activity": this.watchdog?.noteProgress();active.onActivity?.(event.activity);return;
       case "input_state": active.ready=event.ready===true;return;
       case "input_outcome":
         if(active.input?.id===event.id&&["delivered","not_delivered","unknown"].includes(event.outcome))active.input.done.resolve(event.outcome);return;
@@ -198,17 +207,21 @@ export class PiWorkerSession implements PiSession {
     const dialog=active.human?.dialog;active.human=undefined;
     if(dialog){clearTimeout(dialog.timer);dialog.done.resolve(outcome);}
   }
-  private fail(reason:string):void {
-    if(this.failure)return;this.failure=Error(reason);
+  private fail(reason:string|Error):void {
+    if(this.failure)return;this.failure=typeof reason==='string'?Error(reason):reason;
+    this.watchdog?.stop();
     for(const pending of this.pending.values()){clearTimeout(pending.timeout);pending.deferred.reject(this.failure);}
     this.pending.clear();
     if(this.active){this.finishHuman(this.active,"unknown");this.active.input?.done.resolve("unknown");}
   }
-  private command(body:WorkerCommandBody,timeoutMs=REQUEST_TIMEOUT_MS):{id:string;response:Promise<WorkerResponse>} {
+  private command(body:WorkerCommandBody,timeoutMs:number|null=REQUEST_TIMEOUT_MS,probe=false):{id:string;response:Promise<WorkerResponse>} {
     const id=`w-${++this.requestId}`;
     if(this.failure)return{id,response:Promise.reject(this.failure)};
     const deferred=Promise.withResolvers<WorkerResponse>();
-    const timeout=setTimeout(()=>{this.fail("SDK-worker did not answer in time.");},timeoutMs);
+    const timeout=timeoutMs===null?undefined:setTimeout(()=>{
+      if(probe){if(this.pending.delete(id))deferred.reject(Error('SDK-worker health check timed out.'));}
+      else this.fail("SDK-worker did not answer in time.");
+    },timeoutMs);
     this.pending.set(id,{deferred,timeout});
     try{this.child.stdin.write(JSON.stringify({...body,id})+"\n");}
     catch{this.fail("SDK-worker write failed");}
@@ -219,19 +232,42 @@ export class PiWorkerSession implements PiSession {
     if(reply.ok!==true)throw Error("SDK-worker rejected the operation.");
     return reply.data as T;
   }
+  private watch(id:string,phase:PiExecutionPhase,onExecution?: (status:PiExecutionStatus)=>void){
+    const watchdog=new WorkerWatchdog(id,phase,this.watchdogTiming,async()=>{
+      const reply=await this.command({type:'get_state'},this.watchdogTiming.timeoutMs,true).response;
+      if(!reply.ok||!isRecord(reply.data)||typeof reply.data.sessionId!=='string')throw Error('Invalid health check.');
+      const progress=readWorkerProgress(reply.data.execution);
+      if(progress?.id===id)return progress;
+      if(reply.data.execution!==undefined||!(reply.data.isStreaming===true||reply.data.isCompacting===true))
+        throw Error('SDK-worker did not report the active operation.');
+      return undefined;
+    },()=>this.fail(new PiWorkerUnresponsiveError()),status=>{
+      try{onExecution?.(status);}catch{this.fail('SDK-worker execution status could not be recorded.');}
+    });
+    this.watchdog=watchdog;
+    if(this.failure)watchdog.stop();
+    return watchdog;
+  }
+  private finishWatch(watchdog:WorkerWatchdog|undefined){
+    watchdog?.stop();
+    if(this.watchdog===watchdog)this.watchdog=undefined;
+  }
   async prompt(message:string,onText:ActiveTurn["onText"],onActivity?:ActiveTurn["onActivity"],turnId?:string,
     diagnostics?:readonly import("../../contracts/insights.js").ErrorCode[],image?:ChatImage,markImages?:readonly ChatImage[],
-    onAssistantStart?:()=>void):Promise<PiTurnResult>{
-    if(this.active||this.closing)throw Error("SDK-worker has no idle session.");
+    onAssistantStart?:()=>void,onExecution?:(status:PiExecutionStatus)=>void):Promise<PiTurnResult>{
+    if(this.active||this.watchdog||this.closing)throw Error("SDK-worker has no idle session.");
     if(this.failure)throw this.failure;
     const active:ActiveTurn={onText,onActivity,onAssistantStart,ready:false,aborting:false};this.active=active;
+    let watchdog:WorkerWatchdog|undefined;
     try{
       const body={type:"prompt" as const,message,...(turnId?{turnId}:{}),...(diagnostics?{diagnostics}:{}),
         ...(image?{image}:{}),...(markImages?.length?{markImages}:{})};
       if((image || body.markImages) && (!this.imagePrompt || (body.markImages && !this.markImages) ||
         Buffer.byteLength(JSON.stringify(body))>(body.markImages?MAX_WORKER_INPUT_LINE:MAX_LINE)-64))
         return {status:"failed",error:"Изображение не отправлено. Проверьте версию Pi Pa и размер сообщения."};
-      const r=await this.command(body,TURN_TIMEOUT_MS).response;
+      const command=this.command(body,null);
+      watchdog=this.watch(command.id,'preparing',onExecution);
+      const r=await command.response;
       if(r.ok!==true)return{status:"failed",error:"SDK-worker rejected the prompt before execution."};
       const value=r.data as WorkerTurnResult;
       switch(value?.status){
@@ -240,7 +276,7 @@ export class PiWorkerSession implements PiSession {
         case "failed":return{status:"failed",error:promptFailureMessage(value.error)};
         default:throw Error("SDK-worker did not establish the turn outcome.");
       }
-    }finally{this.finishHuman(active,"unknown");active.input?.done.resolve("unknown");this.active=undefined;}
+    }finally{this.finishWatch(watchdog);this.finishHuman(active,"unknown");active.input?.done.resolve("unknown");this.active=undefined;}
   }
   canSendInFlight():boolean{
     const a=this.active;return !!(a&&a.ready&&!a.input&&!a.aborting&&!this.failure&&!this.closing);
@@ -260,6 +296,7 @@ export class PiWorkerSession implements PiSession {
   }
   async abort():Promise<void>{
     if(this.active){this.active.aborting=true;this.active.ready=false;}
+    this.watchdog?.stop();
     await this.data({type:"abort"});
   }
   getState():Promise<Record<string,unknown>>{return this.data({type:"get_state"});}
@@ -278,16 +315,24 @@ export class PiWorkerSession implements PiSession {
   }
   async steer(message:string):Promise<string>{return(await this.data<{disposition:string}>({type:"steer",message})).disposition;}
   async followUp(message:string):Promise<string>{return(await this.data<{disposition:string}>({type:"follow_up",message})).disposition;}
-  async compact():Promise<PiCompactResult>{
+  async compact(onExecution?:(status:PiExecutionStatus)=>void):Promise<PiCompactResult>{
+    if(this.active||this.watchdog||this.closing)return 'failed';
+    if(this.failure)return 'unknown';
+    let watchdog:WorkerWatchdog|undefined;
     try{
-      const {status}=await this.data<{status:PiCompactResult}>({type:"compact"},120_000);
+      const command=this.command({type:'compact'},null);
+      watchdog=this.watch(command.id,'compacting',onExecution);
+      const reply=await command.response;
+      if(!reply.ok)return 'unknown';
+      const status=(reply.data as {status:PiCompactResult})?.status;
       return["succeeded","not_needed","cancelled","failed","unknown"].includes(status)?status:"unknown";
-    }catch{return"unknown";}
+    }catch(error){if(error instanceof PiWorkerUnresponsiveError)throw error;return"unknown";}finally{this.finishWatch(watchdog);}
   }
   // Compatibility with the SDK protocol's original test stand.
   compactTurn():Promise<PiCompactResult>{return this.compact();}
   close():Promise<void>{
     return this.closing??=(async()=>{
+      this.watchdog?.stop();
       try{await this.command({type:"close"},3000).response;}catch{}
       this.child.stdin.end();
       const kill=setTimeout(()=>this.child.kill(),3500);

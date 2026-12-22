@@ -7,21 +7,23 @@ import { setImmediate } from 'node:timers/promises';
 import { test } from 'node:test';
 import type { Conversation, Project, Snapshot, Turn } from '../../packages/contracts';
 import type { BrowserInputRequest } from '../../packages/contracts/browser';
+import type {PiExecutionStatus} from '../../packages/contracts/activity-display';
 import { Core } from '../../packages/core/core';
-import type { PiCompactResult, PiInFlightResult, PiSession, PiTurnResult } from '../../packages/pi-adapter/src';
+import {PiWorkerUnresponsiveError,type PiCompactResult,type PiInFlightResult,type PiSession,type PiTurnResult} from '../../packages/pi-adapter/src';
 
 const next = () => Promise.withResolvers<PiTurnResult>();
 
 function fixture() {
   const profile = mkdtempSync(join(tmpdir(), 'pi-pa-core-'));
-  const prompts: Array<{ message: string; delta: (text: string) => void; result: ReturnType<typeof next> }> = [];
+  const prompts: Array<{ message: string; delta: (text: string) => void; result: ReturnType<typeof next>; execution?: (status:PiExecutionStatus)=>void }> = [];
   const supplemental: Array<{ mode: 'steer' | 'follow_up'; message: string; result: ReturnType<typeof Promise.withResolvers<PiInFlightResult>> }> = [];
   const compactions: ReturnType<typeof Promise.withResolvers<PiCompactResult>>[] = [];
+  const compactionStatuses: ((status:PiExecutionStatus)=>void|undefined)[]=[];
   let opened = 0;
   const pi: PiSession = {
-    prompt(message, delta) {
+    prompt(message, delta, _activity, _turnId, _diagnostics, _image, _marks, _start, execution) {
       const result = next();
-      prompts.push({ message, delta, result });
+      prompts.push({ message, delta, result, execution });
       return result.promise;
     },
     async abort() {
@@ -33,9 +35,10 @@ function fixture() {
       supplemental.push({ mode, message, result });
       return result.promise;
     },
-    compact() {
+    compact(execution) {
       const result = Promise.withResolvers<PiCompactResult>();
       compactions.push(result);
+      compactionStatuses.push(status=>execution?.(status));
       return result.promise;
     },
     async close() {
@@ -45,7 +48,7 @@ function fixture() {
     },
   };
   const open = () => new Core(profile, async () => { opened++; return pi; }, () => undefined);
-  return { profile, prompts, supplemental, compactions, open, opened: () => opened, dispose: () => rmSync(profile, { recursive: true, force: true }) };
+  return { profile, prompts, supplemental, compactions, compactionStatuses, open, opened: () => opened, dispose: () => rmSync(profile, { recursive: true, force: true }) };
 }
 
 async function createChat(core: Core, root: string): Promise<Conversation> {
@@ -67,6 +70,11 @@ test('persists output, deduplicates sends and dispatches the next queued message
     assert.equal(second.status, 'queued');
     await setImmediate();
     assert.deepEqual(fixtureState.prompts.map(prompt => prompt.message), ['one']);
+    const now=Date.now();
+    const execution:PiExecutionStatus={phase:'model',phaseStartedAt:now,lastProgressAt:now,slow:true};
+    assert.ok(fixtureState.prompts[0].execution);
+    fixtureState.prompts[0].execution(execution);
+    assert.deepEqual(((await core.handle({type:'snapshot',conversationId:id})) as Snapshot).turns[0].activity?.execution,execution);
     fixtureState.prompts[0].delta('first ');
     fixtureState.prompts[0].delta('answer');
     fixtureState.prompts[0].result.resolve({ status: 'succeeded' });
@@ -75,6 +83,7 @@ test('persists output, deduplicates sends and dispatches the next queued message
     const snapshot = await core.handle({ type: 'snapshot', conversationId: id }) as Snapshot;
     assert.equal(snapshot.turns[0].text, 'first answer');
     assert.equal(snapshot.turns[0].status, 'succeeded');
+    assert.equal(snapshot.turns[0].activity?.execution,undefined);
   } finally {
     await core.close();
     fixtureState.dispose();
@@ -109,6 +118,27 @@ test('restores partial output after restart and never repeats an uncertain reque
     await core.close();
     fixtureState.dispose();
   }
+});
+
+test('a failed worker health check preserves partial output and blocks blind queue replay',async()=>{
+  const f=fixture(),core=f.open();
+  try{
+    const {id}=await createChat(core,f.profile);
+    const command={type:'turn.send',conversationId:id,requestId:'health',message:'one'} as const;
+    const first=await core.handle(command) as Turn;
+    const queued=await core.handle({...command,requestId:'pending',message:'two'}) as Turn;
+    await setImmediate();
+    f.prompts[0].delta('partial before lost worker');
+    f.prompts[0].result.reject(new PiWorkerUnresponsiveError());
+    await setImmediate();await setImmediate();
+    const state=await core.handle({type:'snapshot',conversationId:id}) as Snapshot;
+    const interrupted=state.turns.find(turn=>turn.id===first.id)!;
+    assert.equal(interrupted.status,'interrupted');
+    assert.match(interrupted.error??'',/Pi перестал отвечать/);
+    assert.equal(interrupted.text,'partial before lost worker');
+    assert.equal(state.turns.find(turn=>turn.id===queued.id)?.status,'queued');
+    assert.equal(f.prompts.length,1);
+  }finally{await core.close();f.dispose();}
 });
 
 test('waits for Pi to confirm cancellation', async () => {
@@ -282,6 +312,11 @@ test('compaction runs one explicit idle operation and checkpoints its result bef
     assert.equal(operation.operation, 'compact');
     assert.equal((await core.handle(command) as Turn).id, operation.id);
     assert.equal(f.compactions.length, 1);
+    const now=Date.now();
+    const execution:PiExecutionStatus={phase:'compacting',phaseStartedAt:now,lastProgressAt:now,slow:true};
+    f.compactionStatuses[0](execution);
+    const running=await core.handle({type:'snapshot',conversationId:id}) as Snapshot;
+    assert.deepEqual(running.turns.find(turn=>turn.id===operation.id)?.activity?.execution,execution);
     await assert.rejects(core.handle({ ...command, requestId: 'second-compact' }), /активного/i);
     await core.handle({ ...send, requestId: 'queued', message: 'two' });
     assert.deepEqual(f.prompts.map(item => item.message), ['one']);
@@ -321,4 +356,18 @@ test('a lost compaction result remains interrupted after restart and blocks auto
     await core.close();
     f.dispose();
   }
+});
+
+test('manual context compaction can be stopped through the ordinary abort path',async()=>{
+  const f=fixture(),core=f.open();
+  try{
+    const {id}=await createChat(core,f.profile);
+    await core.handle({type:'turn.send',conversationId:id,requestId:'seed',message:'seed'});
+    await setImmediate();f.prompts[0].result.resolve({status:'succeeded'});await setImmediate();
+    const operation=await core.handle({type:'conversation.compact',conversationId:id,requestId:'compact'}) as Turn;
+    assert.equal((await core.handle({type:'turn.abort',conversationId:id,turnId:operation.id}) as Turn).status,'cancelling');
+    f.compactions[0].resolve('cancelled');await setImmediate();
+    const state=await core.handle({type:'snapshot',conversationId:id}) as Snapshot;
+    assert.equal(state.turns.find(turn=>turn.id===operation.id)?.status,'cancelled');
+  }finally{await core.close();f.dispose();}
 });

@@ -15,6 +15,7 @@ let options,allowed=[],active=[],model=models[0],thinking='off',running,ui=0,tra
 const finished=new Set();
 const state=()=>({model:{provider:model.provider,id:model.id,name:model.name},thinkingLevel:thinking,isStreaming:!!running,isCompacting:false,
   sessionId:`fixture-${process.pid}`,sessionFile:transcript,pendingMessageCount:0,tools:active,
+  ...(running?.progress?{execution:running.progress}:{}),
   ...(options?.inspection && options.instructions!=='fixture-undemonstrated-inspection'?{projectInspection:'bounded'}:{})});
 const output=(delta)=>write({type:'text',delta});
 const audit=(op,fields={})=>appendFileSync(join(process.cwd(),'fixture-transport.jsonl'),JSON.stringify({op,pid:process.pid,...fields})+'\n');
@@ -61,7 +62,9 @@ io.on('line',(line)=>{
     case 'fork':{
       const file=join(c.targetDir,'fixture-fork.jsonl');copyFileSync(c.sourceFile,file);audit('fork');return success(c.id,{file});
     }
-    case 'get_state':return setTimeout(()=>success(c.id,state()),10);
+    case 'get_state':
+      if(running?.missOnce){running.missOnce=false;return;}
+      return setTimeout(()=>success(c.id,state()),10);
     case 'get_available_models':return success(c.id,{models});
     case 'verify_capabilities':{
       const missingTools=c.projectTools.filter(x=>!allowed.includes(x));
@@ -71,6 +74,19 @@ io.on('line',(line)=>{
     case 'configure':return configuration(c);
     case 'prompt':{
       audit('prompt',{content:c.message,tools:active,model:model.id});running={id:c.id};
+      if(c.message==='responsive-stall'){
+        running.missOnce=true;running.progress={id:c.id,revision:1,phase:'model'};
+        write({type:'execution',progress:running.progress});
+        return setTimeout(()=>{
+          if(running?.id!==c.id)return;
+          running.progress={id:c.id,revision:2,phase:'writing'};write({type:'execution',progress:running.progress});
+          output('recovered');settle('succeeded');
+        },950);
+      }
+      if(c.message==='freeze-worker'){
+        output('partial before freeze');
+        return setImmediate(()=>{Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,10_000);});
+      }
       if(c.message==='close-transport'){
         output('fixture delta before exit');process.stdout.write('',()=>process.exit(0));return;
       }
@@ -84,6 +100,7 @@ io.on('line',(line)=>{
       if(c.message.startsWith('operator-')){
         write({type:'ui_request',requestId:'ui-999',method:'input',payload:{title:'Unbound form'},expectsResponse:true});
         const question='Which local fixture?';running.ui=`ui-${++ui}`;running.call='fixture-operator-call';running.scenario=c.message;
+        running.progress={id:c.id,revision:1,phase:'waiting_user'};write({type:'execution',progress:running.progress});
         write({type:'human_tool',phase:'start',callId:running.call,question});
         const form={type:'ui_request',requestId:running.ui,method:'input',payload:{title:question},expectsResponse:true};
         write(form);write(form);

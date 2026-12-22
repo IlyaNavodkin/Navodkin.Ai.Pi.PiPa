@@ -6,6 +6,7 @@ import { WorkflowSteer } from './workflows/workflow-steer'
 import { Mascot, ReplyAuthor } from './ui/mascot'
 import {RemovedImage,MemoryWarning} from './memory-warning'
 import {mountExecutionOverview,turnEvidence} from './ui/execution-overview'
+import {executionCaption,ExecutionDetails} from './ui/execution-status'
 import {captureText} from '../../../packages/contracts/capture-status'
 import './ui/observation.css'
 import {configPhase,groupNeighbors,timeline} from './ui/chat-state'
@@ -171,7 +172,7 @@ export function Chat(props: ChatProps) {
   const configPaused = configurationNeedsChoice(props.conversation?.configState)
   const rewindRecovery=props.conversation?.rewindRecovery
   const interrupted = Boolean(rewindRecovery) || runtimeBlocked || props.turns.some((turn) => turn.status === 'interrupted')
-  const running = currentTurn?.status === 'running' && !currentTurn.operation && props.connected && !interrupted && !managed
+  const running = currentTurn?.status === 'running' && props.connected && !interrupted && !managed
   const questions = useHumanQuestions(Boolean(props.connected && conversationId && currentTurn?.status === 'running' && !currentTurn.operation), conversationId)
   const waitingForAnswer = questions.questions?.find(question => question.conversationId === conversationId && question.turnId === currentTurn?.id && question.status === 'pending')
   const pendingSupplement = props.turns.some((turn) => turn.inputMode && (
@@ -188,9 +189,13 @@ export function Chat(props: ChatProps) {
   const phase=configPhase(props.conversation)
   const runningTools=currentTurn?.activity?.tools.filter(tool=>tool.status==='running')??[]
   const act=runningTools.at(-1)
-  const runningCaption=act?.name==='browser_headless'?(locale==='ru'?'Pi проверяет страницу в фоне…':'Pi is inspecting a background page…'):
+  const toolCaption=act?.name==='browser_headless'?(locale==='ru'?'Pi проверяет страницу в фоне…':'Pi is inspecting a background page…'):
     act?(locale==='ru'?'Выполняется: ':'Running: ')+act.name+(runningTools.length>1?' +'+(runningTools.length-1):''):
-    currentTurn?.feed?.at(-1)?.kind==='text'?(locale==='ru'?'Пишет ответ…':'Writing…'):(locale==='ru'?'Подготавливает ответ…':'Preparing a reply…')
+    (locale==='ru'?'Выполняет инструмент…':'Running a tool…')
+  const execution=props.connected&&!interrupted&&currentTurn?.status==='running'?currentTurn.activity?.execution:undefined
+  const runningCaption=execution?executionCaption(execution,toolCaption,locale==='ru'):
+    currentTurn?.operation==='compact'?labels.compact.status.running:act?toolCaption:
+      currentTurn?.feed?.at(-1)?.kind==='text'?(locale==='ru'?'Пишет ответ…':'Writing…'):(locale==='ru'?'Подготавливает ответ…':'Preparing a reply…')
   const pickedModel=props.conversation?.appliedConfig?.model??props.conversation?.config?.model??latestUsage?.lastInput?.modelId??props.settings?.inherited?.model
   const model=props.settings?.models.find(value=>value.id===pickedModel)
   const textOnly=hasImages&&phase==='confirmed'&&model?.vision===false
@@ -396,11 +401,13 @@ export function Chat(props: ChatProps) {
           <span className={currentTurn ? 'status status-active' : 'status'} role="status">
             {!props.connected ? labels.coreUnavailable
               : interrupted ? labels.status.interrupted
-              : configPaused ? labels.settings.queuePaused : waitingForAnswer?(locale==='ru'?'Ждёт ответа':'Waiting for you'):currentTurn ? labels.status[currentTurn.status] : labels.ready}
+              : configPaused ? labels.settings.queuePaused : waitingForAnswer?(locale==='ru'?'Ждёт ответа':'Waiting for you'):
+                currentTurn ? managed&&currentTurn.status==='running'?runningCaption:labels.status[currentTurn.status] : labels.ready}
           </span>
         </div>}
       </header>
       <div>
+        {managed&&execution&&<div className="pp-activity-strip"><ExecutionDetails status={execution} locale={locale}/></div>}
         {changingMode&&<p className="chat-policy-caption" role="status">{labels.mode.saving}</p>}
         {conversationId&&props.connected&&props.onMemory&&<MemoryWarning key={conversationId} open={props.onMemory}
           occupancy={occupancy} turn={currentTurn?.id} captures={currentTurn?.feed?.filter(item=>item.kind==='capture').length}/>}
@@ -513,8 +520,10 @@ export function Chat(props: ChatProps) {
             disabled={!props.connected||props.aborting||props.submitting||rewindBusy}
             remove={id=>props.onAbort(id,true)} removeLabel={composer.dequeue}/>}
           <div className="composer-box pipa-composer-box">
-            {!waitingForAnswer&&(running||props.submitting)&&<div className="pp-activity-strip" role="status">
-              <span className="pipa-composer-activity">{props.submitting?(locale==='ru'?'Отправка…':'Sending…'):running?runningCaption:labels.status.queued}</span>
+            {!waitingForAnswer&&(running||props.connected&&currentTurn?.status==='cancelling'||props.submitting)&&<div className="pp-activity-strip">
+              <span className="pipa-composer-activity" role="status">{props.submitting?(locale==='ru'?'Отправка…':'Sending…'):
+                currentTurn?.status==='cancelling'?labels.status.cancelling:runningCaption}</span>
+              {execution&&<ExecutionDetails status={execution} locale={locale}/>}
             </div>}
             {phase==='blocked'&&<p className="pp-ack" data-ack={phase} role="alert">
               <Icon name="controls" size={13}/>
@@ -633,7 +642,7 @@ export function Chat(props: ChatProps) {
                     <button type="button" onClick={()=>setCompactOpen(false)}>{labels.compact.cancel}</button>
                   </div>}
               </ToolbarPopover>
-              {currentTurn&&!currentTurn.operation&&currentTurn.status!=='queued'?<>
+              {currentTurn&&currentTurn.status!=='queued'?<>
                 {props.draft.trim()&&<button type="submit" className="pipa-compose-send" disabled={!canSend}
                   aria-label={composer.modes.queue} title={composer.modes.queue}>
                   <Icon name="queue" size={17}/></button>}
@@ -689,7 +698,7 @@ function ChatTurn({ turn,virtualKey, activeAvatar, settings, feed, showPrompt, u
         <>
           {showPrompt&&<article className="message chat-operation">
             <div className="chat-turn-heading"><h2>{labels.compact.title}</h2>{modeBadge}</div>
-            <p className="message-details">{labels.compact.status[turn.status]}</p>
+            <p className="message-details">{turn.status==='cancelled'&&!turn.error?labels.status.cancelled:labels.compact.status[turn.status]}</p>
             {turn.error&&turn.status!=='cancelled'&&<p className="message-details error-text" role="alert">{turn.error}</p>}
           </article>}
         </>

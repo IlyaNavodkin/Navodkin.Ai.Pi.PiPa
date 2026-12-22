@@ -196,6 +196,7 @@ export interface Turn {
     usage?: { input: number; output: number; cacheRead: number; cacheWrite: number; reasoning?:number; lastInput?:LastInputUsage };
     thinking?: string;
     thinkingObserved?: true;
+    execution?: import('./activity-display').PiExecutionStatus;
   };
 }
 

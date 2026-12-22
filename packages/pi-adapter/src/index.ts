@@ -19,7 +19,7 @@ import { encodeWorkspaceContext, WORKSPACE_CONTEXT_ENV, type WorkspaceContext } 
 import type { ProjectInspectionOptions } from "./ask-project-inspection.js";
 import { isRecord, type PiSessionConfiguration } from "./session.js";
 
-export { PiWorkerRetirementError } from "./session.js";
+export { PiWorkerRetirementError, PiWorkerUnresponsiveError } from "./session.js";
 export type { PiCompactResult, PiInFlightKind, PiInFlightResult, PiSession, PiSessionConfiguration, PiTurnResult } from "./session.js";
 export type { PiHumanQuestion, PiHumanQuestionDecision, PiHumanQuestionOutcome } from "./human-questions.js";
 

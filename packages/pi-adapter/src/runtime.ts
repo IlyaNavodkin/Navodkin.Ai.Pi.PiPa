@@ -85,13 +85,13 @@ export function createPiRuntime({ workerPath = join(__dirname, "../../pi-worker/
     // Stable facade. A bad or lost live confirmation invalidates it even if the worker wrongly accepts another prompt.
     const live: PiSession = {
       get appliedConfiguration(){return applied;},
-      async prompt(message,onText,onActivity,turnId,diagnostics,image,markImages,onAssistantStart){
+      async prompt(message,onText,onActivity,turnId,diagnostics,image,markImages,onAssistantStart,onExecution){
         requireUsable();
-        return session.prompt(message,onText,onActivity,turnId,diagnostics,image,markImages,onAssistantStart);
+        return session.prompt(message,onText,onActivity,turnId,diagnostics,image,markImages,onAssistantStart,onExecution);
       },
       canSendInFlight:()=>usable&&session.canSendInFlight(),
       sendInFlight:(kind,message)=>usable?session.sendInFlight(kind,message):Promise.resolve("rejected"),
-      async compact(){ requireUsable(); return session.compact(); },
+      async compact(onExecution){ requireUsable(); return session.compact(onExecution); },
       abort:session.abort.bind(session), close:session.close.bind(session),
       async configureLive(revision, desired) {
         requireUsable();

@@ -18,6 +18,8 @@
 .pp-activity-strip,.pp-ack {font-size:.78rem;color:var(--muted);margin:2px 4px 4px}
 .pp-ack,.pp-activity-strip .pipa-composer-activity {display:flex;align-items:center;gap:6px;overflow-wrap:anywhere}
 .pp-activity-strip .pipa-composer-activity::before {display:inline-block;content:'';border-radius:50%;background:var(--pipa-unread);width:6px;height:6px}
+.pp-execution-time {font-variant-numeric:tabular-nums;}
+.pp-execution-warning {flex-basis:100%;color:var(--pipa-waiting);overflow-wrap:anywhere;}
 .pipa-feed-detail[open] summary span svg {transform:none}
 .pipa-feed-detail summary span svg {vertical-align:middle;margin-inline-end:4px;color:var(--muted)}
 .pipa-answer-stream .message-body {line-height:1.63}

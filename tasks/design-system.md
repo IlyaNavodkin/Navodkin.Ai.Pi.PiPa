@@ -23,6 +23,7 @@
 | `ui/session-title.tsx` · SessionTitle | Получает текущий чат, список чатов проекта и статусы. Меню Mantine вызывает `onSelect(projectId, id)`, сохраняет фокус при закрытии. Доступно с клавиатуры | `test:chat-workspace`, `test:chat-groups` |
 | `ui/mascot.tsx` · Mascot, ReplyAuthor, графика в `ui/bliss` | Пустой чат и заголовки ответов. Имя определяет лицо, существующие `avatar` и `avatarTone` задают силуэт и палитру. У текущего хода видны ожидание, работа и ответ. Старые сообщения статичны. Скрытие окна и снижение движения приостанавливают анимацию | `test:chat-workspace`, `test:agent-switch` |
 | `chat.tsx` · FileAttachments | Черновик и история показывают сохранённый текст. Действие «Открыть файл проекта» передаёт путь в существующую панель. При изменении файла на диске текст вложения не меняется. На узком экране Escape закрывает панель | `test:file-attachment`, `test:chat-workspace` |
+| `ui/execution-status.tsx` · ExecutionDetails, executionCaption | Строка активности обычного и управляемого чата использует `PiExecutionStatus` от Core. Показывает этап, длительность, задержку повтора и предупреждения связи/прогресса. Таймер доступен без повторного озвучивания каждой секунды, длинные значения переносятся | `test:composer-r7`, `node tests/desktop/chat-long-running.cjs` |
 
 ## Основа и бренд
 

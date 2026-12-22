@@ -22,10 +22,11 @@ import type { ProjectWorktree, ProjectWorktreeCreate, ProjectWorktreePreview, Pr
 import type { WorkflowCheckPreview } from '../contracts/workflow-run';
 import { isSkillIdList, isSkillName } from '../contracts/skills';
 import { isSubagentTaskArgs, SUBAGENT_CAPABILITY, type SubagentInvocation, type SubagentRun } from '../contracts/subagent';
-import { clonePiTranscript, PiConfigurationError, PiWorkerRetirementError, type PiHumanQuestion, type PiInFlightResult, type PiSession, type PiSessionOptions } from '../pi-adapter/src';
+import { clonePiTranscript, PiConfigurationError, PiWorkerRetirementError, PiWorkerUnresponsiveError, type PiHumanQuestion, type PiInFlightResult, type PiSession, type PiSessionOptions } from '../pi-adapter/src';
 import type { McpBrokerOutcome } from '../pi-adapter/src/mcp-channel';
 import { SUBAGENT_TOOL_DESCRIPTION, SUBAGENT_TOOL_ID } from '../pi-adapter/src/subagent-channel';
 import type { BrowserBridge } from './browser-bridge';
+import type {PiExecutionStatus} from '../contracts/activity-display';
 import type { ForkIntent } from './chat-forks';
 import { agentForMode,genericWorkspaceAgent } from './chat-policy';
 import { ActiveHumanQuestions } from './human-questions';
@@ -1213,7 +1214,7 @@ export class Core {
   private abort(conversationId: string, turnId: string, onlyQueued = false): Turn {
     const turn = this.store.turn(turnId);
     if (turn.conversationId !== conversationId) throw new RequestError('Сообщение не найдено в этом чате.');
-    if (turn.inputMode || turn.operation || (onlyQueued && turn.status !== 'queued')) return turn;
+    if (turn.inputMode || (onlyQueued && turn.status !== 'queued')) return turn;
     const active = this.active.get(conversationId);
     if (active?.turn.id === turnId && !active.settled && turn.status === 'running') {
       active.abortRequested = true;
@@ -1449,6 +1450,11 @@ export class Core {
       }
       if (event) this.publish(event);
     };
+    const recordExecution=(status:PiExecutionStatus)=>{
+      if(this.stopping||run.settled)return;
+      const event=this.store.recordExecution(id,status);
+      if(event)this.publish(event);
+    };
     try {
       const lane = this.store.workflowRuns.parallelWorktreeForTurn(id);
       if (lane) {
@@ -1520,7 +1526,7 @@ export class Core {
         if (!session.compact) throw new RequestError('Эта версия Pi не поддерживает ручное сжатие контекста.');
         this.store.intent(id);
         run.dispatched = true;
-        const outcome = await session.compact();
+        const outcome = await session.compact(recordExecution);
         run.settled = true;
         if (this.stopping) return;
         switch (outcome) {
@@ -1552,7 +1558,7 @@ export class Core {
       const result = await session.prompt(promptText(run.turn), delta => {
         if (!this.stopping && delta) this.publish(this.store.append(id, delta));
       }, record, !managedWorkflow && !this.store.subagents.isManagedChild(conversationId) ? id : undefined, undefined, image,crops?.length?crops:undefined,
-        managedWorkflow ? () => { if (!this.stopping) this.store.beginWorkflowAnswer(id); } : undefined);
+        managedWorkflow ? () => { if (!this.stopping) this.store.beginWorkflowAnswer(id); } : undefined,recordExecution);
       run.settled = true;
       await run.supplement;
       if (run.retireSession) await this.discardSession(conversationId);
@@ -1593,7 +1599,8 @@ export class Core {
         this.store.setConversationRuntimeFence(conversationId, null);
       }
       if(!run.abortRequested)this.logTurn(run.dispatched?(managedWorkflow?'WF-402':'PI-102'):configRecoveryVersion!==undefined?'PI-103':'PI-101',conversationId);
-      if (run.dispatched) this.publish(this.store.state(id, 'interrupted', UNKNOWN_OUTCOME));
+      if (run.dispatched) this.publish(this.store.state(id, 'interrupted', error instanceof PiWorkerUnresponsiveError
+        ?'Pi перестал отвечать на проверки связи. Исход выполнения неизвестен.':UNKNOWN_OUTCOME));
       else if (run.abortRequested) this.publish(this.store.state(id, 'cancelled'));
       else {
         const errorText = recovery?.runtimeBlocked || error instanceof PiWorkerRetirementError ? 'Остановка SDK-worker не подтверждена. Откройте новый чат.' :
@@ -1789,8 +1796,8 @@ export class Core {
         ...(compact ? { compact } : {}),
         ...(configureLive ? { configureLive } : {}),
         // Refresh at dispatch even when the SDK process is reused. A new empty array clears stale codes.
-        prompt: (message, onText, onActivity, turnId, _diagnostics, image,crops,onAssistantStart) => session.prompt(message, onText, onActivity, turnId,
-          options.diagnostics ? this.logs.recent(project.id) : undefined, image,crops,onAssistantStart),
+        prompt: (message, onText, onActivity, turnId, _diagnostics, image,crops,onAssistantStart,onExecution) => session.prompt(message, onText, onActivity, turnId,
+          options.diagnostics ? this.logs.recent(project.id) : undefined, image,crops,onAssistantStart,onExecution),
         canSendInFlight: () => session.canSendInFlight?.() ?? false,
         sendInFlight: (kind, message) => session.sendInFlight?.(kind, message) ?? Promise.resolve('rejected'),
         abort: () => session.abort(),

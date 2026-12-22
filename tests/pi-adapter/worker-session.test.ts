@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import test, { type TestContext } from "node:test";
 import type { PiActivity } from "../../packages/contracts/index.js";
+import type {PiExecutionStatus} from '../../packages/contracts/activity-display.js';
 import { PiWorkerSession } from "../../packages/pi-adapter/src/worker-session.js";
 
 const provider = "worker-fixture";
@@ -141,7 +142,9 @@ test("worker drives one full turn with a tool call and reports activity", { skip
 
   const deltas: string[] = [];
   const activities: PiActivity[] = [];
-  const running = session.prompt("read note.txt", (delta) => deltas.push(delta), (activity) => activities.push(activity));
+  const statuses:PiExecutionStatus[]=[];
+  const running = session.prompt("read note.txt", (delta) => deltas.push(delta), (activity) => activities.push(activity),
+    undefined,undefined,undefined,undefined,undefined,status=>statuses.push(status));
 
   const first = await waitForCall(fixtureData.calls, 1);
   assert.deepEqual(first.users, ["read note.txt"]);
@@ -160,6 +163,7 @@ test("worker drives one full turn with a tool call and reports activity", { skip
   assert.equal(toolActivity.length, 2);
   assert.deepEqual(toolActivity.map((entry) => entry.kind === "tool" && entry.status), ["running", "succeeded"]);
   assert.ok(activities.some((entry) => entry.kind === "usage"), "usage не пришёл");
+  for(const phase of ['model','tool','writing','finishing'])assert.ok(statuses.some(status=>status.phase===phase),`Missing phase ${phase}`);
 
   const after = await session.getState();
   assert.equal(typeof after.sessionFile, "string");

@@ -44,9 +44,22 @@ async function snapshot(page,name){
     await input.fill('Fixture input');
     await composer.getByRole('button',{name:'Отправить',exact:true}).click();
     const call=await fixture.waitFor(1);
-    await composer.getByText('Подготавливает ответ…',{exact:true}).waitFor();
+    await composer.getByText('Ожидает модель…',{exact:true}).waitFor();
     await composer.locator('.pipa-compose-stop').waitFor();
+    await composer.getByRole('timer').waitFor();
     await snapshot(page,'02-streaming.png');
+    for(const scheme of ['dark','light']){
+      await require('./shell-actions.cjs').theme(page,scheme);
+      const strip=composer.locator('.pp-activity-strip');
+      assert.ok(await strip.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(535,690));
+      await page.locator('.workspace[data-compact=true]').waitFor();
+      assert.ok(await strip.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      await composer.getByRole('timer').waitFor();
+      await snapshot(page,'02-streaming-'+scheme+'-narrow.png');
+      await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setContentSize(1920,1080));
+      await page.locator('.workspace:not([data-compact=true])').waitFor();
+    }
     call.reply('Stable output\n\n```bash\nprintf test-fixture\n```');
     const copy=page.getByRole('button',{name:'Копировать',exact:true});
     await copy.waitFor();

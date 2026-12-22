@@ -8,6 +8,7 @@ import { createInterface } from "node:readline";
 import { open, realpath, stat } from "node:fs/promises";
 import { isAbsolute, join, relative } from "node:path";
 import { ASK_HUMAN_CAPABILITY, PI_THINKING_LEVELS } from "../../contracts/index.js";
+import {safePiRetry,type PiExecutionPhase,type PiRetryStatus} from '../../contracts/activity-display.js';
 import { isAskTool } from "../../contracts/chat-policy.js";
 import { MAX_AGENT_SKILLS } from "../../contracts/skills.js";
 import { createAskToolDefinitions } from "../../pi-adapter/src/ask-project-inspection.js";
@@ -19,9 +20,9 @@ import { ConfigurationGate } from "./configuration.js";
 import {
   MAX_WORKER_INPUT_LINE, WORKER_PROTOCOL_VERSION, type WorkerCapabilities, type WorkerCapabilitiesHandshake, type WorkerCommand,
   type WorkerConfiguration, type WorkerEvent, type WorkerModel, type WorkerOpenOptions, type WorkerResponse,
-  type WorkerState, type WorkerTurnResult, type WorkerUiDisposition, type WorkerUiStatus,
+  type WorkerState, type WorkerProgress,type WorkerTurnResult, type WorkerUiDisposition, type WorkerUiStatus,
 } from "../../pi-adapter/src/worker-protocol.js";
-import type { AgentSession, ExtensionUIContext } from "@earendil-works/pi-coding-agent" with { "resolution-mode": "import" };
+import type { AgentSession, AgentSessionEvent, ExtensionUIContext } from "@earendil-works/pi-coding-agent" with { "resolution-mode": "import" };
 
 type Session = AgentSession;
 const boundedSessions = new WeakSet<Session>();
@@ -179,7 +180,7 @@ async function openSession(options:WorkerOpenOptions):Promise<Session>{
   // supplies the trusted extension list and pinned skills; only data-only user runtime preferences carry across.
   const prefs=SettingsManager.create(options.cwd,options.agentDir,{projectTrusted:false}).getGlobalSettings();
   const preferenceKeys=["defaultProvider","defaultModel","defaultThinkingLevel","modelThinkingLevels","enabledModels",
-    "steeringMode","followUpMode","compaction","retry","thinkingBudgets","transport","images"] as const;
+    "steeringMode","followUpMode","compaction","retry","thinkingBudgets","transport","images","httpIdleTimeoutMs","websocketConnectTimeoutMs"] as const;
   const settingsManager=SettingsManager.inMemory(Object.fromEntries(preferenceKeys.filter(key=>Object.hasOwn(prefs,key))
     .map(key=>[key,Reflect.get(prefs,key)])),{projectTrusted:false});
   // The SDK tool context exposes the active model but not the session's image preference.
@@ -265,6 +266,43 @@ async function main():Promise<void>{
   let failureCode:string|undefined;
   let coverage:FileTurnCoverage|undefined;
   let configurationRevision=-1;
+  let execution:WorkerProgress|undefined;
+  const liveTools=new Map<string,boolean>();
+  function beginExecution(id:string,phase:PiExecutionPhase){
+    liveTools.clear();execution={id,phase,revision:1};send({type:'execution',progress:execution});
+  }
+  function progress(phase?:PiExecutionPhase,retry?:PiRetryStatus){
+    if(!execution)return;
+    const nextPhase=phase??execution.phase,nextRetry=phase===undefined?execution.retry:retry;
+    const changed=nextPhase!==execution.phase||JSON.stringify(nextRetry)!==JSON.stringify(execution.retry);
+    execution={id:execution.id,revision:execution.revision+1,phase:nextPhase,...(nextRetry?{retry:nextRetry}:{})};
+    if(changed)send({type:'execution',progress:execution});
+  }
+  function toolPhase():PiExecutionPhase{return [...liveTools.values()].some(Boolean)?'waiting_user':liveTools.size?'tool':'model';}
+  function observeExecution(event:AgentSessionEvent){
+    if(!execution)return;
+    switch(event.type){
+      case 'agent_start':case 'turn_start':progress('model');break;
+      case 'message_start':if(event.message.role==='assistant')progress('model');else progress();break;
+      case 'message_update':{
+        const type=event.assistantMessageEvent?.type;
+        if(type==='thinking_start'||type==='thinking_delta')progress('thinking');
+        else if(type==='text_start'||type==='text_delta')progress('writing');
+        else progress();
+        break;
+      }
+      case 'tool_execution_start':liveTools.set(event.toolCallId,event.toolName===ASK_HUMAN_CAPABILITY);progress(toolPhase());break;
+      case 'tool_execution_update':progress();break;
+      case 'tool_execution_end':liveTools.delete(event.toolCallId);progress(toolPhase());break;
+      case 'compaction_start':progress('compacting');break;
+      case 'compaction_end':progress(compacting||primaryEnded&&!event.willRetry?'finishing':'preparing');break;
+      case 'auto_retry_start':progress('retrying',safePiRetry(event));break;
+      case 'summarization_retry_scheduled':progress('compacting',safePiRetry(event));break;
+      case 'auto_retry_end':progress('model');break;
+      case 'agent_end':case 'agent_settled':progress('finishing');break;
+      case 'message_end':case 'entry_appended':progress();break;
+    }
+  }
   const gate=new ConfigurationGate();
   const capabilities:WorkerCapabilitiesHandshake={protocolVersion:WORKER_PROTOCOL_VERSION,imagePrompt:true,markImages:true,
     commands:["open_catalog","open","rebind","fork","rewind","prompt","steer","follow_up","abort","compact","configure","ui_response","workflow_response","get_state","verify_capabilities","get_available_models","close"],
@@ -276,6 +314,7 @@ async function main():Promise<void>{
   }
   function subscribe(current:Session){
     current.subscribe(event=>{
+      observeExecution(event);
       if(!active)return;
       if(event.type==="message_start" && event.message.role==="assistant")send({type:"assistant_start"});
       if(event.type==="message_update"){
@@ -334,6 +373,7 @@ async function main():Promise<void>{
   }
   const runTurn=async(current:Session,id:string,message:string,turnId:string|undefined,images:readonly ChatImage[])=>{
     active=true;didSettle=false;aborted=false;primaryEnded=false;aborting=false;lastStopReason=undefined;
+    beginExecution(id,'preparing');
     failureCode=undefined;
     activity=new ChatActivity(v=>send({type:"activity",activity:v}));
     let result:WorkerTurnResult;
@@ -362,13 +402,14 @@ async function main():Promise<void>{
         }
       } catch { /* Prompt outcome remains true, but an unconfirmed checkpoint must not be offered. */ }
     }
-    active=false;
+    active=false;execution=undefined;liveTools.clear();
     send({type:"settled",aborted:result.status==="aborted"});
     send({type:"response",id,ok:true,data:result});
   };
   function idle(){return !!session&&!active&&!compacting&&!session.isCompacting&&!session.isStreaming&&session.pendingMessageCount===0;}
   async function runCompact(current:Session,id:string){
     compacting=true;aborting=false;
+    beginExecution(id,'compacting');
     const file=current.sessionFile, before=current.sessionManager.getLeafId();
     let status="unknown";
     try{
@@ -385,7 +426,7 @@ async function main():Promise<void>{
       const uncertain=current.sessionManager.getLeafId()!==before;
       const noOp=error instanceof Error&&["Already compacted","Nothing to compact (session too small)"].includes(error.message);
       status=uncertain?"unknown":aborting?"cancelled":noOp?"not_needed":"failed";
-    }finally{compacting=false;}
+    }finally{compacting=false;execution=undefined;liveTools.clear();}
     send({type:"response",id,ok:true,data:{status}});
   }
   const input=createInterface({input:process.stdin,crlfDelay:Infinity});
@@ -521,7 +562,7 @@ async function main():Promise<void>{
             ...(Array.isArray(m.input)?{vision:m.input.includes("image")}:{})}));reply({models});break;
         }
         case "get_state":
-          if(!session)throw Error("Worker has no session.");reply(stateOf(session));break;
+          if(!session)throw Error("Worker has no session.");reply({...stateOf(session),...(execution?{execution}:{})});break;
         case "close":closing=true;reply();break;
         default:throw Error("Unsupported SDK-worker command.");
       }

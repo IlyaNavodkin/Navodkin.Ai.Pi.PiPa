@@ -6,10 +6,12 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { test, type TestContext } from 'node:test';
 import { PiWorkerSession, type WorkerSessionOptions } from '../../packages/pi-adapter/src/worker-session.js';
 import { promptFailure, promptFailureMessage } from '../../packages/pi-adapter/src/prompt-failure.js';
+import {PiWorkerUnresponsiveError} from '../../packages/pi-adapter/src/session.js';
+import type {PiExecutionStatus} from '../../packages/contracts/activity-display.js';
 
 test('provider failures have actionable categories without raw error content',()=>{
   for (const [raw,code] of [['401 invalid_api_key','authentication'],['403 Forbidden','permission'],
-    ['429 rate limit','rate_limit'],['429 insufficient_quota','quota'],['context_length_exceeded','context'],
+    ['429 rate limit','rate_limit'],['429 insufficient_quota','quota'],['context_length_exceeded','context'],['Request timed out','timeout'],
     ['ENOTFOUND','network'],['other','provider']]){
     const category=promptFailure(new Error(raw+' synthetic-secret'));
     assert.equal(category,code);
@@ -28,6 +30,44 @@ async function open(t: TestContext, customize: Partial<WorkerSessionOptions>={})
 }
 type PromptUI = Parameters<NonNullable<WorkerSessionOptions['onUiRequest']>>[0];
 async function until(predicate:()=>boolean) {const end=Date.now()+2500;while(!predicate()){assert.ok(Date.now()<end,'timed out waiting for fixture');await sleep(5);}}
+
+const quickWatchdog={intervalMs:150,timeoutMs:100,missedProbes:3,idleWarningMs:250};
+test('one missed probe and a quiet responsive worker only warn; fresh progress restores normal state', {timeout:12000}, async t=>{
+  const {session}=await open(t,{watchdogTiming:quickWatchdog});
+  const statuses:PiExecutionStatus[]=[],text:string[]=[];
+  const result=await session.prompt('responsive-stall',delta=>text.push(delta),undefined,undefined,undefined,undefined,undefined,undefined,
+    state=>statuses.push(state));
+  assert.deepEqual(result,{status:'succeeded'});
+  assert.deepEqual(text,['recovered']);
+  assert.ok(statuses.some(state=>state.checking),'the isolated probe timeout should be visible');
+  assert.ok(statuses.some(state=>state.slow&&!state.checking),'responsive worker with no progress should warn');
+  assert.equal(statuses.at(-1)?.phase,'writing');
+  assert.equal(statuses.at(-1)?.slow,undefined);
+  assert.equal(statuses.at(-1)?.checking,undefined);
+  assert.deepEqual(await session.prompt('next',()=>{}),{status:'succeeded'});
+});
+
+test('an actually blocked worker fails after consecutive health probes and retains partial output', {timeout:15000}, async t=>{
+  const {session}=await open(t,{watchdogTiming:quickWatchdog});
+  const text:string[]=[],statuses:PiExecutionStatus[]=[];
+  await assert.rejects(session.prompt('freeze-worker',delta=>text.push(delta),undefined,undefined,undefined,undefined,undefined,undefined,
+    state=>statuses.push(state)),PiWorkerUnresponsiveError);
+  assert.deepEqual(text,['partial before freeze']);
+  assert.ok(statuses.some(state=>state.checking));
+  await assert.rejects(session.prompt('no replay',()=>{}),PiWorkerUnresponsiveError);
+});
+
+test('waiting for an operator remains a healthy operation without a no-progress warning', {timeout:12000}, async t=>{
+  const questions:Parameters<NonNullable<WorkerSessionOptions['onHumanQuestion']>>[0][]=[],statuses:PiExecutionStatus[]=[];
+  const {session}=await open(t,{tools:['ask_human'],watchdogTiming:quickWatchdog,onHumanQuestion:question=>questions.push(question)});
+  const running=session.prompt('operator-answer',()=>{},undefined,undefined,undefined,undefined,undefined,undefined,state=>statuses.push(state));
+  void running.catch(()=>{});
+  await until(()=>questions.length===1&&statuses.some(state=>state.phase==='waiting_user'));
+  await sleep(600);
+  assert.ok(statuses.every(state=>!state.slow));
+  assert.equal(questions[0].respond({kind:'answer',text:'yes'}),true);
+  assert.deepEqual(await running,{status:'succeeded'});
+});
 
 test('real JSONL client correlates out-of-order replies and streams through one process across live model/config changes', {timeout:12000}, async t=>{
   const {session,state,cwd,capabilities}=await open(t);assert.equal(capabilities.protocolVersion,1);

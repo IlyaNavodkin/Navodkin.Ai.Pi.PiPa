@@ -94,6 +94,8 @@ export interface Conversation {
   configState?: ConversationConfigState;
   runtimeBlocked?: true;
   rewindRecovery?: {message:string;path?:string};
+  queueRecovery?: {turnIds:string[];worker:'stopped'|'pending'|'unverified'};
+  queueRecoveryVersion?:number;
 }
 
 export interface ConversationConfig { version: number; model: string; thinking: string }
@@ -220,7 +222,7 @@ export type DesktopEvent = TurnEvent | ChatRewindEvent | {
   seq: number;
   change: ConversationModeChange;
   conversation: Conversation;
-};
+} | {type:'conversation.queue_recovery';seq:number;conversation:Conversation};
 
 import { isInsightsRequest,type InsightsRequest,type UsageReport,type LogPage } from './insights';
 export type DesktopRequest =
@@ -264,6 +266,7 @@ export type DesktopRequest =
   | { type: 'workflow.step.steer'; runId: string; conversationId: string; requestId: string; targetTurnId: string; message: string }
   | ({ type: 'turn.send'; agentApproval?:AgentApproval; conversationId: string; requestId: string; message: string; annotations?: BrowserAnnotation[]; fileAttachments?: ProjectFileAttachment[]; image?: ChatImage } & TurnInput)
   | ({type:'chat.queue'; conversationId:string} & QueueAction)
+  | {type:'chat.recover';conversationId:string;requestId:string;version:number;turnIds:string[];confirmWorkerStopped?:true}
   | { type: 'turn.abort'; conversationId: string; turnId: string; onlyQueued?: true }
   | WorkflowRunRequest | WorkflowCommentRequest | RecoveryInboxRequest;
 
@@ -447,6 +450,12 @@ export function isDesktopRequest(value: unknown): value is DesktopRequest {
       if (!('turnId' in value && nonempty(value.turnId,128))) return false;
       return value.action==='send' || (value.action==='edit' && 'message' in value && nonempty(value.message,32_768)) ||
         (value.action==='move' && 'targetId' in value && nonempty(value.targetId,128));
+    case 'chat.recover':
+      return 'conversationId' in value&&nonempty(value.conversationId,128)&&'requestId' in value&&nonempty(value.requestId,128)&&
+        'version' in value&&typeof value.version==='number'&&Number.isSafeInteger(value.version)&&value.version>=0&&
+        'turnIds' in value&&Array.isArray(value.turnIds)&&value.turnIds.length<=1000&&value.turnIds.every(id=>nonempty(id,128))&&
+        new Set(value.turnIds).size===value.turnIds.length&&(!('confirmWorkerStopped' in value)||value.confirmWorkerStopped===true)&&
+        Object.keys(value).length===('confirmWorkerStopped' in value?6:5);
     case 'turn.abort':
       return 'conversationId' in value && nonempty(value.conversationId, 128) && 'turnId' in value && nonempty(value.turnId, 128) &&
         (!('onlyQueued' in value) || value.onlyQueued === undefined || value.onlyQueued === true);

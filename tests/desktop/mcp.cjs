@@ -119,15 +119,15 @@ async function createAgentChat(page, endpoint) {
   return { chat, grant, alias: `mcp_${grant.id.replaceAll('-', '')}` };
 }
 
-function historyTurn(page, input) {
+function historyTurn(page, input, status='succeeded') {
   const history = page.getByRole('list', { name: 'История чата', exact: true });
   const text = page.getByText(input, { exact: true }).and(page.locator('.message-user .message-body'));
-  return history.locator('.turn[data-status=succeeded]').filter({ has: text });
+  return history.locator(`.turn[data-status=${status}]`).filter({ has: text });
 }
 
 function exerciseChats(fixture) {
   let next = 1;
-  return async (page, { input, callId, alias, expected }) => {
+  return async (page, { input, callId, alias, expected, status='succeeded' }) => {
     await page.getByRole('textbox', { name: 'Сообщение для Pi', exact: true }).fill(input);
     await page.getByRole('button', { name: 'Отправить', exact: true }).click();
     const first = await fixture.waitFor(next++);
@@ -140,7 +140,7 @@ function exerciseChats(fixture) {
     else assert.ok(toolResult.text.includes(expected), `Unexpected tool message for ${input}: ${toolResult.text}`);
     const answer = `${input}_CONFIRMED`;
     outcome.reply(answer);
-    const visible = historyTurn(page, input);
+    const visible = historyTurn(page, input, status);
     await visible.waitFor();
     assert.equal(await visible.locator('.message-agent .message-body').textContent(), answer);
   };
@@ -231,7 +231,7 @@ async function main() {
     server.changeSchema(false);
 
     server.dropNextReply();
-    await exercise(page, { input: 'PIPA_MCP_DROP', callId: 'mcp_drop_call', alias, expected: unknownText });
+    await exercise(page, { input: 'PIPA_MCP_DROP', callId: 'mcp_drop_call', alias, expected: unknownText, status:'interrupted' });
     assert.equal(server.calls.length, 2);
     // The first user turn can replace the default title. Track the same chat across restart.
     const currentChat = (await request(page, { type: 'snapshot' })).conversations.find(item => item.id === chat.id);
@@ -254,14 +254,16 @@ async function main() {
     await page.getByRole('heading', { name: currentChat.title, exact: true }).waitFor();
 
     const listsAfterRestart = server.listCount;
-    await exercise(page, { input: 'PIPA_MCP_RESTART_BLOCK', callId: 'mcp_new_id_before_review', alias, expected: rejectedText });
+    await assert.rejects(request(page,{type:'turn.send',conversationId:chat.id,requestId:require('node:crypto').randomUUID(),message:'PIPA_MCP_RESTART_BLOCK'}),/исход .* неизвестен/i);
     assert.equal(server.listCount, listsAfterRestart);
     assert.equal(server.calls.length, 2);
-    const review = await openRecovery(page, currentChat);
-    await review.card.getByRole('button', { name: 'Сверить вызов MCP', exact: true }).click();
+    await page.getByRole('button',{name:'Продолжить очередь',exact:true}).click();
+    const review=page.getByRole('dialog',{name:'Восстановление очереди'});
     assert.equal(invocationLog(profile).find(row => row.id === pending.item.invocationId).reviewId, null);
-    await review.card.getByRole('button', { name: 'Подтвердить сверку', exact: true }).click();
-    await review.card.waitFor({ state: 'hidden' });
+    await review.getByLabel('Я проверил последствия прерванных действий.').check();
+    await review.getByRole('button',{name:'Продолжить очередь',exact:true}).click();
+    await review.waitFor({state:'hidden'});
+    await navigation(page, 'Запросы').click();
     await recoveryRegion(page).getByText('Нет операций, ожидающих проверки.', { exact: true }).waitFor();
     const reviewed = invocationLog(profile).find(row => row.id === pending.item.invocationId);
     assert.equal(reviewed.status, 'unknown');

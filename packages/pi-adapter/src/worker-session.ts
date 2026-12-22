@@ -37,6 +37,8 @@ export interface WorkerSessionOptions extends WorkerOpenOptions {
   env?: NodeJS.ProcessEnv;
   signal?: AbortSignal;
   watchdogTiming?:WorkerWatchdogTiming;
+  onWorkerSpawn?: (pid:number)=>void;
+  onWorkerExit?: (pid:number)=>void;
   onWorkflow?: (name:string,callId:string,args:unknown)=>unknown;
   onHumanQuestion?: (pending:PiHumanQuestion)=>void;
   onUiRequest?: (request: {
@@ -48,6 +50,8 @@ export interface WorkerOpened { session: PiWorkerSession; state: WorkerState; ca
 export class PiWorkerSession implements PiSession {
   private readonly pending = new Map<string, Pending>();
   private readonly exited = Promise.withResolvers<void>();
+  private didExit = false;
+  private exitDrain?: ReturnType<typeof setTimeout>;
   private buffer = "";
   private requestId = 0;
   private imagePrompt = false;
@@ -70,8 +74,20 @@ export class PiWorkerSession implements PiSession {
     child.stdout.on("error",()=>this.fail("worker stdout failed"));
     child.stdin.on("error", () => this.fail("worker stdin failed"));
     child.once("error", () => this.fail("worker process failed"));
-    const exited=()=>{signal?.removeEventListener("abort",stop);this.exited.resolve();this.fail("worker process closed");};
-    child.once("exit",exited); child.once("close",exited);
+    const exited=()=>{
+      this.didExit=true;signal?.removeEventListener("abort",stop);this.watchdog?.stop();this.exited.resolve();
+    };
+    // On Windows the process exit event can precede the final stdout data.
+    // Keep consuming buffered protocol messages until the output stream closes.
+    child.once("exit",()=>{
+      exited();
+      if(!this.failure){
+        // A descendant holding the pipe open must not keep an exited SDK operation alive.
+        this.exitDrain=setTimeout(()=>this.fail("worker output did not close after exit"),5000);
+        this.exitDrain.unref();
+      }
+    });
+    child.once("close",()=>{exited();this.fail("worker process closed");});
   }
   private static launch({workerPath,execArgv,env,signal,cwd,agentDir,watchdogTiming}: Pick<WorkerSessionOptions,'workerPath'|'execArgv'|'env'|'signal'|'cwd'|'agentDir'|'watchdogTiming'>) {
     signal?.throwIfAborted();
@@ -95,10 +111,17 @@ export class PiWorkerSession implements PiSession {
   }
 
   static async open(options: WorkerSessionOptions): Promise<WorkerOpened> {
-    const {workerPath,execArgv,env,signal,onUiRequest,onHumanQuestion,onWorkflow,watchdogTiming,...open}=options;
+    const {workerPath,execArgv,env,signal,onUiRequest,onHumanQuestion,onWorkflow,watchdogTiming,onWorkerSpawn,onWorkerExit,...open}=options;
     const session=this.launch(options);
     session.onWorkflow=onWorkflow;session.onUiRequest=onUiRequest;session.onHumanQuestion=onHumanQuestion;
     try {
+      const pid=session.child.pid;
+      if(onWorkerSpawn){
+        if(!pid)throw Error('SDK-worker process identity is unavailable.');
+        if(onWorkerExit)void session.exited.promise.then(()=>onWorkerExit(pid)).catch(()=>{});
+        // The worker has not opened a transcript yet. Persist its identity before sending open.
+        onWorkerSpawn(pid);
+      }
       const opened=await session.data<{state:WorkerState;capabilities:WorkerCapabilitiesHandshake}>({type:"open",options:{...open,version:WORKER_PROTOCOL_VERSION}});
       if (!opened?.state || opened.capabilities?.protocolVersion !== WORKER_PROTOCOL_VERSION) throw new Error("SDK worker handshake rejected.");
       session.imagePrompt=opened.capabilities.imagePrompt===true;
@@ -209,6 +232,7 @@ export class PiWorkerSession implements PiSession {
   }
   private fail(reason:string|Error):void {
     if(this.failure)return;this.failure=typeof reason==='string'?Error(reason):reason;
+    clearTimeout(this.exitDrain);
     this.watchdog?.stop();
     for(const pending of this.pending.values()){clearTimeout(pending.timeout);pending.deferred.reject(this.failure);}
     this.pending.clear();
@@ -216,7 +240,7 @@ export class PiWorkerSession implements PiSession {
   }
   private command(body:WorkerCommandBody,timeoutMs:number|null=REQUEST_TIMEOUT_MS,probe=false):{id:string;response:Promise<WorkerResponse>} {
     const id=`w-${++this.requestId}`;
-    if(this.failure)return{id,response:Promise.reject(this.failure)};
+    if(this.failure||this.didExit)return{id,response:Promise.reject(this.failure??Error("SDK-worker process closed"))};
     const deferred=Promise.withResolvers<WorkerResponse>();
     const timeout=timeoutMs===null?undefined:setTimeout(()=>{
       if(probe){if(this.pending.delete(id))deferred.reject(Error('SDK-worker health check timed out.'));}
@@ -279,7 +303,7 @@ export class PiWorkerSession implements PiSession {
     }finally{this.finishWatch(watchdog);this.finishHuman(active,"unknown");active.input?.done.resolve("unknown");this.active=undefined;}
   }
   canSendInFlight():boolean{
-    const a=this.active;return !!(a&&a.ready&&!a.input&&!a.aborting&&!this.failure&&!this.closing);
+    const a=this.active;return !!(a&&a.ready&&!a.input&&!a.aborting&&!this.failure&&!this.closing&&!this.didExit);
   }
   async sendInFlight(kind:PiInFlightKind,message:string):Promise<PiInFlightResult>{
     const a=this.active;if(!a||!this.canSendInFlight())return"rejected";
@@ -331,6 +355,7 @@ export class PiWorkerSession implements PiSession {
   // Compatibility with the SDK protocol's original test stand.
   compactTurn():Promise<PiCompactResult>{return this.compact();}
   close():Promise<void>{
+    if(this.didExit)return Promise.resolve();
     return this.closing??=(async()=>{
       this.watchdog?.stop();
       try{await this.command({type:"close"},3000).response;}catch{}

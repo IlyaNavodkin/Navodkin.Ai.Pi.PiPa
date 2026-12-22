@@ -157,7 +157,7 @@ export function ProjectChatList({ project, conversations, attention, currentChat
       onPin={!managed?()=>onShelf(chat,info?.pinned?'unpin':'pin'):undefined}
       onRename={!managed?()=>onRename(chat):undefined}
       onMemory={onMemory?()=>onMemory(chat.id):undefined}
-      deleteDisabled={Boolean(chat.runtimeBlocked||chat.rewindRecovery)||status?.tone==='active'||status?.tone==='waiting'}
+      deleteDisabled={Boolean(chat.runtimeBlocked||chat.rewindRecovery||chat.queueRecovery)||status?.tone==='active'||status?.tone==='waiting'}
       onDelete={!managed?()=>onShelf(chat,'delete'):undefined}>
       {names.length>0&&<Button className="button button-small button-quiet chat-group-icon" variant="default" disabled={disabled||readFailed}
         aria-label={labels.moveNamed(chat.title)} title={labels.moveNamed(chat.title)}

@@ -16,7 +16,8 @@ export function historyBlock(db: DatabaseSync, id: string): string | undefined {
   if (chat.managed_workflow_run_id) return 'История нужна для запуска схемы.';
   if (chat.runtime_fence || chat.config_state === 'applying' || chat.config_state === 'recovering')
     return 'Дождитесь завершения настройки или восстановления Pi.';
-  if (db.prepare(`SELECT 1 FROM turns WHERE conversation_id=? AND status IN ('queued','running','cancelling','interrupted') LIMIT 1`).get(id))
+  if (db.prepare(`SELECT 1 FROM turns WHERE conversation_id=? AND (status IN ('queued','running','cancelling') OR
+    (status='interrupted' AND NOT EXISTS(SELECT 1 FROM chat_interruption_resolutions r WHERE r.turn_id=turns.id))) LIMIT 1`).get(id))
     return 'В чате есть активный, ожидающий или неподтверждённый ход.';
   if (db.prepare(`SELECT 1 FROM subagent_runs WHERE parent_conversation_id=? OR child_conversation_id=? LIMIT 1`).get(id,id))
     return 'История связана с запуском субагента.';

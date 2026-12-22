@@ -56,7 +56,7 @@ export function ChatSettings({ conversation, source, connected, busy }: ChatSett
   const levels=levelsFor(selectedModel)
   const levelSupported=levels.some(value=>value===thinking)
   const needsChoice = configurationNeedsChoice(conversation.configState)
-  const canChange = connected && !busy && !conversation.runtimeBlocked
+  const canChange = connected && !busy && !conversation.runtimeBlocked && !conversation.queueRecovery
   const applied = conversation.appliedConfig
   const restoreModel = applied && source.models.find(item => item.id === applied.model)
   const canRestore = canChange && needsChoice && restoreModel && applied &&

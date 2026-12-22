@@ -32,6 +32,33 @@ function retainMissing<T extends { id: string }>(incoming: T[], previous: T[]): 
 
 const configStateRank: Record<ConversationConfigState, number> = { applying: 1, recovering: 2, rejected: 3, recovery_failed: 3 }
 
+function latestRecovery(previous: Conversation | undefined, incoming: Conversation, refreshSettings = false): Conversation {
+  if (!previous) return incoming
+  const previousVersion = previous.queueRecoveryVersion ?? 0
+  const incomingVersion = incoming.queueRecoveryVersion ?? 0
+  if (previousVersion > incomingVersion) {
+    const {queueRecovery: _recovery, queueRecoveryVersion: _version, runtimeBlocked: _blocked, ...rest} = incoming
+    return {
+      ...rest,
+      queueRecoveryVersion: previous.queueRecoveryVersion,
+      ...(previous.queueRecovery ? {queueRecovery: previous.queueRecovery} : {}),
+      ...(previous.runtimeBlocked !== undefined ? {runtimeBlocked: previous.runtimeBlocked} : {}),
+    }
+  }
+  if (previousVersion === incomingVersion) {
+    const recovery = incoming.queueRecovery ?? previous.queueRecovery
+    const blocked = incoming.runtimeBlocked || previous.runtimeBlocked && (!refreshSettings || Boolean(recovery))
+    if (recovery !== incoming.queueRecovery || blocked && !incoming.runtimeBlocked) {
+      return {
+        ...incoming,
+        ...(recovery ? {queueRecovery: recovery} : {}),
+        ...(blocked ? {runtimeBlocked: true} : {}),
+      }
+    }
+  }
+  return incoming
+}
+
 function latestConversation(previous: Conversation | undefined, incoming: Conversation): Conversation {
   if (previous === undefined) return incoming
   let latest = incoming
@@ -65,9 +92,7 @@ function latestConversation(previous: Conversation | undefined, incoming: Conver
     latest = { ...latest, mode: previous.mode, modeVersion: previous.modeVersion }
   }
   if((previous.agentBindingVersion??0)>(incoming.agentBindingVersion??0))latest={...latest,agentBindingVersion:previous.agentBindingVersion,agentRevisionId:previous.agentRevisionId}
-  return (previous.runtimeBlocked || incoming.runtimeBlocked) && !latest.runtimeBlocked
-    ? { ...latest, runtimeBlocked: true }
-    : latest
+  return latestRecovery(previous, latest)
 }
 
 function upsertConversation(items: Conversation[], incoming: Conversation): Conversation[] {
@@ -103,7 +128,10 @@ export function updateWorkspace(state: WorkspaceState, action: Action): Workspac
         .reduce(upsert, current.turns)
       const previousConversations = new Map(snapshot.conversations.map(conversation => [conversation.id, conversation]))
       const mergedConversations = current.conversations
-        .map(conversation => action.refreshSettings?conversation:latestConversation(previousConversations.get(conversation.id), conversation))
+        .map(conversation => {
+          const previous = previousConversations.get(conversation.id)
+          return action.refreshSettings ? latestRecovery(previous, conversation, true) : latestConversation(previous, conversation)
+        })
       // Creating a project or chat can complete without advancing the turn-event watermark.
       const conversations = retainMissing(mergedConversations, snapshot.conversations)
       const projects = retainMissing(current.projects, snapshot.projects)
@@ -131,6 +159,9 @@ export function updateWorkspace(state: WorkspaceState, action: Action): Workspac
         }
         const modeChanges = mergeModeChanges([action.event.change], current)
         return { ...state, snapshot: { ...snapshot, conversations, modeChanges } }
+      }
+      if (action.event.type === 'conversation.queue_recovery') {
+        return { ...state, snapshot: { ...snapshot, conversations } }
       }
       const { turn } = action.event
       if (seq <= (seqByTurn.get(turn.id) ?? snapshot.watermark)) {

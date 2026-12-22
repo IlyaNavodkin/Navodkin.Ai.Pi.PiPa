@@ -147,7 +147,7 @@ function workspace(directory: string) {
   async function prompt(conversationId: string, message: string) {
     const turn = await send(conversationId, message);
     const active = await until(() => prompts.get(message), 'fake Pi prompt');
-    return { ...active, turn, async finish() { active.complete(); await status(turn, 'succeeded'); } };
+    return { ...active, turn, async finish(expected:Turn['status']='succeeded') { active.complete(); await status(turn, expected); } };
   }
   return { core, sessions, send, status, prompt };
 }
@@ -278,7 +278,7 @@ test('connection loss persists unknown and fences the tool after restart; copyin
     assert.deepEqual(atPost, [{ conversationId: conversation.id, turnId: first.turn.id, toolId: grant.id, toolCallId: 'lost', status: 'dispatched' }]);
     const unknown = [{ ...atPost[0], status: 'unknown' }];
     assert.deepEqual(journal(directory), unknown);
-    await first.finish();
+    await first.finish('interrupted');
     await app.core.close();
 
     reopened = workspace(directory);
@@ -286,11 +286,8 @@ test('connection loss persists unknown and fences the tool after restart; copyin
     assert.ok('kind' in listed && listed.kind === 'mcp_catalog' && listed.tools.find(tool => tool.id === grant.id)?.status === 'enabled');
     assert.equal(reopened.sessions.length, 0);
     assert.deepEqual(local.calls, [{ name: reading.name, arguments: approvedArgs }]);
-    const second = await reopened.prompt(conversation.id, 'Продолжение после перезапуска');
-    assert.ok(second.connection);
-    assert.deepEqual(second.connection.tools.map(tool => tool.id), [grant.id]);
-    assert.equal((await exchangeMcpTool(second.connection, grant.id, 'another-call-id', approvedArgs)).kind, 'rejected');
-    await second.finish();
+    await assert.rejects(reopened.send(conversation.id, 'Продолжение после перезапуска'), /исход .* неизвестен/i);
+    assert.equal(reopened.sessions.length,0);
     assert.deepEqual(journal(directory), unknown);
     assert.equal(local.calls.length, 1);
     await reopened.core.close();
@@ -299,6 +296,11 @@ test('connection loss persists unknown and fences the tool after restart; copyin
     restored = workspace(copied);
     const imported = await restored.core.handle({ type: 'mcp.list' });
     assert.ok('kind' in imported && imported.kind === 'mcp_catalog' && imported.tools.find(tool => tool.id === grant.id)?.status === 'unverified');
+    const snapshot=await restored.core.handle({type:'snapshot',conversationId:conversation.id}) as Snapshot;
+    const recovered=snapshot.conversations.find(item=>item.id===conversation.id)!;
+    assert.deepEqual(recovered.queueRecovery,{turnIds:[first.turn.id],worker:'stopped'});
+    await restored.core.handle({type:'chat.recover',conversationId:conversation.id,requestId:randomUUID(),
+      version:recovered.queueRecoveryVersion!,turnIds:[first.turn.id]});
     const blocked = await restored.send(conversation.id, 'Чат в профиле с копией SQLite');
     const failed = await restored.status(blocked, 'failed');
     assert.match(failed.error ?? '', /Разрешение MCP недоступно/);
@@ -370,7 +372,7 @@ test('a pinned write requires explicit trust and fences uncertain effects across
     gate.reply();
     assert.deepEqual(await uncertain, { kind: 'unknown', reason: 'broker' });
     assert.equal((await exchangeMcpTool(second.connection, grant.id, 'cross-chat', approvedArgs)).kind, 'rejected');
-    await active.finish();
+    await active.finish('interrupted');
     await second.finish();
     assert.equal(local.calls.length, 2);
     assert.deepEqual(journal(directory).map(row => row.status), ['rejected', 'rejected', 'returned', 'unknown']);

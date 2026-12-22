@@ -75,6 +75,11 @@ test('chat stop/wait/result comes from execution evidence, independent of unread
   assert.equal(chatExecution(chat,[paused],true),'waiting');
   assert.equal(chatExecution(chat,[done],false),'done');
   assert.equal(chatExecution(chat,[done,failed],false),'stopped');
+  const queued=turn('queued',{status:'queued',queue:{paused:false,position:1,next:false}});
+  const recovery:Conversation={...chat,queueRecoveryVersion:1,queueRecovery:{turnIds:[failed.id],worker:'stopped'}};
+  assert.equal(chatExecution(recovery,[done,failed,queued],false),'stopped');
+  assert.equal(chatExecution({...chat,queueRecoveryVersion:2},[done,failed,queued],false),'active');
+  assert.equal(chatExecution({...chat,queueRecoveryVersion:2},[done,failed,paused],false),'stopped');
   assert.equal(chatAttention([pending]),undefined);
   assert.equal(chatAttention([pending,done]),chatAttention([done]));
   assert.equal(firstUnread([done,failed],chatAttention([done])),'fall');

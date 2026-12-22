@@ -48,7 +48,9 @@ import { validWorkspaceTitle } from '../contracts';
 import { isChatImage, MAX_CHAT_PNG_BYTES, type ChatImage } from '../contracts/chat-image';
 import { decodeCapturePng } from './browser-captures';
 import {ChatMemory} from './chat-memory';
-export const CORE_SCHEMA_VERSION = 48;
+import {ChatRecovery,migrateChatRecovery,UNRESOLVED_INTERRUPTIONS} from './chat-recovery';
+import type {DesktopRequest} from '../contracts';
+export const CORE_SCHEMA_VERSION = 49;
 
 const QUEUE_ORDER = '(SELECT position FROM chat_queue WHERE turn_id=turns.id) ASC NULLS LAST, rowid';
 
@@ -64,6 +66,9 @@ const WORKFLOW_DRAFT_CONFLICT = 'Черновик схемы изменился.
 const WORKFLOW_REVISION_COLUMNS = `id, workflow_id AS workflowId, number, draft_version AS draftVersion, json_extract(graph, '$.name') AS name`;
 const CONVERSATION_COLUMNS = `id, project_id AS projectId, title, title_version AS titleVersion, agent_revision_id AS agentRevisionId, config, applied_config AS appliedConfig,
   mode, mode_version AS modeVersion, agent_binding_version AS agentBindingVersion, config_state AS configState, runtime_fence AS runtimeFence, managed_workflow_run_id AS managedWorkflowRunId,
+  (SELECT version FROM chat_queue_recovery WHERE conversation_id=conversations.id) AS recoveryVersion,
+  (SELECT worker_state FROM chat_queue_recovery WHERE conversation_id=conversations.id) AS recoveryWorker,
+  (SELECT json_group_array(id) FROM (SELECT id FROM turns WHERE conversation_id=conversations.id AND ${UNRESOLVED_INTERRUPTIONS} ORDER BY rowid)) AS recoveryTurns,
   (SELECT id FROM subagent_runs WHERE child_conversation_id = conversations.id) AS managedSubagentId,
   (SELECT result FROM chat_rewinds WHERE conversation_id=conversations.id AND status='recovery' ORDER BY rowid DESC LIMIT 1) AS rewindRecovery,
   CASE WHEN managed_workflow_run_id IS NOT NULL THEN EXISTS (
@@ -88,14 +93,21 @@ type ConversationRow = Omit<Conversation, 'config' | 'appliedConfig' | 'configSt
   config: string | null; appliedConfig: string | null; configState: ConversationConfigState | null; runtimeFence: RuntimeFence; managedWorkflowRunId: string | null; managedSubagentId: string | null;
   workflowBrowser: 0 | 1;
   rewindRecovery: string|null;
+  recoveryVersion:number|null; recoveryWorker:'running'|'orphaned'|'exited'|'unverified'|null; recoveryTurns:string;
 };
 
 function deserializeConversation({titleVersion, agentBindingVersion, config, appliedConfig, configState, runtimeFence, managedWorkflowRunId, managedSubagentId, workflowBrowser, rewindRecovery,
+  recoveryVersion,recoveryWorker,recoveryTurns,
   ...conversation }: ConversationRow): Conversation {
   const recovery=rewindRecovery ? JSON.parse(rewindRecovery) as {message?:unknown;recoveryPath?:unknown} : undefined;
+  const turnIds=JSON.parse(recoveryTurns??'[]') as string[];
+  const queueRecovery:Conversation['queueRecovery']=!managedWorkflowRunId&&!managedSubagentId&&
+    (turnIds.length>0||recoveryWorker==='orphaned'||recoveryWorker==='unverified'||runtimeFence==='blocked'&&recoveryWorker!==null&&recoveryWorker!==undefined)
+    ?{turnIds,worker:recoveryWorker==='exited'?'stopped':recoveryWorker==='running'||recoveryWorker==='orphaned'?'pending':'unverified'}:undefined;
   return {
     ...conversation, ...(titleVersion ? {titleVersion} : {}), ...(agentBindingVersion?{agentBindingVersion}:{}), ...(recovery && typeof recovery.message==='string'?{rewindRecovery:{message:recovery.message,
       ...(typeof recovery.recoveryPath==='string'?{path:recovery.recoveryPath}:{})}}:{}),
+    ...(recoveryVersion?{queueRecoveryVersion:recoveryVersion}:{}),...(queueRecovery?{queueRecovery}:{}),
     ...(config ? { config: JSON.parse(config) as ConversationConfig } : {}),
     ...(appliedConfig ? { appliedConfig: JSON.parse(appliedConfig) as ConversationConfig } : {}),
     ...(configState ? {configState} : {}),
@@ -197,6 +209,7 @@ export class Store {
   readonly projectReverts: ProjectReverts;
   readonly projectWorktrees: ProjectWorktrees;
   readonly recoveryInbox: RecoveryInboxReader;
+  private readonly chatRecovery:ChatRecovery;
   readonly artifacts: Artifacts;
   private readonly worktreeDirectory?: string;
 
@@ -205,6 +218,7 @@ export class Store {
     try {
       this.db.exec('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL;');
       this.transaction(() => this.migrate());
+      this.chatRecovery=new ChatRecovery(this.db);
       this.memory=new ChatMemory(this.db,dirname(filename),action=>this.transaction(action));
       this.workflowChecks = new WorkflowChecks(this.db,
         filename === ':memory:' ? undefined : join(dirname(filename), WORKFLOW_CHECK_AUTHORITY_FILENAME));
@@ -490,6 +504,7 @@ export class Store {
         this.db.exec('ALTER TABLE human_questions ADD COLUMN choices TEXT');
       this.db.exec('PRAGMA user_version=48');
     }
+    if(version<49){migrateChatRecovery(this.db);this.db.exec('PRAGMA user_version=49');}
   }
 
   // Keep the entire stream in chat. SQLite length and substr both count Unicode code points.
@@ -556,7 +571,7 @@ export class Store {
         ORDER BY rowid`)
         .all() as unknown as ConversationRow[]).map(deserializeConversation),
       turns:(view==='shell'?this.db.prepare(`SELECT ${TURN_COLUMNS} FROM turns WHERE ${this.visibleTurns}
-        AND (status IN ('queued','running','cancelling','interrupted') OR ${this.latestTurnPosition}) ORDER BY rowid`).all():
+        AND (status IN ('queued','running','cancelling') OR (${UNRESOLVED_INTERRUPTIONS}) OR ${this.latestTurnPosition}) ORDER BY rowid`).all():
         this.db.prepare(`SELECT ${TURN_COLUMNS} FROM turns WHERE ${this.visibleTurns}
           ${conversationId?'AND conversation_id=?':''} ORDER BY rowid`).all(...(conversationId?[conversationId]:[])) as unknown[]).map(row=>deserializeTurn(row as TurnRow)),
       ...(modeChanges.length ? { modeChanges } : {}),
@@ -884,7 +899,8 @@ export class Store {
     const config = source.config ? { ...source.config, version: 1 } : undefined;
     this.db.prepare(`INSERT INTO conversations (id, project_id, title, agent_revision_id, config, mode) VALUES (?, ?, ?, ?, ?, ?)`)
       .run(targetId, source.projectId, `${source.title} · ветка`, source.agentRevisionId ?? null, config ? JSON.stringify(config) : null, source.mode ?? 'work');
-    const previous = this.db.prepare(`SELECT ${TURN_COLUMNS}, dispatched FROM turns WHERE conversation_id = ? AND status IN ('succeeded','failed','cancelled')
+    const previous = this.db.prepare(`SELECT ${TURN_COLUMNS}, dispatched FROM turns WHERE conversation_id = ? AND
+      (status IN ('succeeded','failed','cancelled') OR (status='interrupted' AND EXISTS (SELECT 1 FROM chat_interruption_resolutions r WHERE r.turn_id=turns.id)))
       AND NOT EXISTS (SELECT 1 FROM chat_archived_turns WHERE turn_id=turns.id) AND NOT EXISTS (SELECT 1 FROM workspace_shelf w WHERE w.kind='chat' AND w.deleted=1 AND w.id=turns.conversation_id) ORDER BY rowid`)
       .all(sourceId) as unknown as (TurnRow & { dispatched: number })[];
     const copy = this.db.prepare(`INSERT INTO turns (id, conversation_id, message, text, error, status, annotations, activity, input_mode,
@@ -899,6 +915,8 @@ export class Store {
       if (turn.targetTurnId && !originalTarget) throw new Error('Fork history has no original target for a supplemental message');
       copy.run(id, targetId, turn.message, turn.text, turn.error, turn.status, turn.annotations, turn.activity, turn.inputMode,
         originalTarget || null, turn.operation, turn.fileAttachments, turn.dispatched, turn.mode, turn.revisionJson);
+      if(turn.status==='interrupted')this.db.prepare(`INSERT INTO chat_interruption_resolutions(turn_id,resolution)
+        SELECT ?,resolution FROM chat_interruption_resolutions WHERE turn_id=?`).run(id,turn.id);
       copied.set(turn.id, id);
       if (turn.imageMeta) this.db.prepare('INSERT INTO chat_images SELECT ?,width,height,png FROM chat_images WHERE turn_id=?').run(id,turn.id);
       timeline.push({ order: turn.historySeq ?? 0, turnId: id });
@@ -1021,9 +1039,14 @@ export class Store {
     return this.db.prepare(`SELECT 1 FROM conversations WHERE id = ? AND config_state IN ('rejected','recovery_failed')`).get(id) !== undefined;
   }
 
-  setConversationRuntimeFence(id: string, fence: RuntimeFence): TurnEvent | undefined {
+  setConversationRuntimeFence(id: string, fence: RuntimeFence): DesktopEvent | undefined {
     return this.transaction(() => {
+      const previous=this.db.prepare('SELECT runtime_fence FROM conversations WHERE id=?').get(id)?.runtime_fence;
       this.db.prepare('UPDATE conversations SET runtime_fence = ? WHERE id = ?').run(fence, id);
+      if(previous!==fence&&(previous==='blocked'||fence==='blocked')&&this.chatRecovery.owner(id)){
+        this.chatRecovery.touch(id);
+        if(fence!== 'blocked')return this.queueRecoveryEvent(id);
+      }
       if (fence !== 'blocked') return;
       const last = this.db.prepare('SELECT id FROM turns WHERE conversation_id = ? ORDER BY rowid DESC LIMIT 1').get(id);
       if (!last) return;
@@ -1149,7 +1172,7 @@ export class Store {
         if (this.conversation(conversationId).runtimeBlocked) {
           throw new RequestError('Остановка предыдущего процесса Pi не подтверждена. Чтобы продолжить, откройте новый чат.');
         }
-        throw new RequestError('Исход предыдущего выполнения неизвестен. Для продолжения откройте новый чат.');
+        throw new RequestError('Исход предыдущего выполнения неизвестен. Проверьте его и продолжите очередь.');
       }
       let inheritedMode: ConversationMode | null = null;
       if (input) {
@@ -1227,11 +1250,36 @@ export class Store {
 
   blocked(conversationId: string): boolean {
     return this.db.prepare(`SELECT 1 FROM conversations WHERE id = ? AND runtime_fence = 'blocked'
-      UNION ALL SELECT 1 FROM turns WHERE conversation_id = ? AND status = 'interrupted' LIMIT 1`)
-      .get(conversationId, conversationId) !== undefined;
+      UNION ALL SELECT 1 FROM turns WHERE conversation_id = ? AND ${UNRESOLVED_INTERRUPTIONS}
+      UNION ALL SELECT 1 FROM chat_queue_recovery WHERE conversation_id=? AND worker_state='orphaned' LIMIT 1`)
+      .get(conversationId, conversationId, conversationId) !== undefined;
   }
 
-  recover(unknownOutcome: string): void {
+  private queueRecoveryEvent(id:string,data:object={}):Extract<DesktopEvent,{type:'conversation.queue_recovery'}>{
+    const row=this.db.prepare("INSERT INTO events(conversation_id,type,data) VALUES (?,'conversation.queue_recovery',?)")
+      .run(id,JSON.stringify(data));
+    return {type:'conversation.queue_recovery',seq:Number(row.lastInsertRowid),conversation:this.conversation(id)};
+  }
+  registerWorker(id:string,pid:number){this.transaction(()=>this.chatRecovery.registered(id,pid));}
+  workerExited(id:string,pid?:number,orphan=false):Extract<DesktopEvent,{type:'conversation.queue_recovery'}>|undefined{
+    return this.transaction(()=>this.chatRecovery.exited(id,pid,orphan)?this.queueRecoveryEvent(id):undefined);
+  }
+  orphanedWorkers(){return this.chatRecovery.orphans();}
+  workerOwner(id:string){return this.chatRecovery.owner(id);}
+  recoverableChats():string[]{
+    return this.db.prepare(`SELECT DISTINCT c.id FROM conversations c WHERE c.managed_workflow_run_id IS NULL
+      AND NOT EXISTS (SELECT 1 FROM subagent_runs s WHERE s.child_conversation_id=c.id)
+      AND EXISTS (SELECT 1 FROM turns WHERE conversation_id=c.id AND ${UNRESOLVED_INTERRUPTIONS})`).all().map(row=>String(row.id));
+  }
+  recoveryReplay(request:Extract<DesktopRequest,{type:'chat.recover'}>):boolean{return this.chatRecovery.replay(request);}
+  resolveQueueRecovery(id:string,turnIds:string[],request?:Extract<DesktopRequest,{type:'chat.recover'}>):Extract<DesktopEvent,{type:'conversation.queue_recovery'}>{
+    return this.transaction(()=>{
+      this.chatRecovery.resolve(id,turnIds,request);
+      return this.queueRecoveryEvent(id,{resolution:request?'reviewed':'automatic',turnIds});
+    });
+  }
+
+  recover(unknownOutcome: string,workerGone:(pid:number)=>boolean=()=>false): void {
     this.transaction(() => {
       this.chatForks.recover();
       this.chatRewinds.recover();
@@ -1242,6 +1290,10 @@ export class Store {
       // A dead Core cannot certify exit of a worker it was configuring. Preserve desired settings but prohibit a second writer.
       this.db.exec("UPDATE conversations SET config_state = 'recovering' WHERE config_state = 'applying';\n" +
         "UPDATE conversations SET runtime_fence = 'blocked' WHERE runtime_fence = 'closing';");
+      for(const owner of this.chatRecovery.ownersForStartup()){
+        if(workerGone(owner.pid))this.chatRecovery.exited(owner.id,owner.pid,true);
+        else this.chatRecovery.orphaned(owner.id);
+      }
       this.db.exec("UPDATE browser_actions SET state = 'rejected' WHERE state = 'pending'; UPDATE browser_actions SET state = 'unknown' WHERE state = 'dispatched';");
       const pendingInputs = this.db.prepare("SELECT id FROM turns WHERE status = 'queued' AND input_mode IS NOT NULL").all();
       for (const input of pendingInputs) this.setState(String(input.id), 'interrupted', 'Передача сообщения в Pi не подтверждена.');
@@ -1482,6 +1534,14 @@ export class Store {
     if(status==='running'||status==='succeeded'||status==='failed'||status==='cancelled'||status==='interrupted') {
       const row=this.db.prepare('SELECT conversation_id FROM turns WHERE id=?').get(id);
       if(typeof row?.conversation_id==='string')this.shelf.touchChat(row.conversation_id);
+    }
+    if(status==='interrupted'){
+      const owner=this.db.prepare('SELECT conversation_id AS id FROM turns WHERE id=?').get(id);
+      if(typeof owner?.id==='string'){
+        this.db.prepare('DELETE FROM chat_interruption_resolutions WHERE turn_id=?').run(id);
+        this.chatRecovery.touch(owner.id);
+        return {...this.event(id,'turn.state',{status,error},activation,{kind:'state',status}),conversation:this.conversation(owner.id)};
+      }
     }
     return this.event(id, 'turn.state', { status, error }, activation,{kind:'state',status});
   }

@@ -67,7 +67,7 @@ export function createPiRuntime({ workerPath = join(__dirname, "../../pi-worker/
     options.signal?.throwIfAborted();
     const initial = await plan(options);
     const { session, state, capabilities } = await workerOpen({ ...spawnOptions, ...initial.open, signal: options.signal,
-      onWorkflow:initial.onWorkflow,onHumanQuestion:initial.onHumanQuestion });
+      onWorkflow:initial.onWorkflow,onHumanQuestion:initial.onHumanQuestion,onWorkerSpawn:options.onWorkerSpawn,onWorkerExit:options.onWorkerExit });
     let applied: PiSessionConfiguration | undefined;
     let expected = initial.open;
     let sessionId = state.sessionId;

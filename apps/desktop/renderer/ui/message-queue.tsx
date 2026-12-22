@@ -9,8 +9,8 @@ export function isWaiting(turn:Turn) {
   return turn.status==='queued' && !turn.inputMode && !turn.operation
 }
 
-export function MessageQueue({items,disabled,remove,ru,removeLabel}:{
-  items:Turn[]; disabled:boolean; remove:(id:string)=>void; ru:boolean; removeLabel:string
+export function MessageQueue({items,disabled,recoveryBlocked,remove,ru,removeLabel}:{
+  items:Turn[]; disabled:boolean; recoveryBlocked?:boolean; remove:(id:string)=>void; ru:boolean; removeLabel:string
 }) {
   const [collapsed,collapse]=useState(false)
   const [editing,edit]=useState<{id:string;text:string}>()
@@ -21,11 +21,11 @@ export function MessageQueue({items,disabled,remove,ru,removeLabel}:{
   const t=(r:string,e:string)=>ru?r:e
   const order=t('Переместить · Alt + ↑ / ↓','Move · Alt + ↑ / ↓')
   const send=t('Отправить','Send')
-  const title=paused?t('Приостановлено','Paused'):t('Очередь','Queue')
+  const title=paused?t('Приостановлено','Paused'):recoveryBlocked?t('Ожидает проверки','Awaiting review'):t('Очередь','Queue')
   const conversationId=items[0].conversationId
 
   async function act(command:QueueAction) {
-    if(locked)return
+    if(locked||recoveryBlocked&&(command.action==='send'||command.action==='resume'))return
     setBusy(true)
     setFailure(false)
     try{
@@ -50,7 +50,7 @@ export function MessageQueue({items,disabled,remove,ru,removeLabel}:{
       <button type="button" disabled={locked||hasEditor} onClick={()=>void act({action:'clear',ids:items.map(item=>item.id)})}>
         <Icon name="trash" size={14}/>{t('Очистить всё','Clear all')}
       </button>
-      <button type="button" className="pp-queue-toggle" disabled={locked||hasEditor} onClick={()=>void act({action:paused?'resume':'pause'})}>
+      <button type="button" className="pp-queue-toggle" disabled={locked||hasEditor||paused&&recoveryBlocked} onClick={()=>void act({action:paused?'resume':'pause'})}>
         <Icon name={paused?'play':'pause'} size={13}/>{paused?t('Продолжить','Resume'):t('Пауза','Pause')}
       </button>
     </header>
@@ -90,7 +90,8 @@ export function MessageQueue({items,disabled,remove,ru,removeLabel}:{
           {!!count&&<small><Icon name="paperclip" size={12}/>{count}</small>}
           <button className="pp-queue-extra" type="button" disabled={locked||hasEditor} aria-label={t('Изменить','Edit')} onClick={()=>void startEdit(item)}><Icon name="write" size={14}/></button>
           <button className="pp-queue-extra" type="button" disabled={locked||hasEditor} aria-label={removeLabel} onClick={()=>remove(turnId)}><Icon name="trash" size={14}/></button>
-          <button type="button" disabled={locked||hasEditor||item.queue?.next} title={t('Отправить следующим после текущего ответа','Send next after the current reply')}
+          <button type="button" disabled={locked||hasEditor||item.queue?.next||recoveryBlocked} title={recoveryBlocked?
+            t('Очередь ждёт проверки','Queue waiting for review'):t('Отправить следующим после текущего ответа','Send next after the current reply')}
             onClick={()=>void act({action:'send',turnId})}><Icon name="send" size={14}/>{item.queue?.next?t('Следующее','Next'):send}</button>
         </>}
       </li>

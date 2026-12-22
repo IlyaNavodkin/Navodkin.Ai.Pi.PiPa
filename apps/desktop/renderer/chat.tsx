@@ -31,6 +31,7 @@ import { useInterfaceLocale } from './locale-provider'
 import { HumanQuestionCard } from './workflows/human-questions'
 import { useHumanQuestions } from './use-human-questions'
 import { ChatRewindDialog, rewindNotice } from './chat-rewind-dialog'
+import { QueueRecoveryDialog, QueueRecoveryNotice, type QueueRecoveryRequest } from './chat-queue-recovery'
 import type { ChatRewindEvent } from '../../../packages/contracts/chat-rewind'
 import { messageWebLink } from '../../../packages/contracts/message-links'
 import {Icon} from './ui/lucide'
@@ -106,6 +107,7 @@ interface ChatProps {
   onDraftChange(value: string): void
   onSend(): void
   onAbort(turnId: string, onlyQueued?: true): void
+  onRecover?(request: QueueRecoveryRequest): Promise<Conversation>
   onCompact?(conversationId: string): Promise<void>
   fork?: ChatForkState
   onFork?: () => void
@@ -124,6 +126,7 @@ export function Chat(props: ChatProps) {
   const [unreadAnchor, setUnreadAnchor] = useState<{ chatId: string; turnId: string }>()
   const [away, setAway] = useState(false)
   const [rewind, setRewind] = useState<{ chatId:string;turn:Turn }>()
+  const [reviewFor, setReviewFor] = useState<string>()
   const [rewindBusy,setRewindBusy]=useState(false)
   const [rewound,setRewound]=useState<{chatId:string;recoveryPath?:string}>()
   const anchorEntered = useRef<string>(undefined)
@@ -171,7 +174,11 @@ export function Chat(props: ChatProps) {
   const runtimeBlocked = props.conversation?.runtimeBlocked === true
   const configPaused = configurationNeedsChoice(props.conversation?.configState)
   const rewindRecovery=props.conversation?.rewindRecovery
-  const interrupted = Boolean(rewindRecovery) || runtimeBlocked || props.turns.some((turn) => turn.status === 'interrupted')
+  const queueRecovery=props.conversation?.queueRecovery
+  const interrupted = Boolean(rewindRecovery || queueRecovery) || runtimeBlocked ||
+    managed && props.turns.some((turn) => turn.status === 'interrupted')
+  const recoveryDisabled = !props.connected || props.loading || props.aborting || props.submitting || rewindBusy ||
+    props.turns.some(turn => turn.status === 'running' || turn.status === 'cancelling')
   const running = currentTurn?.status === 'running' && props.connected && !interrupted && !managed
   const questions = useHumanQuestions(Boolean(props.connected && conversationId && currentTurn?.status === 'running' && !currentTurn.operation), conversationId)
   const waitingForAnswer = questions.questions?.find(question => question.conversationId === conversationId && question.turnId === currentTurn?.id && question.status === 'pending')
@@ -203,7 +210,7 @@ export function Chat(props: ChatProps) {
   const level=props.conversation?.appliedConfig?.thinking??props.conversation?.config?.thinking??props.settings?.inherited?.thinking??'default'
   const observedInput=latestUsage?.lastInput?.modelId===model?.id?latestUsage?.lastInput?.tokens:undefined
   const occupancy=observedInput!==undefined&&model?.contextWindow?Math.min(100,100*observedInput/model.contextWindow):undefined
-  const settingsOpen = !managed && !runtimeBlocked && conversationId !== undefined && conversationId === settingsFor
+  const settingsOpen = !managed && !interrupted && conversationId !== undefined && conversationId === settingsFor
   const modelButton=usePanelEscape(settingsOpen,()=>setSettingsFor(undefined))
   async function toggleSettings() {
     if(settingsOpen){setSettingsFor(undefined);return}
@@ -233,6 +240,7 @@ export function Chat(props: ChatProps) {
 
   useLayoutEffect(() => {
     setRewind(undefined)
+    setReviewFor(undefined)
     setRewindBusy(false)
     setRewound(undefined)
     anchorEntered.current = undefined
@@ -245,6 +253,10 @@ export function Chat(props: ChatProps) {
     setCompactOpen(false)
     setCompactError(undefined)
   }, [conversationId])
+
+  useLayoutEffect(() => {
+    if (!queueRecovery) setReviewFor(undefined)
+  }, [queueRecovery])
 
   useLayoutEffect(() => {
     const position=props.readingPosition
@@ -398,8 +410,9 @@ export function Chat(props: ChatProps) {
               props.onFork?.()
             }}
           >{forkLabel}</Button>}
-          <span className={currentTurn ? 'status status-active' : 'status'} role="status">
+          <span className={currentTurn && !interrupted ? 'status status-active' : 'status'} role="status">
             {!props.connected ? labels.coreUnavailable
+              : queueRecovery ? (locale === 'ru' ? 'Ожидает проверки' : 'Awaiting review')
               : interrupted ? labels.status.interrupted
               : configPaused ? labels.settings.queuePaused : waitingForAnswer?(locale==='ru'?'Ждёт ответа':'Waiting for you'):
                 currentTurn ? managed&&currentTurn.status==='running'?runningCaption:labels.status[currentTurn.status] : labels.ready}
@@ -518,6 +531,7 @@ export function Chat(props: ChatProps) {
         <form className="composer" aria-label={composer.region} onSubmit={submit}>
           {!!waiting.length&&<MessageQueue key={conversationId} items={waiting} ru={locale==='ru'}
             disabled={!props.connected||props.aborting||props.submitting||rewindBusy}
+            recoveryBlocked={interrupted}
             remove={id=>props.onAbort(id,true)} removeLabel={composer.dequeue}/>}
           <div className="composer-box pipa-composer-box">
             {!waitingForAnswer&&(running||props.connected&&currentTurn?.status==='cancelling'||props.submitting)&&<div className="pp-activity-strip">
@@ -525,7 +539,7 @@ export function Chat(props: ChatProps) {
                 currentTurn?.status==='cancelling'?labels.status.cancelling:runningCaption}</span>
               {execution&&<ExecutionDetails status={execution} locale={locale}/>}
             </div>}
-            {phase==='blocked'&&<p className="pp-ack" data-ack={phase} role="alert">
+            {phase==='blocked'&&(!queueRecovery||configPaused)&&<p className="pp-ack" data-ack={phase} role="alert">
               <Icon name="controls" size={13}/>
               {props.conversation?.configState?labels.settings.configurationState[props.conversation.configState]:labels.settings.queuePaused}
             </p>}
@@ -543,7 +557,8 @@ export function Chat(props: ChatProps) {
             {paste.busy&&<p role="status">{locale==='ru'?'Подготовка изображения…':'Preparing image…'}</p>}
             {paste.error&&<p role="alert" className="error-text">{paste.error}</p>}
             {props.image&&<DraftImage image={props.image} remove={props.onImage?()=>props.onImage?.(undefined):undefined} textOnly={textOnly}/>}
-            {interrupted && (
+            {queueRecovery && props.onRecover ? <QueueRecoveryNotice recovery={queueRecovery} disabled={recoveryDisabled}
+              onReview={() => setReviewFor(conversationId)} /> : interrupted && (
               <p className="composer-notice" role="status">
                 {runtimeBlocked ? composer.runtimeBlocked : composer.interrupted}
               </p>
@@ -603,7 +618,7 @@ export function Chat(props: ChatProps) {
               {props.settings&&<Popover width="min(336px, calc(100vw - 32px))" transitionProps={{duration:0}} opened={settingsOpen}
                 middlewares={{flip:true,shift:{boundary:chatRoot.current??undefined}}} preventPositionChangeWhenVisible={false} closeOnClickOutside clickOutsideCapture onDismiss={()=>setSettingsFor(undefined)} position="top-start" withinPortal shadow="md">
                 <Popover.Target><button ref={modelButton} type="button" className="pipa-quiet-action pipa-model-open" aria-label={labels.openModelSettings} title={model?.name??labels.openModelSettings} aria-busy={!!props.settings.saving} data-ack={phase}
-                  disabled={runtimeBlocked} onClick={e=>{
+                  disabled={interrupted} onClick={e=>{
                     for(const popup of e.currentTarget.form?.querySelectorAll('details.pipa-toolbar-item[open]')??[])popup.removeAttribute('open')
                     void toggleSettings()
                   }}>
@@ -656,6 +671,10 @@ export function Chat(props: ChatProps) {
           </div>
         </form>
       )}
+      {!managed && queueRecovery && props.conversation && props.onRecover && reviewFor === conversationId &&
+        <QueueRecoveryDialog key={conversationId + ':' + props.conversation.queueRecoveryVersion} conversation={props.conversation}
+          recovery={queueRecovery} disabled={recoveryDisabled} onRecover={props.onRecover}
+          onClose={() => setReviewFor(open => open === conversationId ? undefined : open)} />}
       {rewind&&rewind.chatId===conversationId&&<ChatRewindDialog key={rewind.turn.id} conversationId={rewind.chatId} turn={rewind.turn}
         onClose={()=>setRewind(undefined)} onBusy={setRewindBusy} onApplied={result=>{
           props.onRewind?.(result.event);setRewind(undefined);setRewound({chatId:rewind.chatId,recoveryPath:result.recoveryPath});

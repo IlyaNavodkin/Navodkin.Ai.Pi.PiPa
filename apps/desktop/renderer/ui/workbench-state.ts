@@ -7,7 +7,7 @@ export const READ_KEY = 'pipa.ui.attention.v1'
 export type ReadMarks = Readonly<Record<string, string>>
 
 export function chatExecution(chat: Conversation, turns: readonly Turn[], pending: boolean): ExecutionBadge['key'] {
-  if (chat.runtimeBlocked || chat.configState === 'rejected' || chat.configState === 'recovery_failed') return 'stopped'
+  if (chat.runtimeBlocked || chat.queueRecovery || chat.configState === 'rejected' || chat.configState === 'recovery_failed') return 'stopped'
   if (pending) return 'waiting'
   if (turns.some(turn => turn.status === 'running' || turn.status === 'cancelling' ||
     (turn.status === 'queued' && (!turn.queue?.paused || turn.queue.next)))) return 'active'

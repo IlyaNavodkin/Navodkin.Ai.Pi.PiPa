@@ -113,6 +113,13 @@ function includesPath(parent: string, child: string): boolean {
   return !isAbsolute(path) && path !== '..' && !path.startsWith('..' + sep);
 }
 
+/** Probe only for existence. A live or inaccessible PID is never treated as proof of exit. */
+function workerGone(pid:number):boolean{
+  if(!Number.isSafeInteger(pid)||pid<=0)return false;
+  try{process.kill(pid,0);return false;}
+  catch(error){return (error as NodeJS.ErrnoException).code==='ESRCH';}
+}
+
 function worktreeResult(worktree: ProjectWorktree): ProjectWorktreeResult {
   return { kind: 'project_worktree_result', status: worktree.status, worktree };
 }
@@ -139,11 +146,14 @@ export class Core {
   private skillEpoch = 0;
   private readonly toolPipe = createMcpPipe();
   private readonly sessions = new Map<string, PiSession>();
+  private readonly exitedSessions = new WeakSet<PiSession>();
   private readonly sessionOwners = new WeakMap<PiSession, { runtime: PiSession; release: () => Promise<void> }>();
   private readonly active = new Map<string, ActiveTurn>();
   private readonly configuring = new Map<string, Promise<boolean>>();
   private readonly changingMode = new Set<string>();
   private readonly retiring = new Map<string, Promise<boolean>>();
+  private readonly queueRecoveries=new Map<string,Promise<Conversation>>();
+  private orphanCheck?:ReturnType<typeof setTimeout>;
   private readonly idle = new Map<string, ReturnType<typeof setTimeout>>();
   private readonly forks = new Map<string, { requestId: string; done: Promise<ConversationForkResult> }>();
   private readonly shutdownController = new AbortController();
@@ -193,18 +203,19 @@ export class Core {
     this.questions = new ActiveHumanQuestions(this.store.humanQuestions);
     this.mcp = new McpRuntime(this.store.mcpCatalog, this.store.mcpInvocations);
     this.skills = new SkillCatalog(profile);
-    this.store.recover(UNKNOWN_OUTCOME);
+    this.store.recover(UNKNOWN_OUTCOME,workerGone);
     const pendingFileRewinds=this.store.chatRewinds.moving();
     if(pendingFileRewinds.length){
       this.fileRewindBusy=true;
       this.rewindRecovery=this.recoverChatRewinds(pendingFileRewinds).finally(()=>{
         this.fileRewindBusy=false;this.rewindRecovery=undefined;
-        if(!this.stopping){this.pumpWorkflows();for(const id of this.store.queuedConversations())this.pump(id);}
+        if(!this.stopping){this.pumpWorkflows();this.pumpChats();}
       });
     }
     void this.store.artifacts.reconcileOrphans().catch(() => undefined);
     this.pumpWorkflows();
-    for (const id of this.store.queuedConversations()) this.pump(id);
+    this.pumpChats();
+    this.scheduleOrphanCheck();
   }
 
   handle(request: DesktopRequest): Promise<DesktopValue>;
@@ -597,11 +608,14 @@ export class Core {
           this.requireInteractiveChat(id);
         }
         if (this.stopping || this.backup || this.fileRewindBusy) throw new RequestError('Очередь временно недоступна.');
+        if((request.action==='send'||request.action==='resume')&&(this.store.blocked(id)||this.queueRecoveries.has(id)))
+          throw new RequestError('Сначала завершите восстановление очереди.');
         const updates=this.store.controlQueue(id,request);
         for (const update of updates) this.publish(update);
         this.pump(id);
         return this.store.turn(updates[0].turn.id);
       }
+      case 'chat.recover':return this.recoverChatQueue(request);
       case 'turn.abort':
         this.requireInteractiveChat(request.conversationId);
         return this.abort(request.conversationId, request.turnId, request.onlyQueued);
@@ -669,6 +683,7 @@ export class Core {
 
   private async shutdown(): Promise<void> {
     this.stopping = true;
+    clearTimeout(this.orphanCheck);
     for (const timer of this.idle.values()) clearTimeout(timer);
     this.idle.clear();
     this.shutdownController.abort();
@@ -681,6 +696,7 @@ export class Core {
     await Promise.allSettled([...this.sessions.keys()].map(id => this.discardSession(id)));
     await Promise.allSettled([...this.active.values()].map(run => run.done));
     await Promise.allSettled(this.configuring.values());
+    await Promise.allSettled(this.queueRecoveries.values());
     await Promise.allSettled([...this.forks.values()].map(fork => fork.done));
     await Promise.allSettled([...this.rewinds.values()].map(rewind => rewind.done));
     await this.rewindRecovery?.catch(()=>undefined);
@@ -700,7 +716,7 @@ export class Core {
   private backupProfile(directory: string): Promise<ProfileSnapshot> {
     if (this.backup) throw new RequestError('Резервное копирование уже выполняется.');
     if (this.store.hasRuntimeFence()) throw new RequestError('Резервная копия недоступна, пока остановка процесса Pi не подтверждена.');
-    if (this.active.size || this.retiring.size || this.configuring.size || this.forks.size || this.rewinds.size || this.fileRewindBusy || this.listingModels || this.mcp.discovering || this.skillWrites.size ||
+    if (this.active.size || this.retiring.size || this.configuring.size || this.queueRecoveries.size || this.forks.size || this.rewinds.size || this.fileRewindBusy || this.listingModels || this.mcp.discovering || this.skillWrites.size ||
         this.checkJobs.size || this.preparingChecks.size || this.worktreeJob ||
         this.store.projectReverts.inProgress || this.store.hasBackupWork()) {
       throw new RequestError('Дождитесь завершения активных ходов и шагов схемы перед резервным копированием.');
@@ -710,7 +726,7 @@ export class Core {
       this.backup = undefined;
       if (this.stopping) return;
       this.pumpWorkflows();
-      for (const id of this.store.queuedConversations()) this.pump(id);
+      this.pumpChats();
       for (const id of this.sessions.keys()) this.scheduleIdle(id);
     });
     return this.backup;
@@ -851,7 +867,7 @@ export class Core {
     if (chat.mode === mode && (version === expectedVersion || version === expectedVersion + 1)) return chat;
     if (this.store.configDispatchDeferred(conversationId)) throw new RequestError('Сначала подтвердите настройки Pi.');
     if (version !== expectedVersion) throw new RequestError('Режим чата уже изменился. Обновите рабочую область.');
-    if (this.store.blocked(conversationId)) throw new RequestError('Для продолжения откройте новый чат.');
+    if (this.store.blocked(conversationId)) throw new RequestError('Сначала завершите восстановление очереди.');
     if (this.active.has(conversationId) || this.store.queued(conversationId)) throw new RequestError('Дождитесь завершения активного хода перед сменой режима.');
     const stored = this.sessions.get(conversationId);
     const owner = stored && this.sessionOwners.get(stored);
@@ -905,7 +921,7 @@ export class Core {
       if (this.active.has(conversationId) || this.configuring.has(conversationId) || this.retiring.has(conversationId) || this.forks.has(conversationId)) {
         throw new RequestError('Дождитесь завершения активного хода перед сменой настроек.');
       }
-      if (this.store.blocked(conversationId)) throw new RequestError('Для продолжения откройте новый чат.');
+      if (this.store.blocked(conversationId)) throw new RequestError('Сначала завершите восстановление очереди.');
     };
     if (replay(previous)) return previous;
     checkIdle();
@@ -1019,7 +1035,7 @@ export class Core {
       this.rewinds.delete(conversationId);
       if(mode==='chat_and_files'){
         this.fileRewindBusy=false;
-        if(!this.stopping){this.pumpWorkflows();for(const id of this.store.queuedConversations())this.pump(id);}
+        if(!this.stopping){this.pumpWorkflows();this.pumpChats();}
       }else this.pump(conversationId);
     });
     this.rewinds.set(conversationId,{requestId,previewId,mode,done});
@@ -1403,9 +1419,15 @@ export class Core {
     } while (reschedule);
   }
 
+  private pumpChats():void{
+    for(const id of new Set([...this.store.queuedConversations(),...this.store.recoverableChats()]))this.pump(id);
+  }
+
   private pump(conversationId: string): void {
     if (this.stopping || this.backup || this.fileRewindBusy || this.store.shelf.deleted(conversationId) || this.store.chatRewinds.needsRecovery(conversationId) ||
-        this.active.has(conversationId) || this.configuring.has(conversationId) || this.retiring.has(conversationId) || this.forks.has(conversationId) || this.rewinds.has(conversationId) || this.store.blocked(conversationId) || this.store.configDispatchDeferred(conversationId)) return;
+        this.active.has(conversationId) || this.configuring.has(conversationId) || this.retiring.has(conversationId) || this.queueRecoveries.has(conversationId) || this.forks.has(conversationId) || this.rewinds.has(conversationId)) return;
+    this.resolveSafeInterruption(conversationId);
+    if(this.store.blocked(conversationId)||this.store.configDispatchDeferred(conversationId))return;
     const queued = this.store.queued(conversationId);
     if (!queued || (queued.queue?.paused && !queued.queue.next)) return;
     this.clearIdle(conversationId);
@@ -1431,18 +1453,75 @@ export class Core {
     });
   }
 
+  private resolveSafeInterruption(id:string){
+    const chat=this.store.conversation(id),recovery=chat.queueRecovery;
+    if(chat.runtimeBlocked||!recovery||recovery.worker!=='stopped'||recovery.turnIds.length!==1)return;
+    const turn=this.store.turn(recovery.turnIds[0]);
+    // Ask has no external mutation tools; Work and uncertain supplemental input are reviewed explicitly.
+    if(turn.mode!=='ask'||turn.operation||turn.inputMode||this.store.browserHasUnconfirmedDispatch(turn.id)||
+      this.store.mcpInvocations.hasUnconfirmedDispatch(turn.id))return;
+    this.publish(this.store.resolveQueueRecovery(id,recovery.turnIds));
+  }
+
+  private recoverChatQueue(request:Extract<DesktopRequest,{type:'chat.recover'}>):Promise<Conversation>{
+    const id=request.conversationId;
+    this.requireInteractiveChat(id);
+    if(this.store.recoveryReplay(request))return Promise.resolve(this.store.conversation(id));
+    if(this.active.has(id)||this.configuring.has(id)||this.retiring.has(id)||this.queueRecoveries.has(id)||
+      this.forks.has(id)||this.rewinds.has(id))throw new RequestError('Дождитесь завершения текущей операции Pi.');
+    const chat=this.store.conversation(id),recovery=chat.queueRecovery;
+    if(!recovery||(chat.queueRecoveryVersion??0)!==request.version||JSON.stringify(recovery.turnIds)!==JSON.stringify(request.turnIds))
+      throw new RequestError('Состояние очереди изменилось. Проверьте его снова.');
+    if(recovery.worker==='unverified'&&request.confirmWorkerStopped!==true)throw new RequestError('Подтвердите остановку предыдущего процесса Pi.');
+    const job=Promise.resolve().then(async()=>{
+      if(this.sessions.has(id)&&!await this.discardSession(id))throw new RequestError('Остановка предыдущего процесса Pi не подтверждена.');
+      if(this.stopping)throw new RequestError('Приложение завершает работу.');
+      const owner=this.store.workerOwner(id);
+      if(owner?.worker_state==='orphaned'&&owner.worker_pid!==null&&workerGone(owner.worker_pid)){
+        const event=this.store.workerExited(id,owner.worker_pid,true);if(event)this.publish(event);
+      }
+      const event=this.store.resolveQueueRecovery(id,request.turnIds,request);
+      this.publish(event);
+      return event.conversation;
+    }).finally(()=>{
+      this.queueRecoveries.delete(id);
+      if(!this.stopping)this.pump(id);
+    });
+    this.queueRecoveries.set(id,job);
+    return job;
+  }
+
+  private scheduleOrphanCheck(){
+    if(this.stopping||this.orphanCheck||!this.store.orphanedWorkers().length)return;
+    this.orphanCheck=setTimeout(()=>{
+      this.orphanCheck=undefined;
+      let recovered=false;
+      for(const owner of this.store.orphanedWorkers()){
+        if(this.queueRecoveries.has(owner.id)||!workerGone(owner.pid))continue;
+        const event=this.store.workerExited(owner.id,owner.pid,true);
+        if(event)this.publish(event);
+        this.pump(owner.id);recovered=true;
+      }
+      if(recovered)this.pumpWorkflows();
+      this.scheduleOrphanCheck();
+    },5000);
+    this.orphanCheck.unref();
+  }
+
   private async execute(run: ActiveTurn, managedWorkflow: boolean): Promise<void> {
     const { conversationId, id } = run.turn;
     let configRecoveryVersion: number | undefined;
     const pendingMutations = new Set<string>();
+    const mutationTools:readonly string[]=managedWorkflow?AGENT_PROJECT_TOOLS:CHAT_PROJECT_TOOLS;
     let unknownMutation = false;
     const record = (activity: PiActivity) => {
       if (this.stopping) return;
-      if (managedWorkflow && activity.kind === 'tool' && (AGENT_PROJECT_TOOLS as readonly string[]).includes(activity.name)) {
+      if (activity.kind === 'tool' && mutationTools.includes(activity.name)) {
         if (activity.status === 'running') pendingMutations.add(activity.id);
         else pendingMutations.delete(activity.id);
         if (activity.status === 'unknown') unknownMutation = true;
       }
+      if(!managedWorkflow&&activity.kind==='tool'&&activity.browserOutcome==='unknown')unknownMutation=true;
       const event = this.store.recordActivity(id, activity);
       if(event&&activity.kind==='tool'&&(activity.status==='failed'||activity.status==='unknown')){
         const browser=activity.name.startsWith('browser_')||activity.inputSummary?.category==='browser';
@@ -1481,6 +1560,10 @@ export class Core {
       const explicitSkill = skillInvocation(run.turn.message);
       if (explicitSkill) this.requireSelectedSkill(explicitSkill.name, skills);
       let session = this.sessions.get(conversationId);
+      if(session&&this.exitedSessions.has(session)){
+        if(!await this.discardSession(conversationId))throw new PiWorkerRetirementError();
+        session=undefined;
+      }
       if (!session) {
         const opening = this.store.conversation(conversationId);
         if (opening.configState === 'recovering' && opening.config) {
@@ -1574,6 +1657,12 @@ export class Core {
       } else if (managedWorkflow && this.store.mcpInvocations.hasUnconfirmedDispatch(id)) {
         this.logTurn('WF-402',conversationId);
         this.publish(this.store.state(id, 'interrupted', 'Исход вызова MCP не подтверждён.'));
+      } else if (!managedWorkflow&&!this.store.subagents.isManagedChild(conversationId)&&
+        (unknownMutation||pendingMutations.size||run.unconfirmedSteer||this.store.browserHasUnconfirmedDispatch(id)||this.store.mcpInvocations.hasUnconfirmedDispatch(id))) {
+        this.logTurn('PI-102',conversationId);
+        this.publish(this.store.state(id,'interrupted','Исход действия Pi не подтверждён. Проверьте изменения перед продолжением очереди.'));
+        await this.discardSession(conversationId);
+        this.notifyChat(conversationId,id,'interrupted');
       } else {
         if(result.status==='failed')this.logTurn('PI-101',conversationId);
         if(result.status==='succeeded'&&result.rewind)this.store.chatRewinds.saveCheckpoint(id,result.rewind);
@@ -1603,7 +1692,7 @@ export class Core {
         ?'Pi перестал отвечать на проверки связи. Исход выполнения неизвестен.':UNKNOWN_OUTCOME));
       else if (run.abortRequested) this.publish(this.store.state(id, 'cancelled'));
       else {
-        const errorText = recovery?.runtimeBlocked || error instanceof PiWorkerRetirementError ? 'Остановка SDK-worker не подтверждена. Откройте новый чат.' :
+        const errorText = recovery?.runtimeBlocked || error instanceof PiWorkerRetirementError ? 'Остановка SDK-worker не подтверждена. Проверьте состояние очереди.' :
           recovery ? 'Новый SDK-worker не подтвердил настройки Pi. Очередь приостановлена.' :
           error instanceof PiConfigurationError || error instanceof RequestError ? error.message : 'Не удалось запустить Pi для этого проекта.';
         const event = this.store.state(id, 'failed', errorText);
@@ -1646,7 +1735,7 @@ export class Core {
   }
 
   private async stopSession(conversationId: string, session: PiSession): Promise<boolean> {
-    this.store.setConversationRuntimeFence(conversationId, 'closing');
+    if(!this.store.conversation(conversationId).runtimeBlocked)this.store.setConversationRuntimeFence(conversationId, 'closing');
     try { await session.close(); }
     catch {
       const event = this.store.setConversationRuntimeFence(conversationId, 'blocked');
@@ -1654,8 +1743,18 @@ export class Core {
       return false;
     }
     this.sessions.delete(conversationId);
-    this.store.setConversationRuntimeFence(conversationId, null);
+    const cleared=this.store.setConversationRuntimeFence(conversationId, null);
+    if(cleared&&!this.stopping)this.publish(cleared);
+    const event=this.store.workerExited(conversationId);if(event&&!this.stopping)this.publish(event);
     return true;
+  }
+
+  private async finishLateRetirement(conversationId:string):Promise<void>{
+    await this.retiring.get(conversationId);
+    if(this.stopping||!this.sessions.has(conversationId)||!this.store.conversation(conversationId).runtimeBlocked||
+      this.store.workerOwner(conversationId)?.worker_state!=='exited')return;
+    // The first close may have timed out before the actual exit event arrived.
+    if(await this.discardSession(conversationId))this.pump(conversationId);
   }
 
   private async executeSupplement(run: ActiveTurn, turn: Turn, mode: NonNullable<Turn['inputMode']>): Promise<void> {
@@ -1717,6 +1816,15 @@ export class Core {
       ...(!managedChild&&(!agent||agent.piTools.includes('read'))?{diagnostics:this.logs.recent(project.id)}:{}),
       ...(skills.length ? { skills } : {}),
       signal: childSignal ? AbortSignal.any([childSignal, this.shutdownController.signal]) : this.shutdownController.signal,
+      onWorkerSpawn:pid=>this.store.registerWorker(conversationId,pid),
+      onWorkerExit:pid=>{
+        if(this.store.workerOwner(conversationId)?.worker_pid===pid){
+          const cached=this.sessions.get(conversationId);
+          if(cached)this.exitedSessions.add(cached);
+        }
+        const event=this.store.workerExited(conversationId,pid);if(event&&!this.stopping)this.publish(event);
+        if(!this.stopping)void this.finishLateRetirement(conversationId).catch(()=>this.logTurn('PI-102',conversationId));
+      },
       ...(configuration ? { configuration: { model: configuration.model, thinking: configuration.thinking } } : {}),
       ...(!managedChild && agent?.piTools.includes(ASK_HUMAN_CAPABILITY) ? { onHumanQuestion } : {}),
     };

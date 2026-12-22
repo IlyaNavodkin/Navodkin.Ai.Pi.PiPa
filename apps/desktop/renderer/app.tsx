@@ -281,7 +281,7 @@ export function App() {
   const actualRevisions = useMemo(() => catalog.agents.flatMap(agent => [...agent.revisions].reverse()), [catalog.agents])
   const pinnedRevision = actualRevisions.find(revision => revision.id === conversation?.agentRevisionId)
   const canAttachFile = connected && project && !navigationBusy && !submitting && !conversation?.managedWorkflowRunId && !conversation?.managedSubagentId && !conversation?.runtimeBlocked &&
-    !chatTurns.some(turn => turn.status === 'interrupted')
+    !conversation?.queueRecovery && !conversation?.rewindRecovery
 
   const visits=useWorkspaceHistory({
     screen,tab:navTab,projectId:project?.id,storage,run:screen==='runs'?runTarget:undefined,
@@ -416,6 +416,7 @@ export function App() {
     const message = withPaths(draft,chatFiles)
     const snapshots = chatFiles.filter(item=>!item.reference)
     if (!connected || !project || (conversationId && preferences.current.has(conversationId)) || conversation?.managedWorkflowRunId || conversation?.managedSubagentId ||
+        conversation?.queueRecovery || conversation?.runtimeBlocked || conversation?.rewindRecovery ||
         message.trim().length === 0 || sending.current || creatingChat.current || (conversationId && forkLocks(conversationId))) return
     if(chatAnnotations.some(a=>!a.mark&&!a.note.trim())){setError(locale==='ru'?'Заполните или удалите пустую аннотацию.':'Fill in or remove the empty annotation.');return}
     sending.current = true
@@ -894,6 +895,15 @@ export function App() {
           }}
           onSend={() => { void sendMessage() }}
           onAbort={(turnId, onlyQueued) => { void abortTurn(turnId, onlyQueued) }}
+          onRecover={async request => {
+            try {
+              const saved = await window.piPa.request(request) as Conversation
+              update({type:'conversation', conversation:saved})
+              return saved
+            } catch (failure) {
+              throw new Error(ipcError(failure), {cause:failure})
+            }
+          }}
           onChangeMode={changeChatMode}
           onCompact={compactConversation}
           fork={conversationId ? forks[conversationId] : undefined}

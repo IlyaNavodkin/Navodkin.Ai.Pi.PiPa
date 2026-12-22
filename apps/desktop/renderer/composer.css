@@ -4,6 +4,9 @@
 .pipa-composer-box textarea{background:transparent!important;border:0!important;padding:.5rem .15rem;min-height:3.15rem;color:var(--text);
   outline:0!important;box-shadow:none!important;font-size:14px;line-height:1.5}
 .pipa-composer-activity{color:var(--muted);margin:.05rem .15rem;font-size:.78rem}
+.pp-queue-recovery-notice{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}
+.pp-queue-recovery-notice .button{max-width:100%;height:auto}
+.pp-queue-recovery-notice .mantine-Button-label{white-space:normal;line-height:1.35}
 .pipa-composer-actions{display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:3px;padding:0}
 .pipa-composer-spacer{flex:1;min-width:0}
 .pipa-toolbar-item{position:relative;min-width:0}

@@ -52,3 +52,47 @@ test('snapshots maintain confirmed settings, runtime blocking and turn sequence 
   assert.equal(updateWorkspace(state, { type: 'snapshot', snapshot: incoming }), state);
   assert.equal(updateWorkspace(state, { type: 'event', event: { type: 'turn', seq: 8, turn: running } }), state);
 });
+
+test('a recovered queue cannot be blocked again by stale events, command results or refreshed snapshots', () => {
+  const pending: Conversation = { ...newChat, queueRecoveryVersion: 1, runtimeBlocked: true,
+    queueRecovery: { turnIds: [running.id], worker: 'pending' } };
+  const recovered: Conversation = { ...newChat, queueRecoveryVersion: 2 };
+  const before = { projects: [newProject], conversations: [pending], turns: [], watermark: 7 };
+  let state = updateWorkspace(initialWorkspace, { type: 'snapshot', snapshot: before });
+  state = updateWorkspace(state, { type: 'event', event: { type: 'conversation.queue_recovery', seq: 9, conversation: recovered } });
+  assert.deepEqual(state.snapshot.conversations, [recovered]);
+  assert.equal(state.snapshot.watermark, 7);
+  state = updateWorkspace(state, { type: 'event', event: { type: 'turn', seq: 8, turn: running, conversation: pending } });
+  assert.deepEqual(state.snapshot.turns, [running]);
+  state = updateWorkspace(state, { type: 'conversation', conversation: pending });
+  state = updateWorkspace(state, { type: 'event', event: { type: 'conversation.queue_recovery', seq: 8, conversation: pending } });
+  state = updateWorkspace(state, { type: 'snapshot', snapshot: before });
+  state = updateWorkspace(state, { type: 'snapshot', snapshot: before, refreshSettings: true });
+  assert.deepEqual(state.snapshot.conversations, [recovered]);
+
+  const nextRecovery: Conversation = { ...pending, queueRecoveryVersion: 3,
+    queueRecovery: { turnIds: ['next-turn'], worker: 'unverified' } };
+  state = updateWorkspace(state, { type: 'event', event: { type: 'conversation.queue_recovery', seq: 10, conversation: nextRecovery } });
+  state = updateWorkspace(state, { type: 'conversation', conversation: recovered });
+  state = updateWorkspace(state, { type: 'snapshot', snapshot: { ...before, conversations: [recovered] }, refreshSettings: true });
+  state = updateWorkspace(state, { type: 'snapshot', snapshot: {
+    ...before, conversations: [{ ...newChat, queueRecoveryVersion: 3 }],
+  }, refreshSettings: true });
+  assert.deepEqual(state.snapshot.conversations, [nextRecovery]);
+});
+
+test('a delayed response cannot overwrite a verified worker stop or a new recovery version', () => {
+  const pending: Conversation = { ...newChat, queueRecoveryVersion: 1, runtimeBlocked: true,
+    queueRecovery: { turnIds: [running.id], worker: 'pending' } };
+  const stopped: Conversation = { ...newChat, queueRecoveryVersion: 2,
+    queueRecovery: { turnIds: [running.id], worker: 'stopped' } };
+  const before = { projects: [newProject], conversations: [pending], turns: [], watermark: 7 };
+  let state = updateWorkspace(initialWorkspace, { type: 'snapshot', snapshot: before });
+  state = updateWorkspace(state, { type: 'event', event: { type: 'conversation.queue_recovery', seq: 9, conversation: stopped } });
+  state = updateWorkspace(state, { type: 'event', event: { type: 'conversation.queue_recovery', seq: 8, conversation: pending } });
+  state = updateWorkspace(state, { type: 'conversation', conversation: newChat });
+  assert.deepEqual(state.snapshot.conversations, [stopped]);
+  const recovered: Conversation = { ...newChat, queueRecoveryVersion: 3 };
+  state = updateWorkspace(state, { type: 'snapshot', snapshot: { ...before, conversations: [recovered], watermark: 10 } });
+  assert.deepEqual(state.snapshot.conversations, [recovered]);
+});

@@ -81,17 +81,17 @@ async function submit(page, text) {
   await page.getByRole('button', { name: 'Отправить', exact: true }).click();
 }
 
-async function checkChatReply(page, text, revisionId) {
+async function checkChatReply(page, text, revisionId, status='succeeded') {
   const timeline = page.getByRole('list', { name: 'История чата', exact: true });
   // Long turns virtualize the user message separately from the visible answer.
   const { turns: pending } = await request(page, { type: 'snapshot' });
   const id = pending.find(item => item.message === text)?.id;
   assert.ok(id);
-  const turn = timeline.locator(`.turn[data-turn-id="${id}"][data-status="succeeded"]`);
+  const turn = timeline.locator(`.turn[data-turn-id="${id}"][data-status="${status}"]`);
   await turn.locator('.message-agent .message-body').getByText(reply, { exact: true }).waitFor();
   const { conversations, turns } = await request(page, { type: 'snapshot' });
   const current = turns.find(item => item.message === text);
-  assert.equal(current?.status, 'succeeded');
+  assert.equal(current?.status, status);
   assert.equal(conversations.find(item => item.id === current.conversationId)?.agentRevisionId ?? null, revisionId);
 }
 
@@ -177,10 +177,16 @@ async function expectProjectEffects(page, fixture, project, sandbox, revisionId)
   assert.match(lastToolText(blocked), /previous project mutation has an unknown outcome/u);
   await assert.rejects(readFile(join(project, prohibitedFile)), { code: 'ENOENT' });
   blocked.reply(reply);
-  await checkChatReply(page, message, revisionId);
+  await checkChatReply(page, message, revisionId, 'interrupted');
   const { turns } = await request(page, { type: 'snapshot' });
   assert.ok(turns.find(item => item.message === message)?.activity.tools.some(tool =>
     tool.name === commandTool && tool.status === 'unknown'));
+
+  await page.getByRole('button',{name:'Продолжить очередь',exact:true}).click();
+  const recovery=page.getByRole('dialog',{name:'Восстановление очереди'});
+  await recovery.getByLabel('Я проверил последствия прерванных действий.').check();
+  await recovery.getByRole('button',{name:'Продолжить очередь',exact:true}).click();
+  await recovery.waitFor({state:'hidden'});
 
   const nextMessage = 'Начни новый ход и создай ещё один тестовый файл.';
   await submit(page, nextMessage);

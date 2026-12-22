@@ -43,6 +43,8 @@ export type PiSessionOptions = ConnectionOptions & {
   design?: ProductAccess;
   onWorkflow?: (name:string,callId:string,args:unknown)=>unknown;
   onHumanQuestion?: (pending: PiHumanQuestion) => void;
+  onWorkerSpawn?: (pid:number)=>void;
+  onWorkerExit?: (pid:number)=>void;
 };
 type ModelIdentity = { provider: string; modelId: string };
 

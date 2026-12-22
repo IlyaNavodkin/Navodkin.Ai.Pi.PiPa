@@ -5,13 +5,12 @@ export type ChatStorage={
   id:string;title:string;project:string;projectId:string;updated:string
   bytes:number;messageBytes:number;messages:number;objects:MemoryObject[]
   busy:boolean;historyBlock?:string;compact:boolean;tokens?:number;limit?:number
-  turnCaptures:number
 }
-export type MemoryQuota={bytes:number;maxBytes:number;count:number;maxCount:number;maxPerTurn:number}
+export type MemoryDisk={kind:'memory.disk';freeBytes:number;diskBytes:number;lowDisk:boolean}
 export type StorageReport={
   kind:'memory.report';time:string;profileBytes:number;freeBytes:number;diskBytes:number
   dbBytes:number;walBytes:number;reusableBytes:number;cacheBytes:number;ramBytes:number;processes:number
-  quota:MemoryQuota;chats:ChatStorage[];warnings:string[]
+  captures:{bytes:number;count:number};chats:ChatStorage[];warnings:string[]
 }
 export type MemorySelection={mode:'history'|'attachments'|'delete-chat';chatIds:string[];objectIds:string[]}
 export type MemoryPlan={
@@ -27,14 +26,13 @@ export type MemoryRequest=
  |{type:'memory.preview';selection:MemorySelection}
  |{type:'memory.clear';selection:MemorySelection;token:string}
  |{type:'memory.vacuum'}
- |{type:'memory.quota';conversationId:string}
-export type MemoryValue=StorageReport|MemoryPlan|MemoryResult|(MemoryQuota&{turnCaptures:number;lowDisk:boolean})
+ |{type:'memory.disk'}
+export type MemoryValue=StorageReport|MemoryPlan|MemoryResult|MemoryDisk
 
 export function isMemoryRequest(value:unknown):value is MemoryRequest{
   if(!value||typeof value!=='object'||!('type' in value))return false
   const count=Object.keys(value).length
-  if(value.type==='memory.report'||value.type==='memory.vacuum')return count===1
-  if(value.type==='memory.quota')return count===2&&'conversationId' in value&&isRewindId(value.conversationId)
+  if(value.type==='memory.report'||value.type==='memory.vacuum'||value.type==='memory.disk')return count===1
   if(value.type!=='memory.preview'&&value.type!=='memory.clear')return false
   if(value.type==='memory.clear'?(count!==3||!('token'in value)||!isRewindId(value.token)):count!==2)return false
   if(!('selection'in value)||!value.selection||typeof value.selection!=='object')return false

@@ -65,7 +65,7 @@
 .chat-memory .cm-content { padding-block-start:6px; }
 .cm-inventory .cm-line select { background:var(--pipa-row-active); border:0; font-size:.81rem; min-height:30px; }
 .cm-options .pp-segment button:disabled { opacity:.5; cursor:default; }
-:is(.pp-panel,.cm-stats > div,.cm-limits,.simple-screen.pp-surface .pp-canvas > :is(article,.workspace-diagnostics,.workflow-recovery)) {
+:is(.pp-panel,.cm-stats > div,.cm-captures,.simple-screen.pp-surface .pp-canvas > :is(article,.workspace-diagnostics,.workflow-recovery)) {
   background:light-dark(#f7f7f8,var(--surface));
 }
 .pp-example-heading, .pp-example-steps { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }

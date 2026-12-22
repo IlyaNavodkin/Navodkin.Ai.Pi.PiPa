@@ -247,7 +247,7 @@ export class Core {
       throw new RequestError('Дождитесь сверки файлового возврата.');
     if (this.backup && !BACKUP_READS.has(request.type)) throw new RequestError('Дождитесь завершения резервного копирования.');
     switch (request.type) {
-      case 'memory.quota':return this.store.memory.quota(request.conversationId);
+      case 'memory.disk':return this.store.memory.diskStatus();
       case 'memory.report':return this.trackMemory(this.availableModels().catch(()=>[]).then(models=>
         this.store.memory.backgroundReport(this.memoryBusy,models)));
       case 'memory.preview':return this.store.memory.preview(request.selection,this.memoryBusy);

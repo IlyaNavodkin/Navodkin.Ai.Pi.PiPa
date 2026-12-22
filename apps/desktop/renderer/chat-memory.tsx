@@ -46,19 +46,9 @@ function calendarDay(value: string) {
   return new Date(local.getTime() - local.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
 }
 
-function Meter({ label, used, limit, unit }: { label: string; used: number; limit: number; unit(n: number): string }) {
-  const { t } = useFormat()
-  return <div className="cm-quota" data-warning={used >= limit * .8 || undefined}>
-    <div className="cm-line"><strong>{label}</strong><span>{unit(used)} / {unit(limit)}</span></div>
-    <progress aria-label={label} max={limit} value={used} />
-    <small>{used >= limit ? t('Лимит исчерпан', 'Limit reached') : t('Осталось ', 'Remaining ') + unit(limit - used)}</small>
-  </div>
-}
-
 function Overview({ report, vacuum, showCaptures }: { report: StorageReport; vacuum(): void; showCaptures(): void }) {
   const { t, number, bytes } = useFormat()
-  const { quota, dbBytes, freeBytes } = report
-  const warn = quota.bytes >= quota.maxBytes * .8 || quota.count >= quota.maxCount * .8
+  const { captures, dbBytes, freeBytes } = report
   return <>
     <dl className="cm-stats">
       <div><dt>{t('Профиль на диске', 'Profile on disk')}</dt><dd>{bytes(report.profileBytes)}</dd></div>
@@ -83,26 +73,23 @@ function Overview({ report, vacuum, showCaptures }: { report: StorageReport; vac
         'SQLite reuses free pages. Compact the database to return space to disk.')}</p>
       <Button size="xs" variant="default" onClick={vacuum}>{t('Уплотнить базу', 'Compact database')}</Button>
     </Disclosure>
-    <section className="cm-limits">
+    <section className="cm-captures" aria-labelledby="cm-captures-heading">
       <div className="cm-line">
-        <h2>{t('Снимки браузера', 'Browser screenshots')}</h2>
+        <h2 id="cm-captures-heading">{t('Снимки браузера', 'Browser screenshots')}</h2>
         <Button size="compact-xs" variant="subtle" color="gray" onClick={showCaptures}>{t('Чаты со снимками', 'Chats with screenshots')}</Button>
       </div>
-      <div className="cm-meters">
-        <Meter label={t('Размер', 'Storage')} used={quota.bytes} limit={quota.maxBytes} unit={bytes} />
-        <Meter label={t('Количество', 'Count')} used={quota.count} limit={quota.maxCount} unit={number} />
-      </div>
-      {warn && <p className="cm-warning">{t('Для новых снимков освободите место в разделе «Вложения».',
-        'Free up screenshot storage under Attachments.')}</p>}
-      <small>{t('Лимит на один ход', 'Per-turn limit')} · {quota.maxPerTurn}</small>
+      <dl className="cm-capture-stats">
+        <div><dt>{t('Занято', 'Storage used')}</dt><dd>{bytes(captures.bytes)}</dd></div>
+        <div><dt>{t('Количество', 'Count')}</dt><dd>{number(captures.count)}</dd></div>
+      </dl>
     </section>
   </>
 }
 
-function ChatDetails({ chat, selected, matches, exclude, omitted, history, maxPerTurn, compact }: {
+function ChatDetails({ chat, selected, matches, exclude, omitted, history, compact }: {
   chat: ChatStorage; selected: boolean; matches(obj: MemoryObject): boolean
   exclude(objects: MemoryObject[], checked: boolean): void; omitted: Set<string>
-  history: boolean; maxPerTurn: number; compact(): void
+  history: boolean; compact(): void
 }) {
   const { t, number, bytes, date, unknown } = useFormat()
   const labels = {
@@ -128,12 +115,6 @@ function ChatDetails({ chat, selected, matches, exclude, omitted, history, maxPe
     </div>
     <small>{t('Сжатие меняет контекст следующих запросов Pi. Размер профиля может не уменьшиться.',
       'Compaction changes the context of future Pi requests. The profile may stay the same size.')}</small>
-    <div className="cm-line" data-warning={chat.turnCaptures >= maxPerTurn * .8 || undefined}>
-      <span>{t('Снимки за ход', 'Screenshots this turn')}</span><span>{chat.turnCaptures} / {maxPerTurn}</span>
-    </div>
-    {chat.turnCaptures >= maxPerTurn * .8 && <small className="cm-warning">{chat.turnCaptures >= maxPerTurn
-      ? t('Для новых снимков начните следующий ход.', 'Start the next turn to take more screenshots.')
-      : t('Осталось в этом ходе ', 'Remaining this turn ') + (maxPerTurn - chat.turnCaptures)}</small>}
     <div className="cm-line"><span>{t('Сообщения и лента', 'Messages and feed')} · {number(chat.messages)}</span><b>{bytes(chat.messageBytes)}</b></div>
     {(Object.keys(labels) as MemoryObject['kind'][]).map(kind => {
       const items = chat.objects.filter(obj => obj.kind === kind)
@@ -261,7 +242,7 @@ function Inventory({ report, initialId, open, preview }: {
               </button>
             </div>
             {isOpen && <ChatDetails chat={chat} selected={selectedChat} matches={matches} history={history} omitted={omitted}
-              exclude={(items, checked) => exclude(chat, items, checked)} maxPerTurn={report.quota.maxPerTurn}
+              exclude={(items, checked) => exclude(chat, items, checked)}
               compact={() => open({ kind: 'compact', chat })} />}
           </section>
         })}

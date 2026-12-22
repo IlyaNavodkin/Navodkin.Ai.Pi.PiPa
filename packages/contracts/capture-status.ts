@@ -37,6 +37,7 @@ export const captureMessages={
     'Selection overlaps a masked embed. Choose a nearby area.'],
   'BRW-315':['Слишком большой снимок.','Уменьшите панель или выберите меньший фрагмент.',
     'Reduce the panel or select a smaller region.'],
+  // Historical diagnostic codes from profiles created before screenshot storage quotas were removed.
   'BRW-316':['Достигнут лимит снимков за ход.','Лимит снимков за ход исчерпан. Продолжите в следующем сообщении.',
     'Capture limit reached for this turn. Continue in the next message.'],
   'BRW-320':['Слишком много снимков.','Достигнут предел количества снимков в профиле. Удалите ненужные снимки в разделе «Память чатов».',

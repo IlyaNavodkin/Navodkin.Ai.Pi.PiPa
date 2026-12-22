@@ -4,8 +4,7 @@ import {Worker} from 'node:worker_threads'
 import {join} from 'node:path'
 import type {DatabaseSync} from 'node:sqlite'
 import type {PiModel} from '../contracts'
-import type {ChatStorage,MemoryObject,MemoryPlan,MemoryResult,MemorySelection,StorageReport} from '../contracts/chat-memory'
-import {MAX_PROFILE_CAPTURE_BYTES,MAX_PROFILE_CAPTURE_COUNT,MAX_CAPTURES_PER_TURN} from './browser-captures'
+import type {ChatStorage,MemoryDisk,MemoryObject,MemoryPlan,MemoryResult,MemorySelection,StorageReport} from '../contracts/chat-memory'
 import {clearHistory,historyBlock,sessionIds} from './chat-memory-history'
 import {disk,scanProfile,reconcile,stage,transcripts,type Transcript} from './chat-memory-files'
 import {RequestError} from './request-error'
@@ -13,7 +12,6 @@ import {verifyTranscriptCwd} from '../pi-adapter/src'
 
 type Busy=(id:string)=>boolean
 type Inventory={chat:ChatStorage;files:Transcript[];revision:number}
-const limits={maxBytes:MAX_PROFILE_CAPTURE_BYTES,maxCount:MAX_PROFILE_CAPTURE_COUNT,maxPerTurn:MAX_CAPTURES_PER_TURN}
 const digest=(data:unknown)=>createHash('sha256').update(JSON.stringify(data)).digest('hex')
 const bytes=(items:MemoryObject[])=>items.reduce((sum,o)=>sum+o.bytes,0)
 const result=(outcome:MemoryResult['outcome'],rows:MemoryResult['rows']=[]):MemoryResult=>({
@@ -42,15 +40,11 @@ export class ChatMemory{
     this.pending=reader?new Set():reconcile(db,profile)
   }
   unresolved(id:string){return this.pending.has(id)}
-  private totals(){
+  private captureTotals(){
     const row=this.db.prepare('SELECT count(*) AS n,coalesce(sum(length(png)),0) AS size FROM browser_captures').get()!
-    return {...limits,count:Number(row.n),bytes:Number(row.size)}
+    return {count:Number(row.n),bytes:Number(row.size)}
   }
-  private turnCount(id:string){
-    return Number(this.db.prepare(`SELECT count(*) AS n FROM browser_captures WHERE turn_id IN
-      (SELECT id FROM turns WHERE conversation_id=? AND status='running')`).get(id)!.n)
-  }
-  quota(id:string){return {...this.totals(),turnCaptures:this.turnCount(id),lowDisk:disk(this.profile).lowDisk}}
+  diskStatus():MemoryDisk{return {kind:'memory.disk',...disk(this.profile)}}
 
   private inventory(busy:Busy,models:PiModel[],selected?:Set<string>){
     const db=this.db
@@ -83,7 +77,7 @@ export class ChatMemory{
       const chat:ChatStorage={id,title:String(c.title),projectId:String(c.project_id),project:String(c.project),
         updated:String(c.touched??''),bytes:0,messageBytes:Number(stat?.bytes??0),messages:Number(stat?.messages??0),
         objects,busy:active||managed,historyBlock:block,compact:!active&&!managed&&!block&&!!c.completed,
-        turnCaptures:this.turnCount(id),limit:model?.contextWindow,
+        limit:model?.contextWindow,
         tokens:model&&model.id===usage?.model&&typeof usage?.tokens==='number'?usage.tokens:undefined}
       chats.set(id,{chat,files,revision:Number(stat?.revision??0)})
     }
@@ -132,7 +126,7 @@ export class ChatMemory{
     const chats=[...this.inventory(busy,models).values()].map(row=>row.chat)
     if(this.pending.size)profile.warnings.push('Требуется сверка файлов сессии Pi после прерывания очистки.')
     return {kind:'memory.report',time:new Date().toISOString(),...profile,...disk(this.profile),
-      reusableBytes:page('freelist_count')*page('page_size'),ramBytes:process.memoryUsage().rss,processes:1,quota:this.totals(),chats}
+      reusableBytes:page('freelist_count')*page('page_size'),ramBytes:process.memoryUsage().rss,processes:1,captures:this.captureTotals(),chats}
   }
 
   private prepare(selection:MemorySelection,busy:Busy){

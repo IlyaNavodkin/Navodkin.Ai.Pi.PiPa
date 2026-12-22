@@ -402,7 +402,7 @@ export function Chat(props: ChatProps) {
       </header>
       <div>
         {changingMode&&<p className="chat-policy-caption" role="status">{labels.mode.saving}</p>}
-        {conversationId&&props.connected&&props.onMemory&&<MemoryWarning key={conversationId} id={conversationId} open={props.onMemory}
+        {conversationId&&props.connected&&props.onMemory&&<MemoryWarning key={conversationId} open={props.onMemory}
           occupancy={occupancy} turn={currentTurn?.id} captures={currentTurn?.feed?.filter(item=>item.kind==='capture').length}/>}
         {bindingProblem&&bindingProblem.id===conversationId&&<p role="alert" className="app-error">{bindingProblem.message}</p>}
         {modeError && modeError.id === conversationId && <p className="app-error" role="alert">{modeError.message}</p>}

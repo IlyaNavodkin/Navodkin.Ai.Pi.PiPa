@@ -1,4 +1,3 @@
-import {captureText} from '../contracts/capture-status';
 import {createHash} from 'node:crypto'
 import {inflateSync} from 'node:zlib'
 import type {DatabaseSync} from 'node:sqlite'
@@ -7,9 +6,6 @@ import {isBrowserCapture,isBrowserCaptureScope,isCaptureCallKey,MAX_BROWSER_CAPT
 import {isBrowserTabTarget} from '../contracts/browser'
 import {RequestError} from './request-error'
 
-export const MAX_PROFILE_CAPTURE_COUNT=384
-export const MAX_PROFILE_CAPTURE_BYTES=48*1024*1024
-export const MAX_CAPTURES_PER_TURN=12
 const PNG=Buffer.from([137,80,78,71,13,10,26,10])
 // Electron writes 4 KiB IDAT blocks. Allow the full byte budget plus a short
 // zlib tail, IHDR, color metadata and IEND, while bounding tiny-chunk work.
@@ -139,12 +135,6 @@ export class BrowserCaptures{
       if(!isBrowserCapture(capture))throw inaccessible()
       return {capture,created:false}
     }
-    const budget=this.db.prepare(`SELECT count(*) total,coalesce(sum(length(png)),0) bytes,
-      count(*) FILTER(WHERE turn_id=?) turn FROM browser_captures`).get(input.turnId)
-    if(!budget)throw inaccessible()
-    if(Number(budget.turn)>=MAX_CAPTURES_PER_TURN)throw new RequestError(captureText('BRW-316'))
-    if(Number(budget.total)>=MAX_PROFILE_CAPTURE_COUNT)throw new RequestError(captureText('BRW-320'))
-    if(Number(budget.bytes)+bytes.length>MAX_PROFILE_CAPTURE_BYTES)throw new RequestError(captureText('BRW-321'))
     const capture:BrowserCapture={id:input.id,projectId:input.projectId,conversationId:input.conversationId,turnId:input.turnId,
       callKey:input.callKey,tabId:input.tabId,documentId:input.documentId,width:input.width,height:input.height,
       mime:'image/png',sizeBytes:bytes.length,createdAt:new Date().toISOString()}

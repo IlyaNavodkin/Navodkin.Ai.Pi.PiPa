@@ -98,7 +98,6 @@ async function main(){
       const region=await shot({mode:'region',clip},'Область');
       assert.deepEqual(region.clip,clip);
       const selected=await shot({mode:'element',selector:'.target'},'Элемент');
-      if(background)await page.getByText(/Осталось снимков в этом ходе/).waitFor();
       assert.deepEqual(selected.clip,clip);
       assert.deepEqual(selected.bytes,region.bytes);
       const pixel=await app.evaluate(({nativeImage},png)=>[...nativeImage.createFromDataURL('data:image/png;base64,'+png).toBitmap().slice(0,4)],region.bytes.toString('base64'));
@@ -128,6 +127,11 @@ async function main(){
       assert.equal(exported.outcome,'applied',JSON.stringify(exported));
       assert.equal((await save(full.captureId)).outcome,'rejected');
       assert.deepEqual(await readFile(join(project,path)),selected.bytes);
+      if(background){
+        // The old per-turn quota stopped the next screenshot after twelve captures.
+        await shot({mode:'region',clip},'Область');
+        await shot({mode:'region',clip},'Область');
+      }
       if(!background){
         await page.getByRole('button',{name:'Настройки страницы',exact:true}).click();
         const device=page.getByRole('button',{name:'Размер экрана'});
@@ -146,12 +150,16 @@ async function main(){
       }
     }
     assert.equal((await tool('browser_tabs',{})).tabId,nav.nextTarget.tabId);
-    await page.getByText(/Лимит снимков за ход исчерпан/).waitFor();
+    const captures=(await ask(page,{type:'snapshot',conversationId:chat.id})).turns[0].feed.filter(item=>item.kind==='capture');
+    assert.equal(captures.length,14);
+    const occupied={count:captures.length,bytes:captures.reduce((sum,item)=>sum+item.capture.sizeBytes,0)};
+    assert.deepEqual((await ask(page,{type:'memory.report'})).captures,occupied);
+    assert.equal(await page.getByText(/Лимит снимков за ход|Осталось снимков в этом ходе/).count(),0);
     assert.equal(await app.evaluate(async({webContents},url)=>webContents.getAllWebContents()
       .find(w=>w.getURL()===url&&!w.isOffscreen()).executeJavaScript('scrollY'),url),0);
     call.reply('Capture checks done');
     await page.getByText('Capture checks done',{exact:true}).waitFor();
-    await page.getByText(/Лимит снимков за ход исчерпан/).waitFor({state:'hidden'});
+    await page.waitForFunction(async id=>(await window.piPa.request({type:'snapshot',conversationId:id})).turns[0].status==='succeeded',chat.id);
     const thumbnail=page.locator('figure[data-browser-capture="'+full.captureId+'"]');
     const collapse=page.getByRole('button',{name:'Свернуть панель «Контекст»'});
     if(await collapse.isVisible())await collapse.click();
@@ -179,8 +187,25 @@ async function main(){
     assert.ok((await table.innerText()).includes('#'+rows[0].trace))
     await page.getByText(/500 МБ/).waitFor()
     await page.getByRole('button',{name:'Копировать',exact:true}).waitFor()
+    await page.getByRole('button',{name:'Память чатов',exact:true}).click();
+    const summary=page.getByRole('region',{name:'Снимки браузера',exact:true});
+    await summary.waitFor();
+    assert.equal(await summary.locator('dd').nth(1).textContent(),'14');
+    assert.notEqual(await summary.locator('dd').first().textContent(),'0 Б');
+    assert.equal(await summary.locator('progress').count(),0);
+    await summary.getByRole('button',{name:'Чаты со снимками'}).click();
+    await page.locator('[data-memory-chat="'+chat.id+'"] .cm-row').getByRole('checkbox').check();
+    await page.getByRole('button',{name:'Рассчитать очистку'}).click();
+    await page.getByRole('button',{name:'Удалить вложения'}).click();
+    await page.getByText('Очистка завершена',{exact:true}).waitFor();
+    await page.waitForFunction(()=>document.querySelector('.cm-capture-stats > div:nth-child(2) dd')?.textContent==='0');
+    assert.equal(await summary.locator('dd').first().textContent(),'0 Б');
+    assert.deepEqual((await ask(page,{type:'memory.report'})).captures,{count:0,bytes:0});
+    const retained=(await ask(page,{type:'snapshot',conversationId:chat.id})).turns[0];
+    assert.equal(retained.text,'Capture checks done');
+    assert.equal(retained.feed.filter(item=>item.kind==='capture'&&item.removed).length,14);
     assert.deepEqual(errors,[]);
-    console.log('Verified shared and background screenshots, previews, PNG export and '+(images?'image':'text')+' delivery.');
+    console.log('Verified 14 shared and background screenshots in one turn, previews, PNG export, '+(images?'image':'text')+' delivery and manual cleanup.');
     return;
   }
   const captureStarted=performance.now();

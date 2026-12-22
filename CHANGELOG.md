@@ -1,5 +1,18 @@
 # Pi Pa · История изменений
 
+## v0.3.0 · 2026-12-22
+
+### Новое
+
+- enable opt-in Bash for macOS project chats
+
+### Исправления
+
+- recover queued messages after Pi interruption
+- monitor long Pi operations without a total timeout
+- remove screenshot storage quotas
+- support explicit subagent delegation on macOS
+
 ## v0.2.0 · 2026-12-13
 
 ### Новое

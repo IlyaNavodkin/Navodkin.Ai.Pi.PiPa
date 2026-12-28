@@ -45,3 +45,17 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .pp-proposal-form > *, .pp-agent-picker > * { min-width: 0; }
+.pp-proposal-role { display: grid; grid-template-columns: minmax(0, 1fr); gap: .45rem; }
+.pp-proposal-role .mantine-Checkbox-input { scroll-margin-block: 6rem 10rem; }
+.pp-proposal-permissions {
+  flex: 1 0 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  border-top: 1px solid var(--border);
+  padding-top: .6rem;
+}
+.pp-proposal-permissions > [role=status] { min-width: 0; }
+.pp-proposal-permissions small { display: block; }
+.pp-proposal-permissions .button { flex-shrink: 0; }

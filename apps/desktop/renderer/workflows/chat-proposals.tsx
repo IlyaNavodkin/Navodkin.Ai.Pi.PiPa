@@ -1,4 +1,4 @@
-import { createContext, lazy, Suspense, useContext, useEffect, useRef, useState } from 'react'
+import { createContext, lazy, Suspense, useContext, useEffect, useId, useRef, useState } from 'react'
 import { CodeBlock } from '../ui/code-block'
 import { Button, Checkbox, Textarea } from '@mantine/core'
 import type { Project, AgentRevision } from '../../../../packages/contracts'
@@ -147,17 +147,33 @@ function Confirm({item:p,project,run,close,save,started}:{item:Proposal;project:
   const {locale}=useInterfaceLocale()
   const ru=locale==='ru'
   const [input,setInput]=useState('')
-  const [grants,setGrants]=useState<string[]>([])
+  const statusId=useId()
+  const [grants,setGrants]=useState<ReadonlySet<string>>(()=>new Set<string>())
+  // One agent can appear in several steps with independent approvals.
+  const byStep=p.roles.map((role,i)=>role.tools.map(tool=>i+':'+tool))
+  const required=byStep.flat()
+  const approved=required.filter(key=>grants.has(key))
+  const complete=approved.length===required.length
+  function select(keys:readonly string[],checked:boolean){
+    setGrants(previous=>{
+      const next=new Set(previous)
+      for(const key of keys){
+        if(checked)next.add(key)
+        else next.delete(key)
+      }
+      return next
+    })
+  }
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
   const pending=useRef(false)
   const attempt=p.plan.steps.find(s=>s.reviewOf)?.maxAttempts
   async function confirm(){
-    if(pending.current)return
+    if(pending.current||error||!complete)return
     pending.current=true
     setBusy(true)
     try{
-      const updated=await save(grants)
+      const updated=await save(approved)
       if(!run){close();return}
       const revisionId=updated.saved?.revisionId
       if(!revisionId)throw Error('Missing published revision')
@@ -172,26 +188,43 @@ function Confirm({item:p,project,run,close,save,started}:{item:Proposal;project:
     <div className="pp-proposal-form">
       <strong>{project.title}{attempt && (ru?' · Всего попыток ':' · Total attempts ')+attempt}</strong>
       {!p.saved && p.plan.steps.some(s=>!s.revisionId)&&<small>{ru?'Новые роли будут опубликованы в каталоге агентов.':'New roles will be published in the agent catalog.'}</small>}
-      {p.roles.map((role,i)=><div key={i}>
-        <Disclosure label={role.name+(role.number?' · v'+role.number:(ru?' · Новая роль':' · New role'))}>
-          <div>{p.plan.steps[i].instructions}</div><div>{p.plan.steps[i].task}</div>
-        </Disclosure>
-        {role.tools.length>0&&<WorkflowRights compact revision={{id:p.graph.nodes[i+1].agentRevisionId!,name:role.name,
-          number:role.number??1,settings:{piTools:role.tools}}}/>}
-        {role.tools.map(tool=>{
-          const key=i+':'+tool
-          return <Checkbox key={tool} label={(ru?'Разрешить ':'Allow ')+tool+' · '+role.name} checked={grants.includes(key)}
-            onChange={()=>setGrants(old=>old.includes(key)?old.filter(x=>x!==key):[...old,key])}/>
-        })}
-      </div>)}
+      {p.roles.map((role,i)=>{
+        const keys=byStep[i]
+        const count=keys.filter(key=>grants.has(key)).length
+        return <div key={i} className="pp-proposal-role">
+          <Disclosure label={role.name+(role.number?' · v'+role.number:(ru?' · Новая роль':' · New role'))}>
+            <div>{p.plan.steps[i].instructions}</div><div>{p.plan.steps[i].task}</div>
+          </Disclosure>
+          {keys.length>0&&<WorkflowRights compact revision={{id:p.graph.nodes[i+1].agentRevisionId!,name:role.name,
+            number:role.number??1,settings:{piTools:role.tools}}}/>}
+          {keys.length>1&&<Checkbox fw={600} disabled={busy}
+            label={(ru?'Все права · Шаг ':'All permissions · Step ')+(i+1)+' · '+role.name}
+            checked={count===keys.length} indeterminate={count>0&&count<keys.length}
+            onChange={event=>select(keys,event.currentTarget.checked)}/>}
+          {role.tools.map((tool,j)=><Checkbox key={tool} disabled={busy}
+            label={(ru?'Разрешить ':'Allow ')+tool+' · '+role.name} checked={grants.has(keys[j])}
+            onChange={event=>select([keys[j]],event.currentTarget.checked)}/>)}
+        </div>
+      })}
       {!p.roles.some(r=>r.tools.includes('write'))&&<small>{ru?'Создание файлов недоступно. Результат останется в запуске.':'No file creation. Results stay in the run.'}</small>}
       {run&&<Textarea label={ru?'Входные данные':'Run input'} placeholder={p.plan.inputHint} value={input} spellCheck
         maxLength={MAX_WORKFLOW_INPUT_LENGTH} onChange={event=>setInput(event.currentTarget.value)} rows={3}/>}
       {error&&<div role="alert" className="error-text">{error}</div>}
       <DialogActions>
+        {required.length>0&&<div className="pp-proposal-permissions">
+          <div id={statusId} role="status" aria-atomic="true">
+            <strong>{ru?'Подтверждено прав: ':'Permissions approved: '}{approved.length}/{required.length}</strong>
+            {!complete&&<small>{run
+              ? (ru?'Для запуска подтвердите все права.':'Approve all permissions to run.')
+              : (ru?'Для сохранения подтвердите все права.':'Approve all permissions to save.')}</small>}
+          </div>
+          <Button variant="default" className="button" disabled={busy} onClick={()=>select(required,!complete)}>
+            {complete?(ru?'Снять все':'Clear all'):(ru?'Выбрать все':'Select all')}
+          </Button>
+        </div>}
         <Button variant="default" className="button" onClick={close} disabled={busy}>{ru?'Отмена':'Cancel'}</Button>
         <Button className="button button-primary" loading={busy} onClick={confirm}
-          disabled={!!error||p.roles.some((r,i)=>r.tools.some(t=>!grants.includes(i+':'+t)))}>
+          aria-describedby={required.length?statusId:undefined} disabled={!!error||!complete}>
           {run?(ru?'Опубликовать и запустить':'Publish and run'):(ru?'Сохранить черновик':'Save draft')}
         </Button>
       </DialogActions>
